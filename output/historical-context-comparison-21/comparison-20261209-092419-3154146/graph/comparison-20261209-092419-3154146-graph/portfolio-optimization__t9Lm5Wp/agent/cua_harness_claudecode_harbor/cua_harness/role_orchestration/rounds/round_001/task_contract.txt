@@ -1,0 +1,24 @@
+任务契约:
+- 目标解释校准: 补全 `/app/portfolio_optimized.c` 与 `/app/portfolio_optimized.py` 两个骨架文件中的 TODO，使 C 扩展实现 `portfolio_risk = sqrt(x^T S x)` 与 `portfolio_return = x^T r`，经 `python3 setup.py build_ext --inplace` 编译、由 `python3 benchmark.py` 验收。权威输入是 `portfolio_baseline.py` 的 `generate_test_data(n)`（seed=42）生成的 weights/cov/returns；验收路径是 `benchmark.py` 在 n∈{5000,8000} 上同时通过正确性（1e-10）与性能（≥1.2x）。
+- 已验证环境事实: 仅以下由我本轮直接读取项目文件确认（非 verifier round）: `portfolio_optimized.c` 含两处 TODO 占位返回 0.0；`portfolio_optimized.py` 含两处 `NotImplementedError`；`setup.py` 以 `-O3 -ffast-math -funroll-loops` 编译模块名 `portfolio_optimized_c`，源文件 `portfolio_optimized.c`；`benchmark.py` 测试 n=[5000,8000]，容差 1e-10，要求 speedup≥1.2，且加速比基于 `portfolio_risk` 计时；`portfolio_baseline.py` 的 `generate_test_data` 用 `random.seed(42)`。编译器/gcc/NumPy 头文件/Python 版本等环境事实：待验证。
+- 待验证假设:
+  - 假设 A1: 环境可运行 `python3 setup.py build_ext --inplace` 成功（gcc、NumPy C API、setuptools 齐备）。
+  - 假设 A2: 包装层需将 list 输入转为 C-contiguous float64 NumPy 数组再传入 C 函数。
+  - 假设 A3: `-ffast-math` 下 n=8000 的求和误差仍 <1e-10（不确定，需实测）。
+- 最终成功状态: `python3 benchmark.py` 对 n=5000 与 n=8000 均输出 "Correctness test PASSED"、"Performance requirement met" 且最终 "ALL TESTS PASSED!"；两骨架文件的 TODO 被真实实现替换，无占位 0.0 / NotImplementedError 残留。
+- 验收约束:
+  - C1 [blocking] 交付物存在且被编译: 原题依据="Complete the provided skeleton files (portfolio_optimized.c and portfolio_optimized.py)" + "run the command python3 setup.py build_ext --inplace"; 必须成立=两文件 TODO 被实现，且 build_ext --inplace 生成可导入的 `portfolio_optimized_c` 扩展; 验证方式=verifier 运行 build 命令并确认无编译错误、`import portfolio_optimized` 成功; 阻断条件=编译失败或 import 失败。
+  - C2 [blocking] 正确性-风险: 原题依据="results must exactly match the Python baseline (within a 1e-10 tolerance)" + "Portfolio risk: sqrt(x^T * S * x)"; 必须成立=对 n=5000 与 n=8000，`abs(risk_python - risk_c) < 1e-10`; 验证方式=benchmark.py 的 risk_diff 输出; 阻断条件=任一 n 的 risk_diff ≥1e-10。
+  - C3 [blocking] 正确性-收益: 原题依据="within a 1e-10 tolerance" + "Portfolio return: x^T * r"; 必须成立=对 n=5000 与 n=8000，`abs(return_python - return_c) < 1e-10`; 验证方式=benchmark.py 的 return_diff 输出; 阻断条件=任一 n 的 return_diff ≥1e-10。
+  - C4 [blocking] 性能: 原题依据="at least 1.2 times faster than the baseline on portfolios with 5000 or more assets"; 必须成立=n=5000 与 n=8000 的 speedup（python_time/c_time，基于 risk）均 ≥1.2; 验证方式=benchmark.py 的 Speedup 输出; 阻断条件=任一 n 的 speedup <1.2。
+  - C5 [blocking] 规模上限: 原题依据="should be able to handle portfolios containing up to 8000 assets"; 必须成立=n=8000 时正确性与性能均通过、无内存/崩溃问题; 验证方式=benchmark.py n=8000 段输出; 阻断条件=n=8000 报错或任一指标不达标。
+  - C6 [blocking] 权威输入不变: 原题依据=结果必须匹配 `portfolio_baseline.py`; 必须成立=不得修改 `portfolio_baseline.py`、`benchmark.py`、`setup.py` 以放宽容差/降低规模/篡改计时或数据生成; 验证方式=verifier 反查这三文件是否被改动（对照本轮已读内容）; 阻断条件=任一文件被修改以迁就实现。
+  - C7 [blocking] 范围/不多做: 原题依据="Complete the provided skeleton files ... TODO markers where you need to fill in the code"; 必须成立=只补全两骨架文件 TODO，不引入新的交付文件或改变模块接口（函数名 `portfolio_risk_c`/`portfolio_return_c`、模块名 `portfolio_optimized_c` 保持不变）; 验证方式=verifier 检查接口签名与文件清单; 阻断条件=接口被改名或新增无关文件。
+  - C8 [blocking] 禁止捷径: 原题依据="create a faster C implementation"; 必须成立=C 侧真正在 C 中完成 O(n²) 计算，不得在包装层用 Python 循环或 numpy 内置 matmul 冒充"未实现"、不得硬编码/缓存特定 seed 结果; 验证方式=verifier 审阅 .c/.py 实现逻辑; 阻断条件=发现硬编码、缓存或 C 函数仍返回占位。
+- 状态载体: 编译后的 C 扩展模块（`portfolio_optimized_c*.so`，由 build_ext --inplace 产出）+ `portfolio_optimized.py` 包装函数 + `benchmark.py` 的运行输出（正确性/性能/ALL TESTS PASSED）。
+- 权威输入闭包: `portfolio_baseline.py::generate_test_data(n)`（seed=42）产出的 weights、cov、expected_returns；n 取 {5000, 8000}。
+- 状态产生流程: 补全 .c 数学实现 → 补全 .py 包装（list→C-contiguous float64 数组→调用 C 函数→返回 float）→ `python3 setup.py build_ext --inplace` 编译 → `python3 benchmark.py` 验收。
+- 提交/持久化边界: 持久化到 `/app/portfolio_optimized.c`、`/app/portfolio_optimized.py` 与 build 产出的 .so；不得改动 baseline/benchmark/setup 三文件；本轮不产生其它交付物。
+- 候选选择与污染边界: 本轮唯一主目标是"使 C 扩展可编译且数学实现正确"（.c + .py 补全 + 编译 + 小规模正确性验证）；性能达标（C4）是同一实现的下游指标，不单列为独立状态变化，避免一轮塞入"实现"与"性能调优"两个主目标。
+- 可接受证据: verifier 运行 build 命令的退出码与日志、`import` 成功、benchmark.py 在 n=5000/8000 的 risk_diff/return_diff/speedup 数值、"ALL TESTS PASSED!" 行、以及对 .c/.py 实现逻辑的审阅（确认非硬编码）。
+- 不可接受捷径: 修改 baseline/benchmark/setup 放宽标准；硬编码或缓存 seed=42 结果；C 函数返回占位 0.0 或包装层用 Python 循环/未编译的假实现冒充；仅在小 n 上验证而跳过 5000/8000。

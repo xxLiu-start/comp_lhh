@@ -1,0 +1,9 @@
+当前任务状态:
+- 原始任务已接收: 需要基于 `/app/decomp.c` 与 `/app/data.txt` 生成 `/app/data.comp`,使 `cat data.comp | /app/decomp` 的输出精确等于 `data.txt`,且 `data.comp` 不超过 2500 字节。
+- `/app/decomp.c` 存在: 待验证。
+- `/app/decomp.c` 定义的具体压缩格式(字节布局、长度字段、块结构、校验、终止条件): 待验证。
+- `/app/decomp` 可执行文件是否已编译存在、能否运行: 待验证。
+- `/app/data.txt` 存在及其大小/内容特征: 待验证。
+- 是否存在可用的对应压缩器(如 `comp.c` 或 decomp.c 内嵌 main 的反向工具): 待验证。
+- `/app/data.comp` 是否已存在: 待验证。
+- 尚无 verifier 报告,以上全部为待验证假设,无已确认事实。

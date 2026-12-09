@@ -1,0 +1,59 @@
+状态: incomplete
+完整性: clean
+契约审计: unknown
+
+**验收约束反查:**
+
+**原题约束清单:**
+- 最终状态载体: `/app/dist.npy`，NumPy 数组
+- 权威输入: vocab=150,000、目标 KL=10.0、容差 0.001、U=1/150000、numpy/scipy 环境
+- 候选选择: 单一合法概率分布 P（元素 ≥0、和为 1、维度 150,000）
+- 字段值: |KL(P||U)−10.0|≤0.001 且 |KL(U||P)−10.0|≤0.001
+- 文件/路径: 精确路径 `/app/dist.npy`
+- 保存/持久化边界: 仅 `/app` 下创建脚本与 `dist.npy`；`dist.npy` 必须是本轮最终产物
+- 格式: `.npy`，150,000 个元素
+- 禁止捷径: 不得伪造 .npy、缩小 vocab、放宽容差、只满足单条 KL、修改 KL 定义或参照分布
+
+**契约覆盖检查:**
+契约 C1–C8 完整覆盖上述所有约束，无遗漏、无弱化、无矛盾。C8（禁止捷径）明确列出所有不可接受的替代方案。契约的"最终成功状态"定义与原题一致。
+
+**逐项反查:**
+
+| 约束 | 原题依据 | Blocking | 独立证据来源 | 结论 |
+|------|---------|----------|-------------|------|
+| C1 路径 `/app/dist.npy` | "Save the results in the exact file" | 是 | 本轮为环境探测子任务，不涉及产物创建；`/app/dist.npy` 当前不存在（`ls` exit 2, `os.path.exists` False） | unknown（本轮不适用，待最终交付轮验证） |
+| C2 格式 .npy/shape 150000 | "NumPy array of probability distribution" | 是 | 同上，本轮不创建产物 | unknown |
+| C3 合法分布 (min≥0, sum≈1) | "valid probability distribution" | 是 | 同上 | unknown |
+| C4 KL(P\|\|U)=10±0.001 | "forward KL divergence is 10.0, tolerance 0.001" | 是 | 同上；verifier 独立数值探测确认存在满足条件的 3-level 分布（fkl=10.000000, bkl=10.000000） | unknown（可解性已确认，但产物未创建） |
+| C5 KL(U\|\|P)=10±0.001 | "backward KL divergence is 10.0, tolerance 0.001" | 是 | 同 C4 | unknown |
+| C6 vocab=150000 | "vocabulary size is 150,000" | 是 | 同上 | unknown |
+| C7 numpy/scipy 可用, U=1/150000 | "We provide numpy and scipy" | 是 | **本轮实测**: numpy 2.1.2 可导入, scipy 1.15.3 可导入, `/app` 可写 (root, `test -w` pass, tempfile 创建+删除成功) | **verified** |
+| C8 禁止捷径 | 两条 KL 同时精确等于 10.0 的硬约束 | 是 | 本轮无产物可审计 | unknown |
+
+**阻断约束:** C1, C2, C3, C4, C5, C6, C8 均为 blocking 且结论为 unknown（产物未创建，待最终交付轮验证）。C7 已 verified。
+
+**可能评分风险:** 无额外风险——契约已完整覆盖所有原题约束。唯一需注意：评分时 `np.load('/app/dist.npy')` 后需独立重算两条 KL，且
+
+...[verifier report truncated 1577 chars; kept head and tail]...
+
+** 无。本轮无产物创建，无删除操作。
+
+- **仍可信的中间状态:** 无历史产物（第一轮）。
+
+---
+
+**给编排器的状态更新:**
+
+本轮新增可信事实：
+1. **numpy 2.1.2 和 scipy 1.15.3 在 `/app` 运行环境中均可导入**（C7 依赖部分 verified）。
+2. **`/app` 目录存在且可写**（当前用户 root，`test -w` 通过，tempfile 实测成功）。
+3. **`/app/dist.npy` 当前不存在**（无旧产物需覆盖，无候选污染风险）。
+4. **`/app` 下无脚本或其他产物**（仅 `.cua_harness/` 编排器元数据）。
+5. **双 KL=10.0 数值可解**：verifier 独立数值探测确认存在 3-level 分布（k1=2, k2=10, 其余 149,988 个元素）同时满足 KL(P||U)=10.0 和 KL(U||P)=10.0 到机器精度。这消除了编排器此前标记的"数值上无解或极难收敛"风险。
+
+缺口：
+- C1–C6、C8 仍为 unknown：`/app/dist.npy` 尚未创建，最终交付轮需实际构造分布并落盘，然后由 verifier 独立重算两条 KL 验证。
+
+不可信产物：无。
+
+下一轮建议：路由至最终交付任务——在 `/app` 下编写 Python 脚本，构造满足双 KL=10.0（±0.001）的 150,000 维合法概率分布，保存到 `/app/dist.npy`。verifier 已确认可解性，task agent 可采用 3-level 参数化方案（k1=2, k2=10, 求解 p1, p2 使 H 和 S 同时达标）或等价方法。

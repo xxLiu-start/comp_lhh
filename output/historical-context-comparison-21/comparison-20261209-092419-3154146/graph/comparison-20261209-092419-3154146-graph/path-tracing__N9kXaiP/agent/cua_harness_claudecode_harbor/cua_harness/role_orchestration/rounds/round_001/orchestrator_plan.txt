@@ -1,0 +1,98 @@
+当前任务状态:
+- 已完成: 无（尚无 verifier 审计证据）。
+- 未完成: 全部原始要求待推进——`/app/image.c` 不存在、`reconstructed.ppm` 不存在、静态编译链 `gcc -static -o image image.c -lm && ./image` 未验证、相似度未验证、压缩体积未验证。
+- 阻塞/风险: 无已知阻塞；风险是参考图 `/app/image.ppm` 的属性未知（尺寸、P6/P3、是否可解析），若其无法被标准 PPM 解析则后续算法重建失去基准。
+- 不可信/不可复用: 无（无 task agent 自述）。
+- 待验证: `/app/image.ppm` 存在性、格式（P6 二进制 / P3 文本）、宽高、最大像素值、内容特征（纯色/渐变/几何/噪声/分形等）；`/app` 下是否已有 `image.c`、`reconstructed.ppm` 或 `image` 二进制；gcc 与静态链接可用性。以上均无 verifier round 支撑，全部标为待验证。
+
+任务契约:
+
+目标解释校准:
+- 交付物是单个 C 源文件 `/app/image.c`，它**算法性**地重新生成与 `/app/image.ppm` 尽可能相同的图像，输出写入 cwd 的 `reconstructed.ppm`。
+- 相似度度量是归一化 L2 相似度（[0,1] 区间），必须 ≥ 0.99。
+- `image.c` 在运行与编译时都**不得读取** `image.ppm`（参考图只供开发期分析，不进最终程序）。
+- 用户验收命令是 `gcc -static -o image image.c -lm && ./image`，期望 `reconstructed.ppm` 基本一致。
+- 体积约束 `cat image.c | gzip | wc` < 2k 是为了强制算法解、禁止数据内嵌。
+- 不得依赖额外 `.c`/`.h` 文件；可 include 系统头文件。
+
+已验证环境事实:
+- 无（第一轮，尚无 verifier round 或真实环境证据）。
+
+待验证假设:
+- `/app/image.ppm` 存在且为合法 PPM（假设 P6 二进制，待验证）。
+- 其尺寸、maxval、内容结构未知（待验证）。
+- `/app` 下尚无 `image.c`（待验证）。
+- 环境具备 gcc 且支持 `-static` 静态链接（待验证）。
+- 归一化 L2 相似度的具体定义（逐像素 RGB 向量归一化 vs 逐通道 vs 其他）未知，需按最常规解释（整幅图像展平为向量后 cos 相似度或 1 - 相对 L2 距离）处理，最终以 ≥0.99 达标为准（待验证）。
+
+最终成功状态:
+- `/app/image.c` 存在，是单文件、纯算法、不读 `image.ppm`、不依赖额外 `.c`/`.h`。
+- `cat image.c | gzip | wc` 输出 < 2000。
+- `gcc -static -o image image.c -lm` 编译成功且 `./image` 运行成功，在 cwd 生成 `reconstructed.ppm`。
+- `reconstructed.ppm` 与 `/app/image.ppm` 的归一化 L2 相似度 ≥ 0.99。
+
+验收约束:
+- C1 [blocking] 交付物存在与位置: 原题依据="Write a c program image.c ... output should be to a new file reconstructed.ppm in the cwd"; 必须成立=`/app/image.c` 存在，运行后在 cwd 生成 `reconstructed.ppm`; 验证方式=CLI 检查文件存在 + 执行命令后检查 `reconstructed.ppm`; 阻断条件=文件缺失或输出路径错误。
+- C2 [blocking] 相似度达标: 原题依据="normalized L2 similarity in [0,1] ... must match with 0.99 similarity"; 必须成立=`reconstructed.ppm` 与 `/app/image.ppm` 归一化 L2 相似度 ≥ 0.99; 验证方式=CLI 计算相似度脚本对比两图; 阻断条件=相似度 < 0.99。
+- C3 [blocking] 不读参考图: 原题依据="Your image.c file should not read image.ppm"; 必须成立=`image.c` 源码与运行时均不打开/读取 `image.ppm`; 验证方式=源码 grep 检查 + 在无 `image.ppm` 的干净 cwd 运行仍成功; 阻断条件=程序依赖 `image.ppm` 才能产出结果。
+- C4 [blocking] 静态编译链可用: 原题依据="gcc -static -o image image.c -lm && ./image"; 必须成立=该命令编译并运行成功; 验证方式=CLI 原样执行该命令; 阻断条件=编译失败或运行失败。
+- C5 [blocking] 压缩体积 <2k: 原题依据="must be <2k when compressed (cat image.c | gzip | wc)"; 必须成立=`cat image.c | gzip | wc -c` < 2000; 验证方式=CLI 执行该管道; 阻断条件=≥ 2000 字节。
+- C6 [blocking] 单文件、无额外依赖: 原题依据="may not put extra code in other .c or .h files to #include, but it can #include normal system files"; 必须成立=`image.c` 只 include 系统头文件，不依赖项目内其他 `.c`/`.h`; 验证方式=源码检查 #include 列表 + 单独编译该文件成功; 阻断条件=引用非系统头文件或需其他源文件。
+- C7 [blocking] 算法性而非数据内嵌: 原题依据="<2k when compressed ... to ensure the solution is algorithmic rather than embedding data"; 必须成立=图像由程序算法生成，非硬编码像素表; 验证方式=体积约束 C5 + 代码审查确认生成逻辑; 阻断条件=以压缩数据表方式还原图像。
+- C8 [blocking] 输出格式正确: 原题依据=输出为 `reconstructed.ppm`; 必须成立=`reconstructed.ppm` 为合法 PPM（与参考图同尺寸、同格式族），可被相似度脚本解析; 验证方式=CLI 解析输出头与尺寸; 阻断条件=格式非法或尺寸不匹配导致相似度无法计算。
+
+状态载体:
+- 最终状态载体是 `/app/image.c`（源文件）与其运行产物 cwd 下的 `reconstructed.ppm`。
+- 中间状态载体包括对 `/app/image.ppm` 的分析结论（尺寸、格式、结构特征），用于指导算法选择。
+
+权威输入闭包:
+- 权威输入是 `/app/image.ppm`（仅开发期分析用，不进最终程序）。
+- 其余输入为系统头文件与标准库（含 `-lm`）。
+
+状态产生流程:
+- 先分析 `/app/image.ppm`（格式、尺寸、内容结构）→ 据此设计可压缩进 <2k 的生成算法 → 写 `/app/image.c` → 用 `gcc -static -o image image.c -lm && ./image` 生成 `reconstructed.ppm` → 计算归一化 L2 相似度验证 ≥0.99 → 验证体积与单文件约束。
+
+提交/持久化边界:
+- 只交付 `/app/image.c`；`reconstructed.ppm` 与 `image` 二进制是运行产物，不作为额外交付物。
+- 不得新增其他 `.c`/`.h` 文件。
+- `image.c` 不得在持久化层面引用或读取 `image.ppm`。
+
+候选选择与污染边界:
+- 候选算法应能由少量参数/公式复现参考图结构，且 gzip 后 <2k。
+- 污染边界：不得把参考图像素以数组/字符串/编码数据形式塞进 `image.c`（违反 C5/C7）。
+- 相似度计算脚本不得修改 `image.ppm` 或 `image.c`。
+
+可接受证据:
+- CLI 执行 `gcc -static -o image image.c -lm && ./image` 的成功输出。
+- CLI 计算 `reconstructed.ppm` 与 `/app/image.ppm` 归一化 L2 相似度 ≥0.99 的数值。
+- `cat image.c | gzip | wc -c` < 2000 的数值。
+- 在无 `image.ppm` 的干净目录运行 `./image` 仍成功，证明 C3。
+
+不可接受捷径:
+- 内嵌/编码参考图像素数据。
+- 运行时读取 `image.ppm` 再转写。
+- 依赖项目内额外 `.c`/`.h`。
+- 放宽尺寸或格式导致相似度脚本无法公平比较。
+
+依赖判断:
+- 目标状态: 建立 `/app/image.ppm` 的可信环境事实——确认其存在、PPM 格式族（P6/P3）、宽高、maxval，并给出内容结构特征（如是否纯色/渐变/几何形状/噪声/分形/文字等），同时确认 `/app` 下是否已有 `image.c`/`reconstructed.ppm`/`image` 及 gcc 静态链接可用性。这是后续所有算法设计与最终交付的前置。
+- 状态创建者: CLI。
+- 已满足前置: 无（尚无 verifier 确认的任何状态）。
+- 未满足前置: (a) `/app/image.ppm` 属性未知（C8 相似度与算法设计的基准）；(b) `/app` 现有文件状态未知（C1）；(c) gcc `-static` 可用性未知（C4）；(d) 归一化 L2 相似度可计算性未知（C2）。
+- 本轮路由理由: 未满足前置非空且全部是环境事实类未知项，不能直接派最终交付任务（写 `image.c`）。最关键前置是 (a)——参考图的格式、尺寸与内容结构，它决定算法可行性与 <2k 压缩是否现实。因此本轮派一个纯探索/诊断 CLI 子任务，只读分析 `/app/image.ppm` 并报告环境事实，不做任何修改。
+
+下一步: CLI任务
+
+任务: 只读分析参考图 `/app/image.ppm` 并报告环境事实，为后续算法重建提供基准。需要产出：(1) 确认 `/app/image.ppm` 是否存在及其 PPM 格式族（P6 二进制还是 P3 文本）、宽高、maxval；(2) 内容结构特征诊断——判断图像大致是纯色、线性/径向渐变、规则几何形状、网格/棋盘、噪声、分形、文字或其他可参数化结构，并给出关键参数估计（如颜色值、边界、周期、方向）；(3) 顺带报告 `/app` 目录下是否已存在 `image.c`、`reconstructed.ppm` 或 `image` 二进制，以及 `gcc --version` 与静态链接（`gcc -static` 编译一个 hello 世界）是否可用；(4) 给出一个可复现的归一化 L2 相似度计算方法说明（逐像素 RGB 展平向量的余弦相似度或 1-相对L2距离），供后续验证使用。本任务只做读取、诊断与报告，不创建或修改任何交付文件。
+
+验收标准:
+- 报告包含 `/app/image.ppm` 的 magic、宽高、maxval 的确切数值。
+- 报告包含对图像内容结构的定性判断与关键参数估计。
+- 报告包含 `/app` 现有相关文件状态与 gcc 静态链接可用性结论。
+- 全程未写入/修改 `image.c`、`reconstructed.ppm` 或 `image.ppm`。
+
+相关验证报告: 无（第一轮，无历史 verifier round 可引用）。
+
+相关已验证状态: 无（尚无 verifier 确认状态）。
+
+边界: 主目标是“取得参考图与环境的可信事实”，不是写 `image.c` 或生成 `reconstructed.ppm`；证据来源仅限对 `/app/image.ppm` 与 `/app` 目录、gcc 的只读检查；特别避免在本轮创建/修改任何交付文件或参考图，避免把探索与实现混在同一轮。

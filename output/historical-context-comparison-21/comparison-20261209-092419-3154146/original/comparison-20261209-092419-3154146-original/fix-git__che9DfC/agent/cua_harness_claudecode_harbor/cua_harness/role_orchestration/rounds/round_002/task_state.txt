@@ -1,0 +1,14 @@
+当前任务状态:
+- 已完成(定位阶段):
+  - 仓库 /app/personal-site 存在且为 git 仓库,当前 HEAD 指向 master,工作树干净(仅 `?? .cua_harness/` 为编排器自身文件,非用户改动)—— round_001。
+  - 用户改动被唯一指认为游离提交 `650dba427e0a9dcd118f41a4c5e35c8017550a5a`("Move to Stanford",parent=c4e38a1 为 master 祖先,对 master diff=2 files/19+/17-),即"checkout 回 master 前紧邻创建"的提交;C1/C4/C5/C6 定位相关约束已 verified—— round_001。
+  - 全仓库非 master 提交恰 8 个,游离提交仅 650dba4 与 b0d59cd 两个,无遗漏—— round_001。
+- 未完成:
+  - 将用户改动合并进 master(C2,待验证)。
+  - 合并后内容保真(C3,待验证)。
+  - 合并结果在 master 上持久化(C7,待验证)。
+- 阻塞/风险:
+  - 范围歧义未消解:存在第二个游离提交 `b0d59cded7105fea91a4ea0008098295d8895786`(7 提交链顶端,链基于 master tip d7d3e4b,对 master diff=7 files/10+/12-),主题与 650dba4 相关(斯坦福头像/邮箱)。round_001 契约审计为 needs_revision,要求合并前先确认"用户丢失的改动"范围是仅 650dba4 还是含 b0d59cd 链;若仅 cherry-pick 650dba4 而用户实际也丢了 b0d59cd 链,则违反 C4"不遗漏"。
+  - 次要事实修正:round_001 报告"无 ORIG_HEAD"一句误述,实际 `.git/ORIG_HEAD` 存在且指向 b0d59cd—— round_001。
+- 不可信/不可复用:
+  - round_001 中"无 ORIG_HEAD"这一句陈述不可信(与真实环境矛盾),其余定位结论可信。

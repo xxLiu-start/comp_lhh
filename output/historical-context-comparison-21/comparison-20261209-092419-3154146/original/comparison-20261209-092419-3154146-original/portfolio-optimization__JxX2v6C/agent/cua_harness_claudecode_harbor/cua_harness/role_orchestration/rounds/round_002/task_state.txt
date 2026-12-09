@@ -1,0 +1,12 @@
+当前任务状态:
+- 已完成: 无（round_001 状态为 blocked、完整性 suspect、契约审计 unknown，verifier 在产出可信报告前超时，未确认任何文件、工具链或构建事实）。
+- 未完成（待验证）:
+  - `portfolio_optimized.c` 中 `portfolio_risk_c` / `portfolio_return_c` 的 TODO 实现（待验证）。
+  - `portfolio_optimized.py` 中两个 wrapper 的 TODO 实现（待验证）。
+  - C 扩展通过 `python3 setup.py build_ext --inplace` 构建成功（待验证）。
+  - `python3 benchmark.py` 在 n=5000 与 n=8000 上正确性（1e-10 容差）与 ≥1.2x 加速通过（待验证）。
+- 阻塞/风险:
+  - 构建工具链（gcc、python3 开发头文件、numpy、setuptools）可用性未确认（待验证）。
+  - 数值风险：`setup.py` 是否使用 `-ffast-math` 未确认，若使用可能破坏 1e-10 容差（待验证）。
+  - 流程风险：round_001 的探索子任务范围过宽导致 verifier 超时（660s）；本轮必须把诊断拆小、限定命令与耗时，避免再次超时。
+- 不可信/不可复用: round_001 未产出可信审计结论，不能作为任何环境事实的依据；其诊断结果不可复用。

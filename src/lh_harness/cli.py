@@ -480,6 +480,9 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Unique id for this run. Defaults to a timestamp + short uuid. All run data goes under <runs-root>/<run-id>/.",
     )
+    run_parser.add_argument("--historical-context-config", help="Optional historical context TOML; disabled unless its enabled flag is true.")
+    run_parser.add_argument("--benchmark-name", default="standalone", help="History namespace; provide the real benchmark name for benchmark runs.")
+    run_parser.add_argument("--benchmark-task-id", help="Real benchmark task ID for isolated historical context.")
     run_parser.add_argument(
         "--workspace",
         default=run_default("workspace"),
@@ -1648,6 +1651,16 @@ def _run_command(args: argparse.Namespace) -> int:
     # The workspace is the user's own directory, so the run's bookkeeping may sit
     # inside it. Hide those paths from the agents and from the auditor read-only
     # guard, which would otherwise flag the harness's own writes.
+    history_config = None
+    if getattr(args, "historical_context_config", None):
+        from .historical_context.config import HistoricalContextConfig
+        try:
+            history_config = HistoricalContextConfig.load(args.historical_context_config)
+            if history_config.enabled and args.benchmark_name != "standalone" and not args.benchmark_task_id:
+                raise ValueError("historical context requires --benchmark-task-id for benchmark runs")
+        except (ValueError, OSError) as exc:
+            print(f"Cannot start run: historical context config: {exc}", file=sys.stderr)
+            return 2
     hidden_paths = _outermost_paths(
         PROJECT_CONFIG_PATH.parent,
         args.runs_root,
@@ -1704,6 +1717,10 @@ def _run_command(args: argparse.Namespace) -> int:
         harness_dir=harness_dir,
         log_dir=log_dir,
         prompt_language=args.prompt_language,
+        historical_context=history_config,
+        benchmark_name=getattr(args, "benchmark_name", "standalone"),
+        benchmark_task_id=getattr(args, "benchmark_task_id", None),
+        run_id=run_id,
     )
     env = _build_env(args.env, tmp_dir=str(run_dir / "tmp"))
 
@@ -1865,6 +1882,12 @@ def _run_command(args: argparse.Namespace) -> int:
             ),
             "final_response_agent": build_role_agent("final_response"),
         }
+        if history_config is not None and history_config.enabled:
+            # Reuse CLI auditor model/provider configuration. The JSON backend
+            # restricts its own adapter copy without touching task-role agents.
+            role_agents["historical_context_agent"] = build_role_agent(
+                "cli_auditor", permission_role="auditor_format_repair"
+            )
     except BaseException as exc:
         _write_bootstrap_failure(log_dir, task, exc, max_rounds=max_rounds)
         print(f"Worker failed during agent setup: {exc}", file=sys.stderr)

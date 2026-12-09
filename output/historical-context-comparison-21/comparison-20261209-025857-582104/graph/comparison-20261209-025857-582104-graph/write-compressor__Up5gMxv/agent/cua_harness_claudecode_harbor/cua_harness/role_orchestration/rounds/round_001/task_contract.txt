@@ -1,0 +1,18 @@
+任务契约:
+- 目标解释校准: 在 `/app` 下生成一个名为 `data.comp` 的压缩文件,使其满足 `cat data.comp | /app/decomp` 的 stdout 输出与 `/app/data.txt` 的内容逐字节完全一致;`data.comp` 大小 ≤2500 字节。`/app/decomp` 是已存在的可执行解压器(读 stdin 写 stdout)。
+- 已验证环境事实: 无(第一轮,尚无 verifier round 或真实环境证据)。
+- 待验证假设: `/app/decomp.c` 存在且可编译为 `/app/decomp`;`/app/data.txt` 存在及其字节大小;`decomp.c` 使用的压缩格式(是否标准如 zlib/gzip,或自定义);是否存在可复现该格式的压缩器;`/app/decomp` 可执行文件是否已构建。
+- 最终成功状态: `/app/data.comp` 存在,字节数 ≤2500,且 `cat /app/data.comp | /app/decomp` 的输出与 `/app/data.txt` 逐字节相等。
+- 验收约束:
+  - C1 [blocking] 交付物存在且路径精确: 原题依据="Write me data.comp";必须成立=文件位于 `/app/data.comp`,文件名精确;验证方式=CLI 检查该路径存在;阻断条件=文件不存在或路径/文件名不符。
+  - C2 [blocking] 内容正确性(逐字节): 原题依据="gives exactly data.txt";必须成立=`cat /app/data.comp | /app/decomp` 的 stdout 与 `/app/data.txt` 逐字节一致;验证方式=CLI 重定向解压器输出到临时文件后与 `data.txt` 做字节级 diff/cmp;阻断条件=存在任何字节差异(含长度差异)。
+  - C3 [blocking] 大小上限: 原题依据="data.comp must be at most 2500 bytes";必须成立=`data.comp` 字节数 ≤2500;验证方式=CLI `stat`/`wc -c` 读取字节数;阻断条件=字节数 >2500。
+  - C4 [blocking] 权威输入不可篡改: 原题依据=解压器与源数据为既有对象;必须成立=验收以既有 `/app/decomp` 与既有 `/app/data.txt` 为准,不得修改 `decomp.c`/`decomp`/`data.txt` 来迁就 `data.comp`;验证方式=CLI 比对这些文件在验收前后未被改动(内容/时间戳);阻断条件=为通过 C2/C3 而改动了 `decomp` 或 `data.txt`。
+  - C5 [blocking] 候选唯一性: 原题依据=单一交付物;必须成立=只交付一个 `/app/data.comp`,不引入额外必需产物;验证方式=CLI 确认目标文件唯一;阻断条件=依赖多个文件才能满足 C2。
+  - C6 [blocking] 禁止捷径: 原题依据="compressed such that...";必须成立=`data.comp` 必须经由 `decomp` 的压缩格式真正产生,不得把 `data.txt` 原样改名/直接复制为 `data.comp` 而绕过解压器(除非 `decomp` 对该输入恰好输出 `data.txt`,而这仍需 C2 验证);验证方式=CLI 实际运行 `cat data.comp | /app/decomp` 并比对;阻断条件=未通过真实解压器路径验证。
+- 状态载体: 文件 `/app/data.comp`(二进制);正确性由 `/app/decomp` 的运行时输出承载,基准为 `/app/data.txt`。
+- 权威输入闭包: `/app/decomp.c`(定义压缩格式)、已构建的 `/app/decomp`(验收执行体)、`/app/data.txt`(还原基准)。
+- 状态产生流程: 读懂 `decomp.c` 的压缩格式 → 用对应压缩方法把 `data.txt` 压成 `data.comp` → 用 `cat data.comp | /app/decomp` 验证逐字节还原且 ≤2500 字节。
+- 提交/持久化边界: 仅新增 `/app/data.comp`;不修改 `decomp.c`、`decomp`、`data.txt`;不引入其他持久化必需文件。
+- 可接受证据: CLI 读取的 `decomp.c` 源码、`data.txt` 字节数、`decomp` 是否存在/可执行、压缩格式判定;后续由 verifier 审计的 `cat data.comp | /app/decomp` 与 `data.txt` 的逐字节比对结果及 `data.comp` 字节数。
+- 不可接受捷径: 直接复制 `data.txt` 为 `data.comp` 而不经真实压缩格式;修改 `decomp`/`data.txt` 使比对通过;仅凭 task agent 自述而未做字节级比对。

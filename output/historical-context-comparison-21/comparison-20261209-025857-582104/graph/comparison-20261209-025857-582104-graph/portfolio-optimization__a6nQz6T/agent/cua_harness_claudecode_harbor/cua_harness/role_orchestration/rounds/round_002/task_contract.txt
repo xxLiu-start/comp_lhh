@@ -1,0 +1,57 @@
+任务契约:
+
+目标解释校准:
+- 原始任务要求: 在已提供的骨架文件 `portfolio_optimized.c` 与 `portfolio_optimized.py` 中填充 TODO，实现一个比 Python 基线 `portfolio_baseline.py` 更快的 C 扩展，用于计算组合风险 `sqrt(x^T S x)` 与组合收益 `x^T r`。
+- 交付物形态: 完成后的 C 扩展源码 + 可被 `python3 setup.py build_ext --inplace` 构建、可被 `python3 benchmark.py` 调用并比对的 Python 封装。
+- 最终状态不是"写一段能跑的 C"，而是"在原始任务指定的文件与流程下，构建成功且 benchmark 通过全部验收约束"的可验证状态。
+
+已验证环境事实:
+- 无。round_001 verifier 未产出可信报告（blocked/suspect/unknown），故仍无 verifier 或真实环境证据确认任何工程事实。
+
+待验证假设:
+- 假设 A1: 工作目录 `/app` 下存在 `portfolio_baseline.py`、`portfolio_optimized.c`、`portfolio_optimized.py`、`setup.py`、`benchmark.py`（待验证）。
+- 假设 A2: 骨架文件中存在 TODO 标记，且指示需填充的函数/接口边界（待验证）。
+- 假设 A3: `setup.py` 以标准方式将 `portfolio_optimized.c` 编译为 C 扩展，`benchmark.py` 导入该扩展并与基线比对（待验证）。
+- 假设 A4: 环境具备 C 编译器（gcc/clang）与 Python 开发头文件，`build_ext --inplace` 可成功（待验证）。
+- 假设 A5: `benchmark.py` 覆盖 ≥5000 资产规模，并能处理至 8000 资产（待验证）。
+
+最终成功状态:
+- `portfolio_optimized.c` 与 `portfolio_optimized.py` 的 TODO 全部按原始数学定义填充完成。
+- `python3 setup.py build_ext --inplace` 成功生成可用的 C 扩展。
+- `python3 benchmark.py` 运行通过: C 结果与 Python 基线在 `1e-10` 容差内精确一致；在 ≥5000 资产组合上至少比基线快 1.2 倍；可处理至 8000 资产。
+
+验收约束:
+- C1 [blocking] 数值精确匹配: 原题依据="results must exactly match the Python baseline (within a 1e-10 tolerance)"; 必须成立=对风险 `sqrt(x^T S x)` 与收益 `x^T r` 两项，C 扩展输出与基线逐元素差 ≤1e-10; 验证方式=运行 `python3 benchmark.py` 并检查其比对结果/断言; 阻断条件=任一资产规模下差值 >1e-10 或 benchmark 报错。
+- C2 [blocking] 加速比: 原题依据="at least 1.2 times faster than the baseline on portfolios with 5000 or more assets"; 必须成立=在 ≥5000 资产组合上 C 实现耗时 ≤ 基线耗时/1.2; 验证方式=`python3 benchmark.py` 的计时输出; 阻断条件=加速比 <1.2 或仅在 <5000 资产上达标。
+- C3 [blocking] 规模上限: 原题依据="should be able to handle portfolios containing up to 8000 assets"; 必须成立=C 扩展在 8000 资产下正确运行且结果匹配; 验证方式=benchmark 中 8000 档位通过; 阻断条件=8000 资产下崩溃、越界、超时或结果不匹配。
+- C4 [blocking] 指定文件交付: 原题依据="Complete the provided skeleton files (portfolio_optimized.c and portfolio_optimized.py)"; 必须成立=改动只发生在 `portfolio_optimized.c` 与 `portfolio_optimized.py` 的 TODO 处，不新增替代实现文件; 验证方式=检查两文件 TODO 已填充且无旁路文件; 阻断条件=在别处另写实现或修改骨架结构导致扩展无法按原流程加载。
+- C5 [blocking] 构建流程: 原题依据="run the command python3 setup.py build_ext --inplace"; 必须成立=该命令成功编译并就地生成扩展; 验证方式=执行该命令返回成功且 benchmark 可导入扩展; 阻断条件=构建失败或 benchmark 无法导入。
+- C6 [blocking] 数学定义正确: 原题依据="Portfolio risk: sqrt(x^T * S * x) ... Portfolio return: x^T * r"; 必须成立=C 实现严格按该定义计算（含协方差矩阵对称性/维度处理正确）; 验证方式=与基线比对（C1）间接验证; 阻断条件=定义实现错误导致偏差。
+- C7 [blocking] 权威输入与基线不可篡改: 原题依据=结果须匹配 `portfolio_baseline.py`; 必须成立=以 `portfolio_baseline.py` 为唯一权威参照，不得修改基线、`setup.py` 或 `benchmark.py` 来放宽比对/计时; 验证方式=检查这些文件未被改动、benchmark 逻辑保持原样; 阻断条件=修改基线/构建/测试以迁就 C 实现。
+- C8 [blocking] 无捷径: 原题依据=交付物是 C 扩展; 必须成立=加速来自 C 实现本身，不得在 C 扩展内回退调用 Python、不得缓存固定结果、不得缩小实际计算量; 验证方式=审查 `portfolio_optimized.c` 实现 + benchmark 计时; 阻断条件=检测到回退/硬编码/偷工。
+
+状态载体:
+- 最终状态载体为 `portfolio_optimized.c` 与 `portfolio_optimized.py` 两个文件内容，以及 `build_ext --inplace` 生成的 C 扩展产物。
+- 可验证状态载体为 `python3 benchmark.py` 的运行输出（数值比对结果 + 计时/加速比 + 8000 资产档位）。
+
+权威输入闭包:
+- `portfolio_baseline.py`（权威参照实现，不可修改）。
+- `setup.py`（权威构建入口，不可修改以迁就实现）。
+- `benchmark.py`（权威验收/计时脚本，不可修改以放宽约束）。
+- 骨架 `portfolio_optimized.c` / `portfolio_optimized.py`（待填充对象）。
+- 环境: C 编译器 + Python C 扩展构建依赖（待验证）。
+
+状态产生流程:
+- 读取并理解骨架 TODO 与基线/构建/测试接口 → 在 `portfolio_optimized.c`/`portfolio_optimized.py` 填充实现 → `python3 setup.py build_ext --inplace` 构建 → `python3 benchmark.py` 验收。
+
+提交/持久化边界:
+- 只持久化对 `portfolio_optimized.c` 与 `portfolio_optimized.py` 的修改及构建产物；不改动 `portfolio_baseline.py`、`setup.py`、`benchmark.py`；不新增旁路实现文件。
+
+候选选择与污染边界:
+- 候选实现只允许落在两个骨架文件的 TODO 处；禁止用新文件、monkey-patch、修改测试等方式污染验收路径。
+
+可接受证据:
+- verifier 对 `python3 benchmark.py` 实际运行输出的审计（数值匹配、加速比、8000 档位），以及对两骨架文件 TODO 已填充、其余文件未被改动的审计。
+
+不可接受捷径:
+- 修改基线/构建/测试脚本；C 扩展内回退调用 Python；硬编码或缓存结果；缩小实际计算维度；在骨架文件之外另写实现。

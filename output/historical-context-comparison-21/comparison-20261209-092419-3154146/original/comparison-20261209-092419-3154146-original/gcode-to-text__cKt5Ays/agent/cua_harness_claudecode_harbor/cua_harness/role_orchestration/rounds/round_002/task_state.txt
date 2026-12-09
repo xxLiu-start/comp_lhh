@@ -1,0 +1,6 @@
+当前任务状态:
+- 原始任务: 用户提供 `/app/text.gcode`（Prusa MK4s 的 gcode 文件），用于在已有物体上打印文字；需要判断打印后文字会显示什么，并把结果写入 `/app/out.txt`。
+- 已完成: 无（round_001 的 verifier 运行失败，未产生可信审计；无任何 verifier 确认的状态）。
+- 未完成: 待验证 `/app/text.gcode` 是否存在及其真实内容；待确定 gcode 中编码的文字内容；待产出 `/app/out.txt`。
+- 阻塞/风险: round_001 的 verifier 报告为 `状态: blocked`、`完整性: suspect`、`契约审计: unknown`，原因是 episode 超时（660 秒）——上一轮“读取并检查 gcode 并判断文字编码方式”的任务范围过大，导致 verifier 无法在时限内产出可信报告。风险：若继续派大范围任务，task 或 verifier 可能再次超时。
+- 不可信/不可复用: round_001 未产生可信 verifier 审计，其对应 task agent 的任何自述（若有）均不可作为已完成事实；`/app/text.gcode` 的存在、大小、内容、结构全部待验证。

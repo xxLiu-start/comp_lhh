@@ -1,0 +1,14 @@
+当前任务状态:
+- 已完成（有 verifier 证据）:
+  - 读取并理解 `/app/eigen.py` 入口与当前实现：`round_001` 确认 `/app/eigen.py:4` 存在 `def find_dominant_eigenvalue_and_eigenvector(A: np.ndarray)`，当前实现（`:17-19`）为 `np.linalg.eig(A)` 全分解 + `np.argmax(np.abs(eigenvalues))`，返回 `(eigenvalues[idx], eigenvectors[:, idx])`。
+  - 读取并理解 `/app/eval.py` 参考解、正确性校验与 median 计时：`round_001` 确认 `ref_solution`（`eval.py:12-16`）与当前 `eigen.py` 实现相同；`test_eigen_pair`（`eval.py:19-35`）含非零/非NaN/非Inf 断言及核心 `np.allclose(A @ eigenvec, eigenval * eigenvec)`（默认 rtol=1e-5, atol=1e-8）；`test_speedup`（`eval.py:38-60`）对候选与参考各跑 N=100 次、每次新随机矩阵、`perf_counter` 夹单次调用、取 `np.median`，`MAT_SIZES=[2,4,6,8,10]`（`eval.py:8`）。
+  - 确认运行环境：`round_001` 确认 Python 3.13.7、numpy 2.3.0、scipy 未装（可经 pip 装，root 权限）、入口按名 `from eigen import ...` 导入（`eval.py:6`）。
+- 未完成（待验证）:
+  - 实现一个在保持 `np.allclose(A @ eigenvec, eigenval * eigenvec)` 成立的前提下，稳定快于 `np.linalg.eig` 全分解的 dominant 特征对算法（待验证）。
+  - 用 `/app/eval.py` 跑出多次测试的 median 计时与正确性证据，确认 median 稳定低于参考（待验证）。
+  - 确认非对称矩阵产生复数特征对时，新算法能正确返回模最大特征值且 `np.allclose` 通过（待验证）。
+- 阻塞/风险:
+  - 关键风险（`round_001` 指出）：`eval.py` 的 `test_speedup` **只 print、无 assert**，且计时无种子、median 对比有运行间波动——"更快"目前无硬性判定，需以 `eval.py` print 的 median 对比为准并多次运行取证据。
+  - 当前 `eigen.py` 实现与 `ref_solution` 完全相同，median 计时必然≈参考，不满足 C4"稳定快于参考"，必须换更快的算法。
+  - 复数特征对情形下新算法必须能返回复数特征值/向量并满足 `np.allclose`。
+- 不可信/不可复用: 无（`round_001` 为只读探索，无 task agent 自述产物）。

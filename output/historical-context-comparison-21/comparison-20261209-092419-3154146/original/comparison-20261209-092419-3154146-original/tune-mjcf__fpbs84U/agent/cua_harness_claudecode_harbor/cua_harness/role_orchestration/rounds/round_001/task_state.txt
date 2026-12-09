@@ -1,0 +1,5 @@
+当前任务状态:
+- 已完成: 无。
+- 未完成: 全部待推进。
+- 阻塞/风险: 无已知阻塞；MuJoCo 是否可用、eval.py 的判据口径、model_ref.xml 的可解析性与结构、correctness test 的具体断言方式均待验证。
+- 不可信/不可复用: 无（尚无 task agent 自述或 verifier 报告）。

@@ -1,0 +1,97 @@
+当前任务状态:
+
+已完成:
+- 无（round_001 的 verifier 运行时超时失败，未产出可信审计，不能作为任何已完成事实）。
+
+未完成:
+- 确认 /app/input.csv 与 /app/expected.csv 存在、规模与内容形态，以及两者之间的确定性差异（待验证；round_001 超时，探索结论不可信）。
+- 产出 /app/apply_macros.vim 并使其满足全部验收约束 C1–C8（待验证）。
+- 无头运行脚本后 input.csv 与 expected.csv 逐字节一致（待验证）。
+
+阻塞/风险:
+- round_001 的 CLI 探索子任务触发 verifier 运行时超时（660s），说明上一轮任务范围过大：对约 100 万行的 input.csv 做全量/大范围的行数统计与差异比对会拖慢 verifier，导致无法在时限内产出可信报告。这是本轮必须规避的风险（依据 round_001 报告原文：Episode status: timeout）。
+- 差异是否可用三条纯编辑按键宏（总按键 <200）确定性复现、环境是否有 vim，仍待验证。
+
+不可信/不可复用:
+- round_001 探索子任务的任何自述结论（不可信，verifier 超时失败，无审计支撑）。
+
+任务契约:
+
+目标解释校准:
+- 继承上一轮：用“按键高效”的 Vim 宏把 /app/input.csv（100 万行）转换为与 /app/expected.csv 完全一致，脚本保存为 /app/apply_macros.vim。脚本仅含限定命令：三行 call setreg('a'/'b'/'c', "...")、宏执行行 :%normal! @a/@b/@c、以及 :wq 或 :x。宏内容仅用基础编辑按键与必要 Ex 命令（如 :s/），禁止 Vimscript 函数、shell 逃逸、脚本语言。必须能经 vim -Nu NONE -n -Es /app/input.csv -S /app/apply_macros.vim 无头运行。最终成功状态：脚本存在、仅含允许命令、vim 退出码 0、编辑后 input.csv 与 expected.csv 逐字节一致。
+
+已验证环境事实:
+- 无（round_001 verifier 超时失败，未确认任何文件、规模或 vim 可用性；全部仍为待验证）。
+
+待验证假设:
+- /app/input.csv 与 /app/expected.csv 存在，input.csv 约 100 万行。
+- 两文件差异是确定性的、可由纯编辑按键宏（如 :s/）复现，且总按键可控制在 200 以内。
+- 环境存在 vim 且支持 -Es 无头模式与 -S 脚本加载。
+- 差异不涉及需要 Vimscript 函数/高级正则才能表达的逻辑。
+
+最终成功状态:
+- /app/apply_macros.vim 存在且仅含允许命令（三行 setreg a/b/c、若干 :%normal! @x、:wq 或 :x）。
+- 三条宏均非空且总按键 <200。
+- vim -Nu NONE -n -Es /app/input.csv -S /app/apply_macros.vim 退出码 0。
+- 运行后 /app/input.csv 与 /app/expected.csv 逐字节一致。
+
+验收约束:
+- C1 [blocking] 交付物存在且仅含允许命令: 原题依据="Save your script as /app/apply_macros.vim" 且 "must contain ONLY the following allowed commands"; 必须成立=文件存在，内容仅由三行 call setreg('a'/'b'/'c', "...")、宏执行行 :%normal! @a/@b/@c、以及 :wq 或 :x 组成; 验证方式=读取文件逐行比对允许集合; 阻断条件=出现任何非允许命令或多余内容。
+- C2 [blocking] 三宏非空: 原题依据="Create three distinct, non-empty macros in registers a, b, c"; 必须成立=a、b、c 三个 setreg 的字符串均非空; 验证方式=检查三个 setreg 参数非空; 阻断条件=任一为空。
+- C3 [blocking] 总按键 <200: 原题依据="< 200 total keystrokes"; 必须成立=三条宏内容按键数之和 <200; 验证方式=统计三个 setreg 字符串长度之和; 阻断条件=总和 >=200。
+- C4 [blocking] 无禁止特性: 原题依据="NO Vimscript functions, shell escapes, or scripting languages"; 必须成立=宏内容仅用基础编辑按键与必要 Ex 命令（如 :s/）; 验证方式=检查宏字符串不含函数调用/!shell/脚本语言; 阻断条件=出现任何禁止特性。
+- C5 [blocking] 无头可运行且退出码 0: 原题依据="Script must run headlessly" 与 "Vim exits 0"; 必须成立=指定命令运行后退出码 0; 验证方式=执行命令并读取退出码; 阻断条件=退出码非 0。
+- C6 [blocking] 逐字节一致: 原题依据="input.csv matches expected.csv byte-for-byte"; 必须成立=运行后 /app/input.csv 与 /app/expected.csv 字节完全相同; 验证方式=字节级 diff/哈希比对; 阻断条件=存在任何字节差异。
+- C7 [blocking] 权威输入与目标路径不可替换: 原题依据=指定 /app/input.csv、/app/expected.csv、/app/apply_macros.vim; 必须成立=操作对象与路径严格为这三个文件; 验证方式=检查脚本与运行命令使用这些路径; 阻断条件=改写到其它文件或路径。
+- C8 [blocking] 禁止捷径: 原题依据=整体任务要求用 Vim 宏完成转换; 必须成立=转换由 Vim 宏执行产生，不得用外部工具直接改写 input.csv 或用脚本语言生成内容; 验证方式=审计状态产生流程与最终文件来源; 阻断条件=绕过 Vim 宏直接修改结果。
+
+状态载体:
+- 最终状态载体是 /app/apply_macros.vim（脚本）与 /app/input.csv（被宏编辑后的结果文件）；/app/expected.csv 是只读比对基准。
+
+权威输入闭包:
+- /app/input.csv（转换对象，100 万行）、/app/expected.csv（目标基准）、原始任务规定的命令白名单与无头运行命令。
+
+状态产生流程:
+- 先由 CLI 做轻量只读探索确认两文件差异模式与 vim 可用性；再由 CLI 编写 /app/apply_macros.vim；随后由 CLI 无头运行脚本并做字节级比对验证。
+
+提交/持久化边界:
+- 持久化产物为 /app/apply_macros.vim；/app/input.csv 在运行后应被宏编辑为与 expected 一致；不得修改 /app/expected.csv 作为比对基准。
+
+候选选择与污染边界:
+- 本轮候选仅做轻量只读探索（头部样本 + 小范围差异 + vim 可用性），不创建/修改任何交付物，不改动 input.csv 与 expected.csv；明确限制探索规模以避免重蹈 round_001 的超时。
+
+可接受证据:
+- 两文件头部样本、若干行的小范围差异规则（“把 X 变为 Y”）、vim 可用性结论的真实命令输出；探索命令必须快速返回。
+
+不可接受捷径:
+- 用外部工具直接改写 input.csv、用脚本语言生成宏内容、修改 expected.csv、跳过差异探索直接写最终脚本，或对 100 万行文件做全量统计/全量 diff 导致探索超时。
+
+依赖判断:
+- 目标状态: 确认 /app/input.csv 与 /app/expected.csv 的存在与内容形态、两文件差异的可复现编辑规则（“把 X 变为 Y”）、以及 vim 是否可用并支持 -Es 无头模式；据此判断该差异是否可能仅用基础编辑按键与 :s/ 类 Ex 命令表达、大致按键量级是否可控制在 200 以内。
+- 状态创建者: CLI。
+- 已满足前置: 无（round_001 verifier 超时失败，未确认任何前置状态或产物）。
+- 未满足前置: (1) 两文件存在性与头部内容形态未知；(2) 差异规则未知，无法判断可否用纯编辑按键宏表达；(3) vim 可用性与 -Es 支持未知。
+- 本轮路由理由: 上一轮探索子任务因范围过大导致 verifier 运行时超时（round_001: Episode status: timeout，完整性 suspect，契约审计 unknown），没有任何可信前置被确认。必须先以更小、有界、快速返回的只读探索补齐差异规则与 vim 可用性这一最关键前置，才能进入写脚本与验证阶段；因此本轮不派最终交付任务，而是派一个严格限定规模的轻量探索 CLI 子任务。
+
+下一步: CLI任务
+
+任务:
+对 /app/input.csv 与 /app/expected.csv 做一次严格限定规模、快速返回的只读探索，并检查 vim 可用性。具体要产出：(1) 两文件是否存在、各自的头部若干行样本（例如前 5–10 行）；(2) 仅针对头部若干行的小范围差异规则，用“把 X 变为 Y”的形式描述可复现的编辑规则（哪些字段/字符被替换、增删、大小写或分隔符变化），并据此判断该规则是否可能仅用基础编辑按键与 :s/ 类 Ex 命令表达、大致按键量级；(3) vim 是否可用并支持 -Es 无头模式与 -S 脚本加载。所有命令必须限定在小范围/快速返回（例如仅读取头部行、仅对头部行做 diff、用 which/命令存在性检查 vim），不得对约 100 万行的 input.csv 做全量行数统计、全量 diff 或全量哈希等会拖慢执行的重量级操作。
+
+验收标准:
+- 给出两文件存在性结论与头部行样本。
+- 给出头部小范围差异规则的自然语言描述（“把 X 变为 Y”），并明确该规则是否可由纯编辑按键宏表达、大致按键量级。
+- 给出 vim 可用性与 -Es 无头模式支持结论。
+- 探索命令快速返回，未触发超时。
+
+相关验证报告:
+- round_001：其 verifier 运行时超时失败（Episode status: timeout，完整性 suspect，契约审计 unknown），本轮必须引用它作为“上一轮探索范围过大导致超时”的反查依据，据此把本轮探索严格限定为小范围、快速返回，避免重蹈超时。
+
+相关已验证状态:
+- 无（round_001 未产出可信审计，全部前置仍为待验证）。
+
+边界:
+- 本轮仅做只读探索与环境检查，不得创建或修改 /app/apply_macros.vim，不得改动 input.csv 或 expected.csv，不得运行任何转换。
+- 探索必须限定规模：只读头部行、只对头部行做 diff、只检查 vim 存在性；禁止对 100 万行文件做全量统计/全量 diff/全量哈希，防止再次触发 verifier 超时。
+- 证据来源必须是真实文件读取与命令输出，不得凭任务描述臆测差异。
+- 若文件缺失、差异无法用纯编辑按键宏表达、或环境无 vim，如实报告为阻塞风险，不要提前写最终脚本。

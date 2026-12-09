@@ -88,6 +88,8 @@ async def run(
     rounds_dir.mkdir(parents=True, exist_ok=True)
     events_path = role_dir / "events.jsonl"
     started = time.monotonic()
+    # Optional host-side history hook; the default legacy run stays unchanged.
+    history = getattr(config, "historical_context_graph_bridge", None)
     require_contract_audit = _requires_contract_audit(config)
     require_evidence_level = _requires_evidence_level(config)
 
@@ -133,6 +135,12 @@ async def run(
             max_history_chars=config.role_history_chars,
             prompt_variant=config.role_prompt_variant,
         )
+        if history is not None:
+            orchestrator_prompt = await history.manager_prompt(
+                original=orchestrator_prompt, task=task, rounds=rounds, round_index=round_index,
+                task_state=current_task_state, task_contract=current_task_contract,
+                config=config, env=env, budget=orchestrator_budget,
+            )
         _write_local(round_dir / "orchestrator_input.txt", orchestrator_prompt)
         await _write_remote_round_text(env, config, round_index, "orchestrator_input.txt", orchestrator_prompt)
         _append_event(
@@ -142,6 +150,8 @@ async def run(
         )
 
         orchestrator_result = await orchestrator_agent.run_episode(orchestrator_prompt, env, orchestrator_budget)
+        if history is not None:
+            await history.record("manager", round_index, orchestrator_prompt, _visible_output(orchestrator_result), orchestrator_result, env, orchestrator_budget)
         _save_role_result(round_dir, "orchestrator", orchestrator_result)
         plan_text = extract_role_orchestrator_plan_text(_visible_output(orchestrator_result)).strip()
         if not plan_text:
@@ -294,6 +304,8 @@ async def run(
         task_result = await task_agent.run_episode(task_prompt, env, task_budget)
         _save_role_result(round_dir, "task", task_result)
         task_output = _visible_output(task_result).strip() or "(task agent produced no readable natural-language output)"
+        if history is not None:
+            await history.record("executor", round_index, task_prompt, task_output, task_result, env, orchestrator_budget)
         _write_local(round_dir / "task_output.txt", task_output)
         await _write_remote_round_text(env, config, round_index, "task_output.txt", task_output)
         _append_event(
@@ -321,6 +333,13 @@ async def run(
             max_task_output_chars=config.verifier_task_output_chars,
             prompt_variant=config.role_prompt_variant,
         )
+        if history is not None:
+            verifier_prompt = await history.auditor_prompt(
+                task=task, rounds=rounds, round_index=round_index, plan_text=plan_text,
+                task_output=task_output, next_step=next_step, task_state=current_task_state,
+                task_contract=current_task_contract, related_verifier_reports=related_verifier_reports,
+                config=config, env=env, budget=orchestrator_budget,
+            )
         _write_local(round_dir / "verifier_input.txt", verifier_prompt)
         await _write_remote_round_text(env, config, round_index, "verifier_input.txt", verifier_prompt)
         _append_event(
@@ -330,6 +349,8 @@ async def run(
         )
 
         verifier_result = await verifier_for_step.run_episode(verifier_prompt, env, verifier_budget)
+        if history is not None:
+            await history.record("auditor", round_index, verifier_prompt, _visible_output(verifier_result), verifier_result, env, orchestrator_budget, original_only=True)
         _save_role_result(round_dir, "verifier", verifier_result)
         verifier_report, verifier_status = await _verifier_report_with_format_repair(
             env=env,
@@ -344,6 +365,8 @@ async def run(
             require_evidence_level=require_evidence_level,
         )
         _write_local(round_dir / "verifier_report.txt", verifier_report)
+        if history is not None:
+            await history.audit_report(round_index, verifier_report, verifier_result, env, orchestrator_budget)
         await _write_remote_round_text(env, config, round_index, "verifier_report.txt", verifier_report)
 
         record = OrchestratedRound(
@@ -385,6 +408,15 @@ async def run(
         max_rounds=max_rounds,
         elapsed_seconds=elapsed,
     )
+    if history is not None:
+        final["historical_context"] = history.graph.metrics.report()
+        graph_seconds = history.graph.execution_clock.report()["graph_overhead_seconds"]
+        final["wall_elapsed_seconds"] = elapsed
+        final["graph_overhead_seconds"] = graph_seconds
+        final["task_elapsed_seconds"] = max(0.0, elapsed - graph_seconds)
+        final["time_accounting"] = "exclude_graph" if history.exclude_graph_time else "wall"
+        if history.exclude_graph_time:
+            final["elapsed_seconds"] = round(final["task_elapsed_seconds"], 3)
     _write_local(role_dir / "report.json", json.dumps(final, ensure_ascii=False, indent=2) + "\n")
     _write_local(log_dir / "report.json", json.dumps(final, ensure_ascii=False, indent=2) + "\n")
     transcript = format_orchestration_history(rounds, include_empty=True, max_chars=200_000)
@@ -445,6 +477,9 @@ async def _verifier_report_with_format_repair(
         },
     )
     repair_result = await verifier_agent.run_episode(repair_prompt, env, repair_budget)
+    history = getattr(config, "historical_context_graph_bridge", None)
+    if history is not None:
+        history.graph.record_episode("auditor_format_repair", repair_prompt, repair_result)
     _save_role_result(round_dir, "verifier_format_repair", repair_result)
     repair_raw_report = verifier_report_text_from_episode_result(repair_result)
     repair_valid = _should_accept_verifier_format_repair(

@@ -1,0 +1,16 @@
+当前任务状态:
+- 已完成: 无（尚无 verifier 证据确认任何交付物或环境目标完成）。
+- 未完成（均待验证）:
+  - rstan 2.32.7 是否安装、Boost 依赖是否补齐、能否完成一次最小 Stan 编译：待验证（round_001 确认 rstan/StanHeaders 均未安装、Boost 头文件全盘缺失，C1 为 unknown）。
+  - `/app/hierarchical_model.stan` 是否存在且结构正确：待验证（round_001 确认缺失，C3 unknown）。
+  - `/app/analysis.R` 是否存在且采样设置正确：待验证（round_001 确认缺失，C5 unknown）。
+  - `/app/posterior_alpha_mean.txt`、`/app/posterior_beta_mean.txt` 是否存在且为正确后验均值：待验证（round_001 确认缺失，C6 unknown）。
+  - 真实 MCMC 采样是否发生、结果是否非手填/硬编码：待验证（round_001 确认未发生，C7 不可判定）。
+- 阻塞/风险:
+  - R 4.3.3 + g++ 13.3.0 下的 C++ 标准兼容（C++14）是潜在编译风险，round_001 实测基础编译通过，但 rstan 全量编译未验证。
+- 不可信/不可复用: 无（task agent 边界遵守良好，无自述冒充事实）。
+- 已验证环境事实（引 round_001）:
+  - R 4.3.3 可用；g++/gcc 13.3.0 支持 C++14（实测编译通过）；make 4.3；`/usr/share/R/include/R.h` 存在；libblas3/liblapack3 已装。
+  - rstan 与 StanHeaders 均未安装（`requireNamespace("rstan")`=FALSE）。
+  - `/app/data.csv` 合法：列 `y,n`，68 行数据，y∈[0,16]、n∈[10,52]，`0<=y<=n`=TRUE、`n>0`=TRUE、均为整数（C2 数据侧 verified）。
+  - `/app` 下四交付文件（hierarchical_model.stan、analysis.R、两个 txt）全部缺失（C3–C6 unknown）。

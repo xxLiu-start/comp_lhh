@@ -1,0 +1,22 @@
+任务契约:
+- 目标解释校准: 在 PyTorch 中为线性层实现张量并行。交付物是单个文件 `/app/parallel_linear.py`，内含两个 `torch.nn.Module` 子类。`ColumnParallelLinear` 按列切分权重矩阵，输出等价于沿最后一维做 all_gather 的拼接结果，bias 按输出维度同样切分；`RowParallelLinear` 按行切分权重矩阵，各 rank 的部分输出等价于 all_reduce 求和，bias 在每个 rank 上保持完整（full）。两个类的构造函数签名必须为 `(self, in_features, out_features, bias, master_weight)`，其中 `master_weight` 是已初始化的完整未切分权重张量，需按 rank 切分使每个 rank 得到自己的分区；若启用 bias 则 bias 初始化为零。world_size 与 rank 通过 `torch.distributed.get_world_size()` 与 `torch.distributed.get_rank()` 获取。实现需通过针对权重与 bias 的初始化/切分、前向输出结果、以及权重与 bias 梯度的测试，测试覆盖 world_size = 1、2、4。
+- 已验证环境事实: 无（第一轮，尚无 verifier 或真实环境证据）。
+- 待验证假设: `/app` 目录可写且存在；PyTorch 与 `torch.distributed` 可用；测试将如何初始化分布式环境（gloo/nccl、单进程多 rank 或真实多进程）尚不明确；`master_weight` 的 dtype/shape/是否 requires_grad 约定尚不明确。
+- 最终成功状态: `/app/parallel_linear.py` 存在，两个类按给定签名实现，权重/bias 切分正确、前向输出正确（列并行=沿最后一维拼接、行并行=all_reduce 求和）、权重与 bias 梯度正确，且在 world_size = 1、2、4 下全部测试通过。
+- 验收约束:
+  - C1 [blocking] 交付物与路径: 原题依据="Create the file /app/parallel_linear.py"; 必须成立=该精确路径存在且为 Python 模块; 验证方式=CLI 读取/导入该文件; 阻断条件=文件缺失或路径不符。
+  - C2 [blocking] 类与签名: 原题依据=两个类的 `def __init__(self, in_features, out_features, bias, master_weight)`; 必须成立=两个类均为 `torch.nn.Module` 子类且构造签名精确匹配（参数名与顺序）; 验证方式=CLI 反射/导入检查; 阻断条件=签名或基类不符。
+  - C3 [blocking] 列并行切分与输出: 原题依据="splits the weight matrix by columns; the output should be concatenated along the last dimension as if using all_gather; the bias should be sharded in the same way as the output dimension"; 必须成立=权重按列分区、每 rank 得到正确列块、前向输出等价于全量拼接、bias 按输出维切分; 验证方式=CLI 运行测试比对; 阻断条件=切分或输出不等价。
+  - C4 [blocking] 行并行切分与输出: 原题依据="splits the weight matrix by rows; the partial outputs should be summed together as if using all_reduce; the bias remains full on each rank"; 必须成立=权重按行分区、部分输出求和等价于全量结果、bias 每 rank 完整; 验证方式=CLI 运行测试比对; 阻断条件=切分/求和/bias 处理不符。
+  - C5 [blocking] master_weight 切分: 原题依据="receive an initialized master_weight ... and split it across ranks so each rank gets its partition"; 必须成立=从传入的完整张量切出本 rank 分区，而非随机/重新初始化; 验证方式=CLI 测试核对各 rank 分区与 master_weight 对应块一致; 阻断条件=未使用 master_weight 或分区错误。
+  - C6 [blocking] bias 零初始化: 原题依据="If bias is used, initialize the bias to zero"; 必须成立=启用 bias 时初始值为全零; 验证方式=CLI 检查 bias 张量; 阻断条件=非零初始化。
+  - C7 [blocking] 梯度正确性: 原题依据="tested for ... gradients for weights and bias"; 必须成立=权重与 bias 的梯度与全量参考实现一致; 验证方式=CLI 反向传播比对; 阻断条件=梯度不符。
+  - C8 [blocking] world_size 覆盖: 原题依据="The tests will use world_size values of 1, 2, and 4"; 必须成立=在 1/2/4 下均正确; 验证方式=CLI 分别运行; 阻断条件=任一 world_size 失败。
+  - C9 [blocking] 分布式来源: 原题依据="fetch the world_size and rank ... using torch.distributed.get_world_size() and torch.distributed.get_rank()"; 必须成立=通过这两个 API 获取，而非硬编码; 验证方式=CLI 代码检查+运行; 阻断条件=硬编码 rank/size。
+  - C10 [blocking] 禁止捷径: 原题依据=整体任务; 必须成立=不得以桩/假实现/直接返回全量结果冒充切分; 验证方式=CLI 运行真实分布式测试; 阻断条件=存在绕过切分的捷径。
+- 状态载体: `/app/parallel_linear.py` 文件内容（两个类的定义与行为），以及其在分布式测试下产生的张量状态（权重/bias 分区、输出、梯度）。
+- 权威输入闭包: 原始任务文本；`master_weight`（测试传入的完整权重张量）；`torch.distributed` 提供的 world_size 与 rank；`in_features`、`out_features`、`bias` 构造参数。
+- 状态产生流程: 构造时从 `master_weight` 按 rank 切出本 rank 分区（列并行切列、行并行切行），bias 按规则初始化/切分；前向按对应 all_gather/all_reduce 语义产生输出；反向产生与全量一致的权重/bias 梯度。
+- 提交/持久化边界: 仅创建/写入 `/app/parallel_linear.py`；不修改其它文件，不引入额外交付物；不得改动测试或环境以迁就实现。
+- 可接受证据: CLI 读取/探测得到的环境事实（Python 与 PyTorch 版本、`torch.distributed` 可导入、`/app` 目录状态、是否存在测试文件及其对 master_weight/分布式初始化的约定）。
+- 不可接受捷径: 未探测环境即直接写实现并声称完成；用桩/假张量/硬编码 rank 通过表面检查；修改或删除测试以迁就实现。

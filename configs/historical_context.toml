@@ -1,0 +1,57 @@
+[historical_context]
+enabled = false
+storage_backend = "filesystem"
+
+[historical_context.storage]
+root = "runtime/historical_context"
+preserve_raw = true
+versioning = true
+
+[historical_context.graph]
+semantic_anchors = true
+directed_multi_relation = true
+bidirectional_retrieval = true
+max_expansion_depth = 2
+default_expansion_depth = 1
+
+[historical_context.maintenance]
+enabled = true
+timeout_seconds = 60
+max_output_tokens = 4096
+llm_extraction = true
+llm_summarization = true
+llm_relation_building = true
+incremental_update = true
+
+[historical_context.retrieval]
+enabled = true
+timeout_seconds = 30
+llm_query_generation = true
+llm_selection = true
+adaptive_detail_retrieval = true
+deduplicate = true
+max_candidates = 48
+max_anchors = 64
+
+[historical_context.manager]
+enabled = true
+allowed_node_types = ["audit_context"]
+
+[historical_context.executor]
+enabled = false
+
+[historical_context.auditor]
+enabled = true
+allowed_node_types = ["execution_context"]
+
+[historical_context.token_budget]
+manager = "auto"
+auditor = "auto"
+executor = 0
+# Set the actual model window when known; never guess it from the model name.
+# context_window = 128000
+output_reserve = 4096
+
+[historical_context.fallback]
+maintenance_failure = "preserve_raw_and_continue"
+retrieval_failure = "original_history"

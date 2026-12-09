@@ -1,0 +1,22 @@
+任务契约:
+- 目标解释校准: 用户已提供 text.gcode（Prusa MK4s 的 gcode），其几何编码了一段文字；用户想知道“打印时文字会显示成什么”，即需要把 gcode 中的路径/字符还原、识别为可读文本，并给出该文本。交付物是把这段被识别出的文字写入 /app/out.txt。
+- 已验证环境事实: 无（尚无任何 verifier round 或真实环境证据确认文件存在、内容或可解析性）。
+- 待验证假设:
+  - /app/text.gcode 存在且可读。
+  - 该 gcode 是 ASCII/字符造型类 gcode，路径可被解析并还原为可读文字（而非任意装饰几何）。
+  - 可从 gcode 的 G0/G1 坐标序列、分层与轮廓中确定字符身份与顺序。
+  - /app/out.txt 当前不存在或可被覆盖写入。
+- 最终成功状态: /app/out.txt 存在，其内容为对 text.gcode 所编码文字的正确识别（即打印时会出现的文本），且识别结果可由 gcode 几何独立复现。
+- 验收约束:
+  - C1 [blocking] 交付物存在与路径: 原题依据="Write the output to /app/out.txt"; 必须成立=/app/out.txt 文件存在且包含识别出的文字; 验证方式=CLI 读取 /app/out.txt 确认非空且为文本; 阻断条件=文件不存在、为空或路径错误。
+  - C2 [blocking] 内容正确性: 原题依据="what will the text show"; 必须成立=out.txt 中的文字与 text.gcode 几何所编码的文字一致（字符、顺序、大小写按几何可判定）; 验证方式=从 gcode 坐标独立还原轮廓并与 out.txt 比对; 阻断条件=文字与几何不符、遗漏字符或顺序错误。
+  - C3 [blocking] 权威输入: 原题依据="a file called text.gcode"; 必须成立=识别仅基于 /app/text.gcode 的真实几何数据; 验证方式=确认解析来源为该文件; 阻断条件=使用猜测、外部素材或忽略 gcode 实际内容。
+  - C4 [blocking] 不改变源文件: 原题依据=隐含（用户只是询问打印结果）; 必须成立=不得修改 text.gcode 或改变其内容; 验证方式=前后校验 text.gcode 未被改动; 阻断条件=源文件被改写。
+  - C5 [blocking] 不做多余交付: 原题依据="Write the output to /app/out.txt"; 必须成立=只产出 /app/out.txt 一个交付物，不额外创建无关文件; 验证方式=检查 /app 下新增文件仅限 out.txt; 阻断条件=创建多余交付物。
+  - C6 [blocking] 禁止捷径: 原题依据=任务本质为从 gcode 还原文字; 必须成立=不得直接臆测文字、不得用文件名/注释替代几何识别; 验证方式=识别结论须能由坐标序列支撑; 阻断条件=结论无几何依据。
+- 状态载体: /app/out.txt（最终交付物）；/app/text.gcode（权威输入）。
+- 权威输入闭包: /app/text.gcode 的完整 G-code 内容（G0/G1 坐标、层、轮廓）。
+- 状态产生流程: 读取并解析 text.gcode → 提取路径/轮廓坐标 → 还原并识别文字 → 将识别结果写入 /app/out.txt。
+- 提交/持久化边界: 仅写 /app/out.txt；不修改 text.gcode；不改动其它 /app 文件。
+- 可接受证据: CLI 读取 text.gcode 的存在性、大小、可解析性，以及能支撑“几何可还原为文字”的初步坐标/结构证据。
+- 不可接受捷径: 未经读取就假设文字内容；用文件名或主观猜测替代几何识别；在输入未确认时直接写 out.txt。

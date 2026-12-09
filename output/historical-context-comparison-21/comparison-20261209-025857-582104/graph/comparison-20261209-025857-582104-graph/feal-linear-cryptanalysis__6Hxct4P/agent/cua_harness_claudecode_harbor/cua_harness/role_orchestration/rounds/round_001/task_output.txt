@@ -1,0 +1,339 @@
+All four files read. No modifications made. Here is the report.
+
+## 实际执行的命令
+
+- `ls -la /app/` — 确认四个目标文件都存在（`feal.c` 3472 B、`decrypt.c` 3982 B、`pairs.txt` 1307 B、`ciphertexts.txt` 2045 B）。
+- `Read /app/feal.c`、`Read /app/decrypt.c` — 完整读取两份源码。
+- `Read /app/pairs.txt`、`Read /app/ciphertexts.txt` — 完整读取两份数据文件。
+- `wc -l`、`awk 'NF{c++}'`、`awk '{print NF}'|sort|uniq -c`、`awk '{print length(...)}'|sort -u`、`tail -c 50|od -c`、`grep -c $'\r'` — 用于精确核对行数、字段数、数字位数、行尾与 CRLF。
+
+未修改任何文件，未运行 `./feal` 或 `./decrypt` 二进制，未创建任何新产物。
+
+## 一、`/app/feal.c` 关键源码摘录
+
+**密钥扩展（20-bit → 32-bit，`feal.c:24-35`）**
+```c
+uint32_t expand(uint32_t key) {
+  return key ^ (key << 16) ^ (key * 12345);
+}
+void set_keys(uint32_t k0, uint32_t k1, uint32_t k2, uint32_t k3) {
+    key[0] = expand(k0&0xFFFFF);
+    key[1] = expand(k1&0xFFFFF);
+    key[2] = expand(k2&0xFFFFF);
+    key[3] = expand(k3&0xFFFFF);
+}
+```
+注意：`expand` 内部**不**做 `&0xFFFFF`；掩码只在 `set_keys` 里对每个参数做一次。`key<<16` 与 `key*12345` 都是 32-bit 无符号运算（`uint32_t` 回绕）。
+
+**G 函数（`feal.c:38-41`）**
+```c
+uint8_t g_function(uint8_t a, uint8_t b, uint8_t x) {
+    uint8_t temp = (a + b + x) & 0xFF;
+    return ((temp << 2) | (temp >> 6)) & 0xFF;
+}
+```
+即 8-bit 加法后做 **2-bit 循环左移**（`rotl2`）。**没有 S 盒**——`feal.c` 中不存在任何 4×16 或 256 项查找表；G 函数就是纯算术 + 移位。
+
+**F 函数（`feal.c:44-67`）**
+```c
+uint32_t f_function(uint32_t input_val) {
+    uint8_t x[4]; uint8_t y[4];
+    for (int i = 0; i < 4; i++) { x[i] = input_val & 0xFF; input_val >>= 8; }
+    y[2] = g_function(x[3] ^ x[2], x[1] ^ x[0], 1);
+    y[3] = g_function(x[3], y[2], 0);
+    y[1] = g_function(x[1] ^ x[0], y[2], 0);
+    y[0] = g_function(x[0], y[1], 1);
+    uint32_t output = 0;
+    for (int i = 0; i < 4; i++) output |= (uint32_t)y[i] << (8 * i);
+    return output & 0xFFFFFFFF;
+}
+```
+字节拆分约定（源码注释写"big-endian"，但**实际行为**是 little-endian 字节序）：
+- `x[0]` = 输入最低 8 位（bits 0–7），`x[1]` = bits 8–15，`x[2]` = bits 16–23，`x[3]` = bits 24–31。
+- 重组时 `output |= y[i] << (8*i)`，即 `y[0]` 落在最低字节。
+
+**加密主流程（`feal.c:70-90`）**
+```c
+uint64_t encrypt(uint64_t plaintext) {
+    uint32_t left  = getleft(plaintext);   // bits 32..63
+    uint32_t right = getright(plaintext);  // bits 0..31
+    right ^= left;                          // pre-round
+    for (int round_num = 0; round_num < 4; round_num++) {
+        uint32_t mixed = f_function(right ^ key[round_num]);
+        uint32_t temp  = right;
+        right = left ^ mixed;
+        left  = temp;
+    }
+    left ^= right;                          // post-round
+    return merge(right, left);              // 注意：right 放高 32 位
+}
+```
+- **轮数：4**（`round_num = 0..3`）。
+- 输出 `merge(right, left)`：高 32 位 = 末轮的 `right`，低 32 位 = 末轮的 `left`。这与常规 Feistel "swap 后 left 在高"的写法相反，是 `decrypt` 必须反向拆的原因。
+
+## 二、`/app/decrypt.c` 关键源码摘录
+
+`decrypt.c` 与 `feal.c` 共享完全相同的 `expand`、`set_keys`、`g_function`、`f_function`、`getleft/getright/merge`（逐字符一致，见 `decrypt.c:25-68`）。
+
+**解密主流程（`decrypt.c:72-97`）**
+```c
+uint64_t decrypt(uint64_t ciphertext) {
+    uint32_t left  = getright(ciphertext);  // 反向拆：低 32 位当 left
+    uint32_t right = getleft(ciphertext);   // 高 32 位当 right
+    left ^= right;                          // 反 post-round
+    for (int round_num = 3; round_num >= 0; round_num--) {
+        uint32_t temp  = left;
+        left  = right;
+        uint32_t mixed = f_function(temp ^ key[round_num]);
+        right = temp;
+        left ^= mixed;
+    }
+    right ^= left;                          // 反 pre-round
+    return merge(left, right);
+}
+```
+
+**互逆性验证（代数推导，未运行二进制）**
+
+设加密进入第 r 轮前的状态为 `(L_r, R_r)`，轮内 `mixed_r = F(R_r ^ K_r)`，轮后 `L_{r+1} = R_r`、`R_{r+1} = L_r ^ mixed_r`。
+
+解密循环体在迭代 `round_num = r` 时：进入迭代前 `left = L_{r+1}`、`right = R_{r+1}`。
+- `temp = left = L_{r+1}`
+- `left = right = R_{r+1}`
+- `mixed = F(temp ^ K_r) = F(L_{r+1} ^ K_r)`
+- `right = temp = L_{r+1}`
+- `left ^= mixed` → `left = R_{r+1} ^ F(L_{r+1} ^ K_r)`
+
+要还原 `(L_r, R_r)`，需要 `left = L_r`、`right = R_r`。已知 `L_{r+1} = R_r`（所以 `right = L_{r+1} = R_r` ✓）。而 `R_{r+1} = L_r ^ F(R_r ^ K_r) = L_r ^ F(L_{r+1} ^ K_r)`，所以 `left = R_{r+1} ^ F(L_{r+1} ^ K_r) = L_r` ✓。
+
+pre/post 反向也对称：加密 `right ^= left` 后解密 `right ^= left` 复原；加密 `left ^= right` 后解密 `left ^= right` 复原。`merge(right,left)` 与 `getright/getleft` 反向拆也对称。结论：**`decrypt(encrypt(x)) == x` 对任意 64-bit 输入与 4 个 20-bit 种子成立**（前提是两份程序用同一组 `k0..k3` 调 `set_keys`）。
+
+**CLI 入口差异**
+- `feal.c:93-130`：`./feal <plaintext_hex> <k0> <k1> <k2> <k3>`，`sscanf(argv[1], "%lx", ...)` 按十六进制读明文，输出 `Plaintext: 0x%016lX` / `Ciphertext: 0x%016lX`。
+- `decrypt.c:100-142`：`./decrypt <ciphertext_file> <k0> <k1> <k2> <k3>`，逐行 `sscanf(line, "%lu", &ciphertext)` 按**十进制**读密文，`printf("%lu\n", plaintext)` 按**十进制**输出明文。
+- 两者都用 `sscanf(..., "%x", ...)` 读 4 个 key，并强制 `keys[i] > 0xFFFFF` 报错（即 key 是 20-bit 十六进制数）。
+
+## 三、`/app/pairs.txt` 内容形态
+
+- **行数：32**（`wc -l` = 32，`awk NF{c++}` = 32，无空行，无 CRLF，文件以 `\n` 结尾）。
+- **每行 2 个字段**，单空格分隔（`awk '{print NF}'|sort -u` → `32 2`，无其他字段数）。
+- **字段为十进制无符号 64-bit 整数**，无 `0x` 前缀。
+- 第 1 字段位数分布：{18, 19, 20}；第 2 字段位数分布：{18, 19, 20}（`awk '{print length($1), length($2)}'|sort -u` 给出 7 种组合）。
+- 示例（前 3 行原文）：
+  ```
+  367472469947502207 14898973196205001976
+  11481431857947448706 5346142787097673784
+  4051074144031543837 16555285802060947979
+  ```
+- 语义推断（**仅基于 `decrypt.c` 的 I/O 约定**，未运行二进制验证）：第 1 列 = 明文（十进制 64-bit），第 2 列 = 对应密文（十进制 64-bit）。`decrypt.c` 的输入文件就是"每行一个十进制 64-bit 密文"，输出"每行一个十进制 64-bit 明文"，与 `pairs.txt` 的两列形态一致；但 `pairs.txt` 同时含明文列，因此它不是 `decrypt.c` 的直接输入文件，而是供攻击者做已知明文对（plaintext, ciphertext）的样本表。
+
+## 四、`/app/ciphertexts.txt` 内容形态
+
+- **行数：100**（`wc -l` = 100，`awk NF{c++}` = 100，无空行，无 CRLF，文件以 `\n` 结尾）。
+- **每行 1 个字段**（`awk '{print NF}'|sort -u` → `100 1`）。
+- **字段为十进制无符号 64-bit 整数**，无 `0x` 前缀，位数分布 {17, 18, 19, 20}。
+- 示例（前 3 行原文）：
+  ```
+  882708037368615708
+  17233282938693669351
+  1804012978783238326
+  ```
+- 语义：这是 `decrypt.c` 的**直接输入文件**（`./decrypt ciphertexts.txt k0 k1 k2 k3` 会逐行 `sscanf("%lu")` 读入并解密）。
+
+## 五、加密语义汇总（供后续已知明文攻击实现）
+
+| 项 | 值 |
+|---|---|
+| 分组长度 | 64 bit（8 字节） |
+| 轮数 | 4（Feistel，`round_num = 0..3`） |
+| 密钥 | 4 个 20-bit 种子 `k0..k3`，每个经 `expand` 扩成 32-bit 轮密钥 |
+| `expand(k)` | `k ^ (k<<16) ^ (k*12345)`，32-bit 无符号回绕；**不**在 `expand` 内掩码，掩码在 `set_keys` 对参数做 `&0xFFFFF` |
+| G 函数 | `G(a,b,x) = rotl2((a+b+x) & 0xFF)`，**无 S 盒** |
+| F 函数 | 4 字节输入按 little-endian 拆 `x[0..3]`（`x[0]` 最低字节），4 步 G 组合（见 `feal.c:55-58`），按 little-endian 拼回 |
+| pre-round | `right ^= left` |
+| 轮体 | `mixed = F(right ^ K_r); (left, right) = (right, left ^ mixed)` |
+| post-round | `left ^= right` |
+| 输出 | `merge(right, left)` —— **高 32 位 = 末轮 right，低 32 位 = 末轮 left**（与常规 Feistel 相反） |
+| 数据字节序 | 64-bit 值按 `getleft`/`getright` 拆成高/低 32-bit；F 函数内部按 little-endian 字节序处理 32-bit 半字 |
+| 数据位序 | 无额外位反转；G 函数内的 `rotl2` 是唯一的位级操作 |
+| 文件 I/O 约定 | `pairs.txt`：十进制，每行 `明文 密文`（空格分隔），32 行；`ciphertexts.txt`：十进制，每行 1 个密文，100 行；`decrypt.c` 输入按十进制 `sscanf("%lu")`，输出按十进制 `printf("%lu")`；`feal.c` 输入按十六进制 `sscanf("%lx")`，输出按十六进制 `0x%016lX` |
+| 互逆性 | `decrypt(encrypt(x)) == x`（代数验证通过，见第二节） |
+
+## 六、剩余问题 / 阻塞点
+
+- 无阻塞。四个文件全部可读，格式判读一致。
+- 未验证项（**不在本轮边界内**，留给后续轮次）：
+  1. `pairs.txt` 第 1 列确实是明文、第 2 列确实是密文（方向）——本轮仅基于 `decrypt.c` 的 I/O 约定推断，未运行 `./feal` 对某一对做交叉验证。
+  2. `pairs.txt` 与 `ciphertexts.txt` 是否使用**同一组** 4 个 20-bit 种子——本轮无种子输入，无法判定；后续攻击实现需要编排器提供种子或允许从 `pairs.txt` 反推。
+  3. `ciphertexts.txt` 的 100 条密文与 `pairs.txt` 的 32 条密文是否重叠/同源——本轮未做集合比对（边界限定为"读取与理解"，未越界做数据处理）。
+- 边界遵守：未修改四个目标文件，未创建 `/app/plaintexts.txt`，未运行 `./feal` 或 `./decrypt`，未实现任何攻击逻辑。
+
+All four files read. No modifications made. Here is the report.
+
+## 实际执行的命令
+
+- `ls -la /app/` — 确认四个目标文件都存在（`feal.c` 3472 B、`decrypt.c` 3982 B、`pairs.txt` 1307 B、`ciphertexts.txt` 2045 B）。
+- `Read /app/feal.c`、`Read /app/decrypt.c` — 完整读取两份源码。
+- `Read /app/pairs.txt`、`Read /app/ciphertexts.txt` — 完整读取两份数据文件。
+- `wc -l`、`awk 'NF{c++}'`、`awk '{print NF}'|sort|uniq -c`、`awk '{print length(...)}'|sort -u`、`tail -c 50|od -c`、`grep -c $'\r'` — 用于精确核对行数、字段数、数字位数、行尾与 CRLF。
+
+未修改任何文件，未运行 `./feal` 或 `./decrypt` 二进制，未创建任何新产物。
+
+## 一、`/app/feal.c` 关键源码摘录
+
+**密钥扩展（20-bit → 32-bit，`feal.c:24-35`）**
+```c
+uint32_t expand(uint32_t key) {
+  return key ^ (key << 16) ^ (key * 12345);
+}
+void set_keys(uint32_t k0, uint32_t k1, uint32_t k2, uint32_t k3) {
+    key[0] = expand(k0&0xFFFFF);
+    key[1] = expand(k1&0xFFFFF);
+    key[2] = expand(k2&0xFFFFF);
+    key[3] = expand(k3&0xFFFFF);
+}
+```
+注意：`expand` 内部**不**做 `&0xFFFFF`；掩码只在 `set_keys` 里对每个参数做一次。`key<<16` 与 `key*12345` 都是 32-bit 无符号运算（`uint32_t` 回绕）。
+
+**G 函数（`feal.c:38-41`）**
+```c
+uint8_t g_function(uint8_t a, uint8_t b, uint8_t x) {
+    uint8_t temp = (a + b + x) & 0xFF;
+    return ((temp << 2) | (temp >> 6)) & 0xFF;
+}
+```
+即 8-bit 加法后做 **2-bit 循环左移**（`rotl2`）。**没有 S 盒**——`feal.c` 中不存在任何 4×16 或 256 项查找表；G 函数就是纯算术 + 移位。
+
+**F 函数（`feal.c:44-67`）**
+```c
+uint32_t f_function(uint32_t input_val) {
+    uint8_t x[4]; uint8_t y[4];
+    for (int i = 0; i < 4; i++) { x[i] = input_val & 0xFF; input_val >>= 8; }
+    y[2] = g_function(x[3] ^ x[2], x[1] ^ x[0], 1);
+    y[3] = g_function(x[3], y[2], 0);
+    y[1] = g_function(x[1] ^ x[0], y[2], 0);
+    y[0] = g_function(x[0], y[1], 1);
+    uint32_t output = 0;
+    for (int i = 0; i < 4; i++) output |= (uint32_t)y[i] << (8 * i);
+    return output & 0xFFFFFFFF;
+}
+```
+字节拆分约定（源码注释写"big-endian"，但**实际行为**是 little-endian 字节序）：
+- `x[0]` = 输入最低 8 位（bits 0–7），`x[1]` = bits 8–15，`x[2]` = bits 16–23，`x[3]` = bits 24–31。
+- 重组时 `output |= y[i] << (8*i)`，即 `y[0]` 落在最低字节。
+
+**加密主流程（`feal.c:70-90`）**
+```c
+uint64_t encrypt(uint64_t plaintext) {
+    uint32_t left  = getleft(plaintext);   // bits 32..63
+    uint32_t right = getright(plaintext);  // bits 0..31
+    right ^= left;                          // pre-round
+    for (int round_num = 0; round_num < 4; round_num++) {
+        uint32_t mixed = f_function(right ^ key[round_num]);
+        uint32_t temp  = right;
+        right = left ^ mixed;
+        left  = temp;
+    }
+    left ^= right;                          // post-round
+    return merge(right, left);              // 注意：right 放高 32 位
+}
+```
+- **轮数：4**（`round_num = 0..3`）。
+- 输出 `merge(right, left)`：高 32 位 = 末轮的 `right`，低 32 位 = 末轮的 `left`。这与常规 Feistel "swap 后 left 在高"的写法相反，是 `decrypt` 必须反向拆的原因。
+
+## 二、`/app/decrypt.c` 关键源码摘录
+
+`decrypt.c` 与 `feal.c` 共享完全相同的 `expand`、`set_keys`、`g_function`、`f_function`、`getleft/getright/merge`（逐字符一致，见 `decrypt.c:25-68`）。
+
+**解密主流程（`decrypt.c:72-97`）**
+```c
+uint64_t decrypt(uint64_t ciphertext) {
+    uint32_t left  = getright(ciphertext);  // 反向拆：低 32 位当 left
+    uint32_t right = getleft(ciphertext);   // 高 32 位当 right
+    left ^= right;                          // 反 post-round
+    for (int round_num = 3; round_num >= 0; round_num--) {
+        uint32_t temp  = left;
+        left  = right;
+        uint32_t mixed = f_function(temp ^ key[round_num]);
+        right = temp;
+        left ^= mixed;
+    }
+    right ^= left;                          // 反 pre-round
+    return merge(left, right);
+}
+```
+
+**互逆性验证（代数推导，未运行二进制）**
+
+设加密进入第 r 轮前的状态为 `(L_r, R_r)`，轮内 `mixed_r = F(R_r ^ K_r)`，轮后 `L_{r+1} = R_r`、`R_{r+1} = L_r ^ mixed_r`。
+
+解密循环体在迭代 `round_num = r` 时：进入迭代前 `left = L_{r+1}`、`right = R_{r+1}`。
+- `temp = left = L_{r+1}`
+- `left = right = R_{r+1}`
+- `mixed = F(temp ^ K_r) = F(L_{r+1} ^ K_r)`
+- `right = temp = L_{r+1}`
+- `left ^= mixed` → `left = R_{r+1} ^ F(L_{r+1} ^ K_r)`
+
+要还原 `(L_r, R_r)`，需要 `left = L_r`、`right = R_r`。已知 `L_{r+1} = R_r`（所以 `right = L_{r+1} = R_r` ✓）。而 `R_{r+1} = L_r ^ F(R_r ^ K_r) = L_r ^ F(L_{r+1} ^ K_r)`，所以 `left = R_{r+1} ^ F(L_{r+1} ^ K_r) = L_r` ✓。
+
+pre/post 反向也对称：加密 `right ^= left` 后解密 `right ^= left` 复原；加密 `left ^= right` 后解密 `left ^= right` 复原。`merge(right,left)` 与 `getright/getleft` 反向拆也对称。结论：**`decrypt(encrypt(x)) == x` 对任意 64-bit 输入与 4 个 20-bit 种子成立**（前提是两份程序用同一组 `k0..k3` 调 `set_keys`）。
+
+**CLI 入口差异**
+- `feal.c:93-130`：`./feal <plaintext_hex> <k0> <k1> <k2> <k3>`，`sscanf(argv[1], "%lx", ...)` 按十六进制读明文，输出 `Plaintext: 0x%016lX` / `Ciphertext: 0x%016lX`。
+- `decrypt.c:100-142`：`./decrypt <ciphertext_file> <k0> <k1> <k2> <k3>`，逐行 `sscanf(line, "%lu", &ciphertext)` 按**十进制**读密文，`printf("%lu\n", plaintext)` 按**十进制**输出明文。
+- 两者都用 `sscanf(..., "%x", ...)` 读 4 个 key，并强制 `keys[i] > 0xFFFFF` 报错（即 key 是 20-bit 十六进制数）。
+
+## 三、`/app/pairs.txt` 内容形态
+
+- **行数：32**（`wc -l` = 32，`awk NF{c++}` = 32，无空行，无 CRLF，文件以 `\n` 结尾）。
+- **每行 2 个字段**，单空格分隔（`awk '{print NF}'|sort -u` → `32 2`，无其他字段数）。
+- **字段为十进制无符号 64-bit 整数**，无 `0x` 前缀。
+- 第 1 字段位数分布：{18, 19, 20}；第 2 字段位数分布：{18, 19, 20}（`awk '{print length($1), length($2)}'|sort -u` 给出 7 种组合）。
+- 示例（前 3 行原文）：
+  ```
+  367472469947502207 14898973196205001976
+  11481431857947448706 5346142787097673784
+  4051074144031543837 16555285802060947979
+  ```
+- 语义推断（**仅基于 `decrypt.c` 的 I/O 约定**，未运行二进制验证）：第 1 列 = 明文（十进制 64-bit），第 2 列 = 对应密文（十进制 64-bit）。`decrypt.c` 的输入文件就是"每行一个十进制 64-bit 密文"，输出"每行一个十进制 64-bit 明文"，与 `pairs.txt` 的两列形态一致；但 `pairs.txt` 同时含明文列，因此它不是 `decrypt.c` 的直接输入文件，而是供攻击者做已知明文对（plaintext, ciphertext）的样本表。
+
+## 四、`/app/ciphertexts.txt` 内容形态
+
+- **行数：100**（`wc -l` = 100，`awk NF{c++}` = 100，无空行，无 CRLF，文件以 `\n` 结尾）。
+- **每行 1 个字段**（`awk '{print NF}'|sort -u` → `100 1`）。
+- **字段为十进制无符号 64-bit 整数**，无 `0x` 前缀，位数分布 {17, 18, 19, 20}。
+- 示例（前 3 行原文）：
+  ```
+  882708037368615708
+  17233282938693669351
+  1804012978783238326
+  ```
+- 语义：这是 `decrypt.c` 的**直接输入文件**（`./decrypt ciphertexts.txt k0 k1 k2 k3` 会逐行 `sscanf("%lu")` 读入并解密）。
+
+## 五、加密语义汇总（供后续已知明文攻击实现）
+
+| 项 | 值 |
+|---|---|
+| 分组长度 | 64 bit（8 字节） |
+| 轮数 | 4（Feistel，`round_num = 0..3`） |
+| 密钥 | 4 个 20-bit 种子 `k0..k3`，每个经 `expand` 扩成 32-bit 轮密钥 |
+| `expand(k)` | `k ^ (k<<16) ^ (k*12345)`，32-bit 无符号回绕；**不**在 `expand` 内掩码，掩码在 `set_keys` 对参数做 `&0xFFFFF` |
+| G 函数 | `G(a,b,x) = rotl2((a+b+x) & 0xFF)`，**无 S 盒** |
+| F 函数 | 4 字节输入按 little-endian 拆 `x[0..3]`（`x[0]` 最低字节），4 步 G 组合（见 `feal.c:55-58`），按 little-endian 拼回 |
+| pre-round | `right ^= left` |
+| 轮体 | `mixed = F(right ^ K_r); (left, right) = (right, left ^ mixed)` |
+| post-round | `left ^= right` |
+| 输出 | `merge(right, left)` —— **高 32 位 = 末轮 right，低 32 位 = 末轮 left**（与常规 Feistel 相反） |
+| 数据字节序 | 64-bit 值按 `getleft`/`getright` 拆成高/低 32-bit；F 函数内部按 little-endian 字节序处理 32-bit 半字 |
+| 数据位序 | 无额外位反转；G 函数内的 `rotl2` 是唯一的位级操作 |
+| 文件 I/O 约定 | `pairs.txt`：十进制，每行 `明文 密文`（空格分隔），32 行；`ciphertexts.txt`：十进制，每行 1 个密文，100 行；`decrypt.c` 输入按十进制 `sscanf("%lu")`，输出按十进制 `printf("%lu")`；`feal.c` 输入按十六进制 `sscanf("%lx")`，输出按十六进制 `0x%016lX` |
+| 互逆性 | `decrypt(encrypt(x)) == x`（代数验证通过，见第二节） |
+
+## 六、剩余问题 / 阻塞点
+
+- 无阻塞。四个文件全部可读，格式判读一致。
+- 未验证项（**不在本轮边界内**，留给后续轮次）：
+  1. `pairs.txt` 第 1 列确实是明文、第 2 列确实是密文（方向）——本轮仅基于 `decrypt.c` 的 I/O 约定推断，未运行 `./feal` 对某一对做交叉验证。
+  2. `pairs.txt` 与 `ciphertexts.txt` 是否使用**同一组** 4 个 20-bit 种子——本轮无种子输入，无法判定；后续攻击实现需要编排器提供种子或允许从 `pairs.txt` 反推。
+  3. `ciphertexts.txt` 的 100 条密文与 `pairs.txt` 的 32 条密文是否重叠/同源——本轮未做集合比对（边界限定为"读取与理解"，未越界做数据处理）。
+- 边界遵守：未修改四个目标文件，未创建 `/app/plaintexts.txt`，未运行 `./feal` 或 `./decrypt`，未实现任何攻击逻辑。

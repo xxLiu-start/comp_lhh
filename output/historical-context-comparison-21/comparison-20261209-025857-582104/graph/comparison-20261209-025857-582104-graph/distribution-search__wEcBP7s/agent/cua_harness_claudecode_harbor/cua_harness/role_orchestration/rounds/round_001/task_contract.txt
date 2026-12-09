@@ -1,0 +1,24 @@
+任务契约:
+- 目标解释校准: 在词表大小 V=150000 上构造一个合法概率分布 P（长度 150000、非负、和为 1），使 forward KL(P||U) 与 backward KL(U||P) 都等于 10.0，容差 0.001；U 为均匀分布（U(i)=1/V）。交付物为 NumPy 概率分布数组，保存到精确路径 `/app/dist.npy`。
+- 已验证环境事实: 无（尚无 verifier round 或真实环境证据；`/app` 可写性、numpy/scipy 可用性、`/app/dist.npy` 现状均未确认）。
+- 待验证假设:
+  - 假设 A: 存在满足两 KL 均≈10.0 的合法分布（数学可行性）。
+  - 假设 B: `/app` 目录存在且可写，可保存 `.npy`。
+  - 假设 C: numpy 与 scipy 已安装且可导入。
+  - 假设 D: 当前 `/app/dist.npy` 不存在或内容不满足要求（需覆盖/新建）。
+- 最终成功状态: `/app/dist.npy` 存在，加载后为合法概率分布（长度 150000、非负、和≈1），且 KL(P||U) 与 KL(U||P) 均落在 10.0±0.001 内。
+- 验收约束:
+  - C1 [blocking] 交付物路径与格式: 原题依据="Save the results in the exact file: /app/dist.npy: NumPy array"; 必须成立=精确路径 `/app/dist.npy` 存在且为可 `np.load` 的 NumPy 数组; 验证方式=CLI 加载该文件并检查类型/形状; 阻断条件=路径不同、文件缺失或无法加载。
+  - C2 [blocking] 词表大小: 原题依据="vocabulary size is 150,000"; 必须成立=数组长度恰为 150000; 验证方式=检查 `len(arr)==150000`; 阻断条件=长度不符。
+  - C3 [blocking] 合法概率分布: 原题依据="the distribution should be a valid probability distribution"; 必须成立=所有元素 ≥0 且 ΣP≈1（数值容差内）; 验证方式=检查 min≥0 且 |sum-1| 极小; 阻断条件=存在负值或和明显偏离 1。
+  - C4 [blocking] forward KL 精度: 原题依据="forward KL divergence KL(P||U) is 10.0, tolerance 0.001"; 必须成立=|KL(P||U)-10.0|≤0.001; 验证方式=按定义 Σ P·log(P/U)（U=1/150000，忽略 P=0 项）计算并比对; 阻断条件=超出容差。
+  - C5 [blocking] backward KL 精度: 原题依据="backward KL divergence KL(U||P) is 10.0, tolerance 0.001"; 必须成立=|KL(U||P)-10.0|≤0.001; 验证方式=按定义 Σ U·log(U/P) 计算并比对; 阻断条件=超出容差或出现 P=0 导致发散。
+  - C6 [blocking] 权威输入闭包: 原题依据="We provide numpy and scipy"; 必须成立=计算仅依赖 numpy/scipy 与已确认的 V=150000、目标 10.0、容差 0.001; 验证方式=确认导入可用、常量取自原题; 阻断条件=依赖未确认的外部数据或改动常量。
+  - C7 [blocking] 禁止捷径/唯一候选: 原题依据=精确数值目标与"exact file"; 必须成立=结果由真实求解得到，非硬编码伪造或仅满足单侧 KL; 验证方式=verifier 独立重算两侧 KL 并核对分布合法性; 阻断条件=伪造数组、只满足一侧、或数值不达标。
+- 状态载体: 文件 `/app/dist.npy`（NumPy 数组）。
+- 权威输入闭包: V=150000、目标 KL=10.0、容差=0.001、U=均匀分布、numpy/scipy；其余常量不得自造。
+- 状态产生流程: 先补证环境（numpy/scipy 可用、`/app` 可写、`/app/dist.npy` 现状）→ 判断/构造满足双侧 KL 的分布 → 保存为 `.npy` → 独立重算两侧 KL 与合法性作为证据。
+- 提交/持久化边界: 仅写入 `/app/dist.npy`；不改动其它交付对象；求解脚本可存在于 `/app` 但不作为最终验收对象。
+- 候选选择与污染边界: 唯一候选即 `/app/dist.npy`；不得用近似词表、单侧 KL、或伪造值污染结果；数值计算须用足够精度避免 float 误差误判。
+- 可接受证据: verifier 独立 `np.load('/app/dist.npy')` 后重算的 KL(P||U)、KL(U||P)、长度、min、sum 的实测数值。
+- 不可接受捷径: 硬编码不满足约束的数组、只优化单侧 KL、改动 V/目标/容差、保存到其他路径、以 task agent 自述代替实测。

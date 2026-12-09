@@ -1,0 +1,27 @@
+任务契约:
+- 目标解释校准: 为静态图 LLM 推理系统实现 shape-aware 批处理调度（packing），读取两个输入 bucket 的 requests，为每个 request 分配 batch_id 与张量 shape，产出两个 plan 文件，且满足原始任务给出的全部硬约束与性能阈值。最终交付物是数据文件而非代码服务。
+- 已验证环境事实: 无。round_001 虽给出环境事实（文件存在、行数、prompt/gen 取值范围、cost_model 四指标口径、output_data 不存在、输入哈希基线），但因其 verifier 窗口产生 workspace 变更被判 invalid，这些事实一律降级为待验证，本轮不得引用为已确认状态。
+- 待验证假设:
+  - `/app/task_file/input_data/requests_bucket_1.jsonl`、`requests_bucket_2.jsonl` 存在，且每行为含 `request_id`、`prompt_len`、`gen_len` 的 JSON 对象；需重新确认行数与取值范围。
+  - `/app/task_file/scripts/cost_model.py` 存在且为权威评估器，`plan_metrics` 返回 cost / pad_ratio / p95_latency_ms / sequential_timecost 四字段，口径与原始任务表格一致。
+  - `/app/task_file/scripts/baseline_packer.py` 存在、非权威，仅作对比参考。
+  - `/app/task_file/output_data/` 目录当前不存在，生成 plan 前需创建。
+  - 两个输入文件的 sha256 哈希基线需重新记录，作为 C8 对照。
+- 最终成功状态: 两个 plan 文件已写入指定路径，内容满足全部约束，且经 cost_model 评估四项指标均低于阈值；输入文件保持未改动。
+- 验收约束:
+  - C1 [blocking] 交付物存在与路径: 原题依据=Deliverables 指定 `plan_b1.jsonl`、`plan_b2.jsonl` 及精确路径; 必须成立=两文件存在于 `/app/task_file/output_data/` 且文件名精确; 验证方式=CLI 读取文件存在性与路径; 阻断条件=文件缺失或路径/文件名不符。
+  - C2 [blocking] 全量覆盖无缺漏无重复: 原题依据="All input requests are included exactly once (no missing/duplicate request_ids)"; 必须成立=每个输入 request_id 在对应 plan 中恰好出现一次，且 plan 的 request_id 集合与输入完全一致; 验证方式=CLI 比对输入与输出的 request_id 集合; 阻断条件=存在缺失、重复或输入外的 request_id。
+  - C3 [blocking] shape 合法性: 原题依据="seq_align >= ceil(prompt_len/64)*64，seq_align 为 64 的倍数，heads_align=32，hidden_align=4096"; 必须成立=每条记录 shape 满足该下界且为 64 倍数，heads_align 恒为 32，hidden_align 恒为 4096; 验证方式=CLI 逐条校验; 阻断条件=任一记录 seq_align 低于下界、非 64 倍数或 heads/hidden 不符。
+  - C4 [blocking] 唯一 shape 数量上限: 原题依据="Max 8 unique shapes (seq_align, heads_align, hidden_align) across both buckets (MAX_SHAPES=8)"; 必须成立=两个 bucket 合并后唯一 (seq_align,heads_align,hidden_align) 组合 ≤ 8; 验证方式=CLI 统计两文件去重后 shape 数; 阻断条件=唯一 shape 数 > 8。
+  - C5 [blocking] 批内 shape 一致: 原题依据="identical shapes within each batch_id"; 必须成立=同一 batch_id 下所有记录 shape 完全相同; 验证方式=CLI 按 batch_id 分组校验; 阻断条件=同一 batch_id 出现不同 shape。
+  - C6 [blocking] 输出记录格式: 原题依据=Example output format 字段 `request_id`/`batch_id`/`shape{seq_align,heads_align,hidden_align}`; 必须成立=每行为含这些字段的 JSON 对象; 验证方式=CLI 解析并校验字段; 阻断条件=字段缺失或结构不符。
+  - C7 [blocking] 性能阈值: 原题依据=阈值表; 必须成立=b1: cost<3.0e11、pad_ratio<0.055、p95 latency<2.1e6 ms、sequential timecost<2.7e8 ms；b2: cost<4.8e10、pad_ratio<0.15、p95 latency<2.1e5 ms、sequential timecost<3.2e7 ms; 验证方式=用 cost_model.py 评估两 plan 并读取四项指标; 阻断条件=任一指标不低于阈值。
+  - C8 [blocking] 输入不可变: 原题依据="keep the input_data files unchanged"; 必须成立=两个输入 jsonl 内容保持未改动; 验证方式=CLI 记录输入文件哈希/内容并在完成后比对; 阻断条件=输入文件被修改。
+  - C9 [blocking] 验证窗口只读洁净: 原题依据=harness 对 round_001 的 violation 判定（verifier 窗口产生 workspace 变更即判 invalid）; 必须成立=勘察/验证阶段不得产生任何 workspace 文件变更（含 `__pycache__/*.pyc` 等派生缓存），且不得写入 output_data、不得改动 input_data; 验证方式=CLI 在勘察前后比对 workspace 文件清单/哈希，确认无新增或变更; 阻断条件=勘察或验证期间出现任何 workspace 变更。
+- 状态载体: 最终状态载体为两个 plan 文件（`plan_b1.jsonl`、`plan_b2.jsonl`）的内容；中间/评估证据载体为 cost_model.py 对 plan 的输出指标。
+- 权威输入闭包: 两个输入 bucket jsonl（request_id/prompt_len/gen_len 的唯一权威来源）+ cost_model.py（指标评估的权威来源）+ baseline_packer.py（仅作对比参考，非权威）。
+- 状态产生流程: 在干净只读窗口重新勘察并确认环境事实与输入哈希基线 → 设计 packing 策略 → 生成两个 plan 文件 → 用 cost_model 评估指标 → 校验全部约束 → 迭代直至达标。
+- 提交/持久化边界: 仅写入 `/app/task_file/output_data/` 下两个 plan 文件；不改动 input_data；不要求提交代码仓库或启动服务；勘察阶段不产生任何持久化变更。
+- 候选选择与污染边界: 候选 plan 必须严格基于输入 request 集合生成；不得引入输入外 request_id；不得为压低指标而篡改 cost_model 或输入；baseline 仅用于对比，不直接作为交付；勘察阶段不得创建/修改/删除任何文件（含派生缓存）。
+- 可接受证据: 在干净只读窗口下，verifier 通过 CLI 读取 plan 文件、比对 request_id 集合、逐条校验 shape、统计唯一 shape 数、运行 cost_model 得到四项指标、比对输入文件哈希、确认 workspace 无勘察期变更——这些真实环境证据。
+- 不可接受捷径: 直接照抄 baseline 输出（其指标远差于阈值）；伪造/修改 cost_model 使其通过；只生成部分 request；改动输入文件；用 task agent 自述指标代替 cost_model 实测；在勘察/验证窗口产生 workspace 变更后仍沿用该轮结论。

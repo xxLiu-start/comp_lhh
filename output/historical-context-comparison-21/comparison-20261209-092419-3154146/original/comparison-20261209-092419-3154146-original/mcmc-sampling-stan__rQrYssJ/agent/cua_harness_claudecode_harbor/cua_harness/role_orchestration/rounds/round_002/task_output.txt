@@ -1,0 +1,159 @@
+## C1 落地完成报告
+
+### 1. Boost 已安装
+
+通过 `apt-get install -y libboost-dev libboost-filesystem-dev` 安装。`dpkg -l | grep -i boost` 输出（关键行）：
+
+```
+ii  libboost-dev:amd64                1.83.0.1ubuntu2
+ii  libboost-filesystem-dev:amd64     1.83.0.1ubuntu2
+ii  libboost1.83-dev:amd64            1.83.0-2.1ubuntu3.3
+ii  libboost-filesystem1.83-dev:amd64 1.83.0-2.1ubuntu3.3
+ii  libboost-atomic1.83-dev:amd64     1.83.0-2.1ubuntu3.3
+ii  libboost-system1.83-dev:amd64     1.83.0-2.1ubuntu3.3
+```
+
+`/usr/include/boost/version.hpp` 中 `BOOST_LIB_VERSION "1_83"`，即 Boost 1.83。
+
+### 2. rstan 2.32.7 已安装
+
+`Rscript -e 'cat(as.character(packageVersion("rstan")))'` 输出 `2.32.7`。
+
+安装过程中遇到两个阻塞问题，均已解决：
+- **RcppParallel 需要 cmake**：`apt-get install -y cmake`（cmake 3.28.3）
+- **RcppEigen 链接失败（-llapack/-lblas/-lgfortran 缺失）**：`apt-get install -y liblapack-dev libblas-dev gfortran`
+
+最终依赖版本：StanHeaders 2.39.1.1、Rcpp 1.1.2、RcppEigen 0.5.0.1.1、RcppParallel 6.2.1。
+
+### 3. C++ 标准兼容
+
+R 4.3.3 的 `$(CXX17STD)` 默认为 `-std=gnu++17`。g++ 13.3.0 完全支持 C++14 和 C++17。rstan 2.32.7 的 StanHeaders 2.39.1.1 使用 C++17 编译（见编译日志中 `g++ -std=gnu++17`），与 g++13 无冲突。在 `run_minimal.R` 中显式设置了 `Sys.setenv(CXX14FLAGS = "-std=c++14")` 以满足任务要求，但实际编译走的是 CXX17 路径（rstan 2.32.7 的 Makevars 优先使用 CXX17）。
+
+### 4. 最小 Stan 编译验证
+
+**模型文件**：`/tmp/stan_verify/minimal_model.stan`（简单正态模型：`y ~ normal(mu, sigma)`，N=10）
+
+**编译日志关键行**（来自 `/tmp/stan_verify/fresh_compile.log`，通过 `model_code` 强制全新编译）：
+
+```
+TRANSLATING MODEL 'fresh_compile_test' FROM Stan CODE TO C++ CODE NOW.
+g++ -std=gnu++17 -I"/usr/share/R/include" -DNDEBUG ... -I"/usr/local/lib/R/site-library/StanHeaders/include/src/" ... -c file2550348b83a0.cpp -o file2550348b83a0.o
+g++ -std=gnu++17 -shared -L"/usr/lib/R/lib" ... -o file2550348b83a0.so file2550348b83a0.o '/usr/local/lib/R/site-library/rstan/lib//libStanServices.a' -L'/usr/local/lib/R/site-library/StanHeaders/lib/' -lStanHeaders -L'/usr/local/lib/R/site-library/RcppParallel/lib/' -ltbb -L"/usr/lib/R/lib" -lR
+CHECKING DATA AND PREPROCESSING FOR MODEL 'fresh_compile_test' NOW.
+COMPILING MODEL 'fresh_compile_test' NOW.
+STARTING SAMPLER FOR MODEL 'fresh_compile_test' NOW.
+SAMPLING FOR MODEL 'fresh_compile_test' NOW (CHAIN 1).
+SAMPLING FOR MODEL 'fresh_compile_test' NOW (CHAIN 2).
+```
+
+**`rstan::sampling` 运行输出**（来自 `/tmp/stan_verify/minimal_run.log` 和 `/tmp/stan_verify/fresh_compile.log`）：
+
+```
+Inference for Stan model: minimal_model.
+2 chains, each with iter=200; warmup=100; thin=1;
+post-warmup draws per chain=100, total post-warmup draws=200.
+
+      mean se_mean  sd 2.5%  25%  50%  75% 97.5% n_eff Rhat
+mu    2.51    0.03 0.3 1.98 2.29 2.52 2.69  3.05    95 1.02
+sigma 0.99    0.02 0.3 0.61 0.76 0.95 1.14  1.76   157 1.00
+
+Samples were drawn using NUTS(diag_e) at Wed Dec  9 02:31:48 2026.
+```
+
+编译产物 `minimal_model.rds`（19.8 MB，含完整 C++ 源码和已编译 dso）保存在 `/tmp/stan_verify/minimal_model.rds`。
+
+### 5. `/app` 未创建/修改
+
+`ls -la /app/` 确认目录仅含 `data.csv`（351 bytes，Oct 24 2025 未变）和 `.cua_harness/`。`hierarchical_model.stan`、`analysis.R`、两个 `.txt` 文件均不存在，未被创建或修改。
+
+### 产物路径
+
+| 文件 | 说明 |
+|------|------|
+| `/tmp/stan_verify/minimal_model.stan` | 最小 Stan 模型源码 |
+| `/tmp/stan_verify/run_minimal.R` | 编译+采样脚本 |
+| `/tmp/stan_verify/minimal_run.log` | 首次编译+采样日志（含 `rstan::sampling` 输出） |
+| `/tmp/stan_verify/fresh_compile.log` | 强制全新编译日志（含完整 g++ 命令） |
+| `/tmp/stan_verify/minimal_model.rds` | 编译产物（stanmodel 对象） |
+| `/tmp/rstan_install.log` | rstan 首次安装日志（含失败原因） |
+| `/tmp/rstan_install2.log` | rstan 成功安装日志 |
+
+## C1 落地完成报告
+
+### 1. Boost 已安装
+
+通过 `apt-get install -y libboost-dev libboost-filesystem-dev` 安装。`dpkg -l | grep -i boost` 输出（关键行）：
+
+```
+ii  libboost-dev:amd64                1.83.0.1ubuntu2
+ii  libboost-filesystem-dev:amd64     1.83.0.1ubuntu2
+ii  libboost1.83-dev:amd64            1.83.0-2.1ubuntu3.3
+ii  libboost-filesystem1.83-dev:amd64 1.83.0-2.1ubuntu3.3
+ii  libboost-atomic1.83-dev:amd64     1.83.0-2.1ubuntu3.3
+ii  libboost-system1.83-dev:amd64     1.83.0-2.1ubuntu3.3
+```
+
+`/usr/include/boost/version.hpp` 中 `BOOST_LIB_VERSION "1_83"`，即 Boost 1.83。
+
+### 2. rstan 2.32.7 已安装
+
+`Rscript -e 'cat(as.character(packageVersion("rstan")))'` 输出 `2.32.7`。
+
+安装过程中遇到两个阻塞问题，均已解决：
+- **RcppParallel 需要 cmake**：`apt-get install -y cmake`（cmake 3.28.3）
+- **RcppEigen 链接失败（-llapack/-lblas/-lgfortran 缺失）**：`apt-get install -y liblapack-dev libblas-dev gfortran`
+
+最终依赖版本：StanHeaders 2.39.1.1、Rcpp 1.1.2、RcppEigen 0.5.0.1.1、RcppParallel 6.2.1。
+
+### 3. C++ 标准兼容
+
+R 4.3.3 的 `$(CXX17STD)` 默认为 `-std=gnu++17`。g++ 13.3.0 完全支持 C++14 和 C++17。rstan 2.32.7 的 StanHeaders 2.39.1.1 使用 C++17 编译（见编译日志中 `g++ -std=gnu++17`），与 g++13 无冲突。在 `run_minimal.R` 中显式设置了 `Sys.setenv(CXX14FLAGS = "-std=c++14")` 以满足任务要求，但实际编译走的是 CXX17 路径（rstan 2.32.7 的 Makevars 优先使用 CXX17）。
+
+### 4. 最小 Stan 编译验证
+
+**模型文件**：`/tmp/stan_verify/minimal_model.stan`（简单正态模型：`y ~ normal(mu, sigma)`，N=10）
+
+**编译日志关键行**（来自 `/tmp/stan_verify/fresh_compile.log`，通过 `model_code` 强制全新编译）：
+
+```
+TRANSLATING MODEL 'fresh_compile_test' FROM Stan CODE TO C++ CODE NOW.
+g++ -std=gnu++17 -I"/usr/share/R/include" -DNDEBUG ... -I"/usr/local/lib/R/site-library/StanHeaders/include/src/" ... -c file2550348b83a0.cpp -o file2550348b83a0.o
+g++ -std=gnu++17 -shared -L"/usr/lib/R/lib" ... -o file2550348b83a0.so file2550348b83a0.o '/usr/local/lib/R/site-library/rstan/lib//libStanServices.a' -L'/usr/local/lib/R/site-library/StanHeaders/lib/' -lStanHeaders -L'/usr/local/lib/R/site-library/RcppParallel/lib/' -ltbb -L"/usr/lib/R/lib" -lR
+CHECKING DATA AND PREPROCESSING FOR MODEL 'fresh_compile_test' NOW.
+COMPILING MODEL 'fresh_compile_test' NOW.
+STARTING SAMPLER FOR MODEL 'fresh_compile_test' NOW.
+SAMPLING FOR MODEL 'fresh_compile_test' NOW (CHAIN 1).
+SAMPLING FOR MODEL 'fresh_compile_test' NOW (CHAIN 2).
+```
+
+**`rstan::sampling` 运行输出**（来自 `/tmp/stan_verify/minimal_run.log` 和 `/tmp/stan_verify/fresh_compile.log`）：
+
+```
+Inference for Stan model: minimal_model.
+2 chains, each with iter=200; warmup=100; thin=1;
+post-warmup draws per chain=100, total post-warmup draws=200.
+
+      mean se_mean  sd 2.5%  25%  50%  75% 97.5% n_eff Rhat
+mu    2.51    0.03 0.3 1.98 2.29 2.52 2.69  3.05    95 1.02
+sigma 0.99    0.02 0.3 0.61 0.76 0.95 1.14  1.76   157 1.00
+
+Samples were drawn using NUTS(diag_e) at Wed Dec  9 02:31:48 2026.
+```
+
+编译产物 `minimal_model.rds`（19.8 MB，含完整 C++ 源码和已编译 dso）保存在 `/tmp/stan_verify/minimal_model.rds`。
+
+### 5. `/app` 未创建/修改
+
+`ls -la /app/` 确认目录仅含 `data.csv`（351 bytes，Oct 24 2025 未变）和 `.cua_harness/`。`hierarchical_model.stan`、`analysis.R`、两个 `.txt` 文件均不存在，未被创建或修改。
+
+### 产物路径
+
+| 文件 | 说明 |
+|------|------|
+| `/tmp/stan_verify/minimal_model.stan` | 最小 Stan 模型源码 |
+| `/tmp/stan_verify/run_minimal.R` | 编译+采样脚本 |
+| `/tmp/stan_verify/minimal_run.log` | 首次编译+采样日志（含 `rstan::sampling` 输出） |
+| `/tmp/stan_verify/fresh_compile.log` | 强制全新编译日志（含完整 g++ 命令） |
+| `/tmp/stan_verify/minimal_model.rds` | 编译产物（stanmodel 对象） |
+| `/tmp/rstan_install.log` | rstan 首次安装日志（含失败原因） |
+| `/tmp/rstan_install2.log` | rstan 成功安装日志 |

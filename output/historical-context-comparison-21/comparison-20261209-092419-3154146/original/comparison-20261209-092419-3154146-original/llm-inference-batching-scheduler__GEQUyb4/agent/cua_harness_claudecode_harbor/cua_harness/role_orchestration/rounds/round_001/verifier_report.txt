@@ -1,0 +1,41 @@
+状态: incomplete
+完整性: clean
+契约审计: unknown
+
+验收约束反查:
+
+原题约束清单（从原始任务独立重建）:
+- 最终状态载体: `/app/task_file/output_data/plan_b1.jsonl` 与 `plan_b2.jsonl`，每行一个 JSON 记录。
+- 权威输入: 两个 `requests_bucket_*.jsonl`（只读，不可修改）；`cost_model.py`（权威评估器，不可修改）；`baseline_packer.py`（仅校准/对比）。
+- 覆盖: 每个输入 request_id 恰好出现一次（无缺失、无重复）。
+- 字段: `request_id`、`batch_id`、`shape{seq_align, heads_align, hidden_align}`。
+- shape 值域: `seq_align` 为 64 的倍数且 ≥ `ceil(prompt_len/64)*64`；`heads_align=32`；`hidden_align=4096`。
+- 批内一致: 同一 `batch_id` 内所有记录 shape 完全相同。
+- 全局 shape 上限: 两桶合并后唯一 shape 数 ≤ 8（MAX_SHAPES=8）。
+- 阈值（cost_model 口径，四项全部必须低于）:
+  - b1: cost < 3.0e11、pad_ratio < 0.055、p95 < 2.1e6、seq_timecost < 2.7e8
+  - b2: cost < 4.8e10、pad_ratio < 0.15、p95 < 2.1e5、seq_timecost < 3.2e7
+- 持久化边界: 只写两个 plan 文件；不改 input_data、scripts；中间实验不得污染最终文件。
+- 禁止捷径: 不得篡改 cost_model、修改输入、伪造指标、只覆盖部分请求、用 baseline 冒充（baseline 指标远低于阈值）。
+
+契约覆盖检查: 契约 C1–C11 完整覆盖上述全部约束，无遗漏、无弱化、无互相矛盾。C10/C11 正确锁定 cost_model 为权威评估器并禁止篡改。契约的阈值数值与原题一致。契约未显式写出"题给 baseline 数值"作为校准参照，但 baseline_packer.py 的 docstring 与实测已覆盖该用途。
+
+逐项反查（本轮为 round_001 环境基线子任务，审计对象是"环境事实是否被真实证据确认"，而非最终 plan 本身）:
+- C1 交付物存在: 原题依据="Generate two optimized batching plan files"。blocking。独立证据: `ls /app/task_file/output_data/` 为空，两 plan 文件不存在。结论: unknown（尚未产生，符合本轮边界——本轮不要求生成 plan）。
+- C2 全覆盖无重复: 原题依据="All input requests are included exactly once"。blocking。独立证据: 输入侧已确认两桶各 800 条、rid 桶内唯一、跨桶零重叠；plan 侧不存在故无法校验。结论: unknown。
+- C3 记录格式: 原题依据=示例输出。blocking。独立证据: cost_model 消费格式已实测（`{request_id, batch_id, shape{...}}`，requests 按 rid 建字典）；plan 不存在故无法逐行校验。结论: unknown。
+- C4 shape 合法性: 原题依据="seq_align >= ceil(prompt_len/64)*64, multiple of 64"。blocking。独立证据: 输入 prompt_len 范围已实测（b1: 32–2038，b2: 36–677）；plan 不存在故无法逐请求校验。结论: unknown。
+- C5 批内 shape 一致: 原题依据="identical shap
+
+...[verifier report truncated 5229 chars; kept head and tail]...
+
+包的主要挑战。
+
+缺口（均为预期，非本轮失职）:
+- C1–C8 全部 unknown: 最终 plan 文件尚未产生，阈值尚未用真实打包验证。这是本轮边界内预期状态（本轮只做环境基线，不生成 plan）。
+- 跨桶 shape 共享（C6）: baseline 每桶各 8 shape 且值域不同，后续打包必须显式协调两桶 shape 集合使合并 ≤8，否则极易超标。
+
+下一步建议:
+- 派最终打包/交付子任务: 实现 shape 感知打包器，生成 plan_b1.jsonl 与 plan_b2.jsonl，用 cost_model.plan_metrics 实测四项指标，确保两桶合并唯一 shape ≤8、全覆盖无重复、批内 shape 一致、seq_align 合法。
+- 打包策略关键约束: (a) 控制 S_max 以降低 prefill 的 S² 项与 decode 的 s_ctx² 项——长 prompt 请求应单独成批或与小 prompt 分离，避免拉高整批 S_max；(b) 控制 G_max 以降低 decode 成本——长 gen_len 请求同理；(c) 批次数影响 Kbatch_overhead_cost（每批 1e7）与 seq_timecost（每批 max 延迟），不宜过多批次；(d) 两桶 shape 集合必须显式共享/协调以满足全局 ≤8。
+- 评估口径提醒: p95 是对全部 800 条请求延迟取 p95（含 8ms batch 开销 + 1500ms 首 shape compile 延迟）；seq_timecost 是各批按 batch_id 字符串排序后 max 延迟之和。batch_id 命名会影响排序，建议用 `b-0001` 格式。

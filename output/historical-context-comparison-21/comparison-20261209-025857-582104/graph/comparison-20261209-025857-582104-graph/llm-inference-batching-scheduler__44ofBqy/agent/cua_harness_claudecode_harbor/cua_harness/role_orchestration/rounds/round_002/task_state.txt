@@ -1,0 +1,4 @@
+当前任务状态:
+- 已完成: 无（round_001 的原始报告虽为 complete/clean/aligned，但 harness 判定该轮为 blocked/violation/unknown，不能作为可信已完成事实）。
+- 未完成: 两个交付物 `/app/task_file/output_data/plan_b1.jsonl` 与 `/app/task_file/output_data/plan_b2.jsonl` 均未产出，待验证（round_001 原始报告确认 output_data 目录尚不存在、plan 未生成）。
+- 不可信/不可复用: round_001 的全部结论与原始报告（含其环境事实清单、cost_model 口径确认、输入哈希基线）因 verifier 完整性 violation 而不可复用，须由 task agent 在干净只读窗口下重新采集。

@@ -1,0 +1,16 @@
+当前任务状态:
+- 已完成（均有 verifier 证据）:
+  - C1 依赖安装: 系统级（/usr/ 下，非 venv，root）已安装 grpcio==1.73.0 与 grpcio-tools==1.73.0，二者可全局 import（grpc.__version__=1.73.0）；`grpc_tools.protoc`(libprotoc 31.0) 可用并实测可生成 _pb2/_pb2_grpc 代码；传递依赖 protobuf==6.33.6、setuptools==84.2.1。[round_001]
+  - C2 proto 文件与 service: /app/kv-store.proto 存在（349 字节），`grep` 命中 `service KVStore`（第 3 行），且 `grep -n package` 无命中（不声明 package）。[round_002]
+  - C3 GetVal 签名: proto 文本 `rpc GetVal (GetValRequest) returns (GetValResponse)`；verifier 真实编译并 import 后确认 `GetValRequest` 字段 key 为 TYPE_STRING、`GetValResponse` 字段 val 为 int。[round_002]
+  - C4 SetVal 签名: proto 文本 `rpc SetVal (SetValRequest) returns (SetValResponse)`；verifier 真实编译确认 `SetValRequest` 含 key:string 与 value:int（value tag=2）、`SetValResponse` 含 val:int。[round_002]
+  - 已验证派生约束: proto 不声明 package 时，`grpc_tools.protoc` 按文件名生成 kv_store_pb2.py / kv_store_pb2_grpc.py，round_002 真实编译 exit 0 且产出文件名锁定为二者。[round_001, round_002]
+  - C9 不遗漏/不多做（本轮范围内）: /app 与 /tmp 均无遗留污染，verifier 复验用临时目录已清理，本轮未越界。[round_002]
+  - 环境事实（沿用）: Python 3.13.7、pip 25.2、端口 5328 空闲、无 server 进程。[round_001, round_002]
+- 未完成（均待验证）:
+  - C5 生成代码: /app 下尚无由 kv-store.proto 生成的 kv_store_pb2.py / kv_store_pb2_grpc.py（round_002 仅在 /tmp 临时编译复验，未落 /app，且已清理）。[round_002]
+  - C6 server.py: /app 下尚无 server.py。[round_001, round_002]
+  - C7 后台运行: 无 server 进程、端口 5328 无监听。[round_001, round_002]
+  - C8 读写正确性: 无服务可探测。[round_001, round_002]
+- 阻塞/风险: 无已知阻塞。风险：生成代码必须落在 /app 且由 /app/kv-store.proto 真实生成（不得手写伪造）；后续端口 5328 若被占用需先释放（当前空闲）。
+- 不可信/不可复用: 无。round_002 完整性 clean，task agent 自述与真实环境一致，未越界。

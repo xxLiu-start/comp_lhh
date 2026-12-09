@@ -1,0 +1,48 @@
+当前任务状态:
+- 已完成: 无（尚无 verifier 证据）。
+- 未完成:
+  - 读取并理解 `/app/eigen.py` 中 `find_dominant_eigenvalue_and_eigenvector` 的当前实现与签名（待验证）。
+  - 读取并理解 `/app/eval.py` 的参考实现、计时方式（median per call）与正确性校验逻辑（待验证）。
+  - 确认运行环境：Python 版本、numpy 可用性、是否允许安装额外包（待验证）。
+  - 实现一个在保持 `np.allclose(A @ eigenvec, eigenval * eigenvec)` 成立的前提下，稳定快于参考解的函数（待验证）。
+  - 用 `/app/eval.py` 跑出多次测试的 median 计时与正确性证据（待验证）。
+- 阻塞/风险: 无已知阻塞；风险在于“快于参考”是可重复性要求（median over multiple tests），单次侥幸更快不算数；非对称矩阵特征对可能为复数，实现必须能返回复数特征值/特征向量。
+- 不可信/不可复用: 无（尚无 task agent 自述，也没有 verifier 审计）。
+
+任务契约:
+- 目标解释校准: 完成 `/app/eigen.py` 中 `find_dominant_eigenvalue_and_eigenvector` 的实现；“dominant”= 模长最大的特征值；输入为 2D 方阵、实数 `np.float64`、尺寸至多 10x10、不一定对称，故特征对可能为复数；该函数必须在满足 `np.allclose(A @ eigenvec, eigenval * eigenvec)` 的同时，稳定（median over multiple tests）快于 `/app/eval.py` 中的参考 numpy 解；入口必须是 `/app/eigen.py` 里的 Python 函数；允许系统级安装 Python 包甚至使用其他语言，但入口形态不变。
+- 已验证环境事实: 无（第一轮，尚无 verifier round 或真实环境证据）。
+- 待验证假设:
+  - `/app/eigen.py` 存在且包含名为 `find_dominant_eigenvalue_and_eigenvector` 的函数（待验证）。
+  - `/app/eval.py` 存在，内含参考 numpy 解、正确性校验（`np.allclose(A @ eigenvec, eigenval * eigenvec)`）与 median 计时逻辑（待验证）。
+  - 环境可运行 Python + numpy；可安装额外系统包（待验证）。
+  - 参考解的调用签名/返回形态（特征值、特征向量的顺序与类型）与 `eigen.py` 入口需一致（待验证）。
+- 最终成功状态: `/app/eigen.py` 中的 `find_dominant_eigenvalue_and_eigenvector` 已实现，对 10x10 以内实数方阵（含非对称、复数特征对情形）返回模长最大的特征值与对应特征向量，满足 `np.allclose(A @ eigenvec, eigenval * eigenvec)`，且在 `/app/eval.py` 的多次测试 median 计时下稳定快于参考解。
+- 验收约束:
+  - C1 [blocking] 入口与文件不变: 原题依据="the entrypoint must be a Python function in /app/eigen.py"; 必须成立=实现落在 `/app/eigen.py` 的 `find_dominant_eigenvalue_and_eigenvector`，函数名与文件路径不变; 验证方式=CLI 读取 `/app/eigen.py` 确认函数存在且被 `/app/eval.py` 调用; 阻断条件=入口被改名、移到别的文件或不再是 Python 函数。
+  - C2 [blocking] 正确性: 原题依据="satisfying np.allclose(A @ eigenvec, eigenval * eigenvec)"; 必须成立=返回的特征对满足该等式（复数情形下同样成立）; 验证方式=运行 `/app/eval.py` 或等价 CLI 校验; 阻断条件=存在测试矩阵使 `np.allclose` 失败。
+  - C3 [blocking] dominant 定义: 原题依据="'Dominant' means the eigenvalue with the largest magnitude"; 必须成立=返回的是模长最大的特征值及其特征向量; 验证方式=在含多个特征值（含复数）的矩阵上核对返回的是 `abs` 最大者; 阻断条件=返回了非最大模长特征值。
+  - C4 [blocking] 性能: 原题依据="consistently runs faster than the reference numpy solution in /app/eval.py ... take the median time per call"; 必须成立=多次测试的 median 单次调用时间稳定低于参考解; 验证方式=运行 `/app/eval.py` 的 median 计时对比; 阻断条件=median 计时不优于参考（单次侥幸更快不算）。
+  - C5 [blocking] 输入域覆盖: 原题依据="2D square numpy array with real np.float64 entries, up to size 10x10, not necessarily symmetric ... eigen pair may be complex"; 必须成立=对至多 10x10 的实数方阵（含非对称、产生复数特征对的情形）都能正确返回; 验证方式=用非对称/复特征矩阵跑 `/app/eval.py`; 阻断条件=对非对称或复特征输入出错或返回错误特征对。
+  - C6 [non-blocking] 手段自由: 原题依据="You may install system-wide python packages or even use other languages"; 必须成立=允许安装包/用其他语言加速，但不得违反 C1 入口约束; 验证方式=确认入口仍为 `/app/eigen.py` 的 Python 函数; 阻断条件=加速手段导致入口形态改变。
+- 状态载体: `/app/eigen.py` 中 `find_dominant_eigenvalue_and_eigenvector` 的函数体（最终交付物）；性能与正确性证据来自 `/app/eval.py` 的运行输出。
+- 权威输入闭包: `/app/eigen.py`（待实现入口）、`/app/eval.py`（参考解 + 校验 + median 计时，是“快于参考”与“正确”的权威判据）、Python/numpy 运行环境（可安装额外包）。
+- 状态产生流程: 先读取并理解 `eigen.py`/`eval.py` 与运行环境 → 设计并实现更快的 dominant 特征对算法（可借助预计算/缓存/其他语言后端，但入口不变）→ 用 `eval.py` 迭代验证正确性与 median 性能 → 固化到 `/app/eigen.py`。
+- 提交/持久化边界: 只修改 `/app/eigen.py`（必要时安装系统级依赖）；不得改动 `/app/eval.py` 的判据逻辑；不得通过篡改计时或校验来“变快”。
+- 候选选择与污染边界: 候选加速方案（如 scipy、预计算、缓存、C/其他语言后端）不得破坏 C1–C5；median 计时下稳定优于参考才算数，单次快不算。
+- 可接受证据: verifier 审计确认 `/app/eigen.py` 入口存在且正确；`/app/eval.py` 运行输出显示 `np.allclose` 通过且 median 计时稳定快于参考；对非对称/复特征输入的正确性证据。
+- 不可接受捷径: 修改 `eval.py` 的参考解或计时/校验逻辑；硬编码特定测试矩阵的答案；仅在单次计时上侥幸更快；返回不满足 `np.allclose` 的特征对；把入口移出 `/app/eigen.py`。
+
+依赖判断:
+- 目标状态: 建立对权威输入的真实理解——`/app/eigen.py` 中 `find_dominant_eigenvalue_and_eigenvector` 的当前签名/实现、`/app/eval.py` 的参考解与 median 计时/正确性校验逻辑，以及 Python/numpy 运行环境是否可用；本轮要判断的问题是“参考解到底怎么计时、怎么判正确、入口签名是什么”，以支撑后续实现与性能对比。
+- 状态创建者: CLI
+- 已满足前置: 无（尚无 verifier 确认的状态或产物）。
+- 未满足前置: `/app/eigen.py` 与 `/app/eval.py` 的内容未读取；运行环境（Python/numpy、可否安装包）未确认；参考解的签名与返回形态未确认。
+- 本轮路由理由: 最终交付（实现并跑赢参考）依赖对权威输入 `eval.py`/`eigen.py` 和环境的事实认知；当前这些均为待验证假设，未满足前置非空，因此本轮不能直接派实现/交付任务，必须先派一个只读的探索子任务补齐最关键前置（理解参考解的计时与校验、入口签名、环境可用性）。
+
+下一步: CLI任务
+任务: 通过只读方式探查并报告三件事：(1) `/app/eigen.py` 中 `find_dominant_eigenvalue_and_eigenvector` 的当前函数签名、参数、返回值形态与已有实现；(2) `/app/eval.py` 中参考 numpy 解的实现、它如何调用 `eigen.py` 的入口、如何判定正确性（`np.allclose(A @ eigenvec, eigenval * eigenvec)`）、以及如何做“多次测试取 median 单次调用时间”的计时与对比；(3) 运行环境：Python 版本、numpy 是否可用、是否已安装 scipy 等可用于加速的包、以及能否系统级安装新包。把上述事实原样整理成报告，供后续实现与性能对比使用。
+验收标准: 报告能明确给出 `eigen.py` 入口签名、`eval.py` 的参考解代码路径与 median 计时/正确性校验逻辑、以及 Python/numpy/scipy 可用性与可安装性；不含对实现的改动。
+相关验证报告: 无（第一轮，尚无 verifier round 可引用）。
+相关已验证状态: 无（尚无 verifier 确认的状态）。
+边界: 本轮为纯只读探索，主目标是补齐“权威输入 + 环境”这一最关键前置；不要修改 `/app/eigen.py` 或 `/app/eval.py`，不要实现算法，不要安装任何包；证据来源限定为直接读取这两个文件与运行非交互式环境检查命令；特别避免把对参考解/计时的猜测当成事实——所有结论必须来自实际读到的文件内容或命令输出。

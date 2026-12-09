@@ -1,0 +1,12 @@
+状态: blocked
+完整性: suspect
+契约审计: unknown
+
+Verifier runtime failed before producing a trustworthy report.
+Episode status: timeout.
+Runtime error: RuntimeError: Command timed out after 660 seconds
+Claude Code role episode exceeded 600s (command timeout_sec=660).
+Episode dir: /data0/liuxule/project/LHH/llh/LongHorizon-Harness/output/historical-context-comparison-21/comparison-20261209-092419-3154146/original/comparison-20261209-092419-3154146-original/portfolio-optimization__JxX2v6C/agent/cua_harness_claudecode_harbor/episodes/cli_verifier/ep001
+Agent log: /data0/liuxule/project/LHH/llh/LongHorizon-Harness/output/historical-context-comparison-21/comparison-20261209-092419-3154146/original/comparison-20261209-092419-3154146-original/portfolio-optimization__JxX2v6C/agent/cua_harness_claudecode_harbor/episodes/cli_verifier/ep001/agent.log
+
+No completion claim was accepted from raw runtime logs or echoed prompt text.

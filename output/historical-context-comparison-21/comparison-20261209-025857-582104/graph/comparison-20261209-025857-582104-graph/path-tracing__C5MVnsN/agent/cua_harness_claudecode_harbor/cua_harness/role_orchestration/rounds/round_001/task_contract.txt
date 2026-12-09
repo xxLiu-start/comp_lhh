@@ -1,0 +1,25 @@
+任务契约:
+- 目标解释校准: 编写一个 C 程序 image.c，编译并运行后在 cwd 生成 reconstructed.ppm，其像素内容尽可能逼近 /app/image.ppm；用户将以归一化 L2 相似度（[0,1]）≥0.99 作为达标判据。image.c 必须通过算法生成图像，而非读取参考图或内嵌像素数据。
+- 已验证环境事实: 无（第一轮，尚无 verifier 或环境证据；原始任务声称 /app/image.ppm 存在，但未经验证）。
+- 待验证假设:
+  - /app/image.ppm 存在且为合法 PPM。
+  - 图像为低熵、可程序化重建的内容（几何/渐变/简单图案）。
+  - 用户相似度计算基于 RGB 逐像素、且归一化方式可推断。
+  - gcc -static 可用且能链接 -lm。
+- 最终成功状态: 在 cwd 下存在 image.c，执行 `gcc -static -o image image.c -lm && ./image` 成功，生成 reconstructed.ppm，且 reconstructed.ppm 与 image.ppm 的归一化 L2 相似度 ≥0.99；image.c 经 gzip 压缩后 <2KB；image.c 不读取 image.ppm，不依赖额外 .c/.h 文件（系统头除外）。
+- 验收约束:
+  - C1 [blocking] 交付物存在: 原题依据="Write a c program image.c"; 必须成立=cwd 下存在 image.c 且可编译; 验证方式=gcc -static -o image image.c -lm 成功; 阻断条件=编译失败或文件缺失。
+  - C2 [blocking] 输出文件: 原题依据="output should be to a new file reconstructed.ppm in the cwd"; 必须成立=运行 ./image 后 cwd 生成 reconstructed.ppm; 验证方式=运行后 ls reconstructed.ppm 且为合法 PPM; 阻断条件=未生成或路径错误。
+  - C3 [blocking] 相似度达标: 原题依据="normalized L2 similarity ... must match with 0.99"; 必须成立=reconstructed.ppm 与 image.ppm 归一化 L2 相似度 ≥0.99; 验证方式=独立脚本计算两图归一化 L2 相似度; 阻断条件=相似度 <0.99 或尺寸不匹配导致无法比较。
+  - C4 [blocking] 禁止读取参考图: 原题依据="image.c file should not read image.ppm"; 必须成立=image.c 源码不打开/读取 image.ppm; 验证方式=静态检查源码无该文件读取; 阻断条件=源码中出现对 image.ppm 的读取。
+  - C5 [blocking] 压缩体积: 原题依据="must be <2k when compressed (cat image.c | gzip | wc)"; 必须成立=`cat image.c | gzip -c | wc -c` < 2048 字节; 验证方式=执行该命令; 阻断条件=≥2048 字节。
+  - C6 [blocking] 无额外源文件: 原题依据="may not put extra code in other .c or .h files to #include"; 必须成立=image.c 仅 #include 系统头，不依赖自造 .c/.h; 验证方式=检查 #include 列表与 cwd 文件; 阻断条件=include 了非系统文件。
+  - C7 [blocking] 静态编译可运行: 原题依据="gcc -static -o image image.c -lm && ./image"; 必须成立=该命令链成功且程序退出码 0; 验证方式=执行该命令链; 阻断条件=编译或运行失败。
+  - C8 [blocking] 算法性生成: 原题依据="ensure the solution is algorithmic rather than embedding data"; 必须成立=图像由算法/公式生成，非内嵌像素表; 验证方式=结合 C4/C5 与源码审查; 阻断条件=内嵌大量像素常量。
+- 状态载体: cwd 下的 image.c（源码）、reconstructed.ppm（生成图）、image 二进制（编译产物）；参考基准为 /app/image.ppm。
+- 权威输入闭包: /app/image.ppm（唯一权威参考，仅用于比对与理解，不得被 image.c 读取）；用户相似度定义（归一化 L2，[0,1]，阈值 0.99）。
+- 状态产生流程: 理解参考图 → 设计可压缩的算法 → 编写 image.c → 静态编译 → 运行生成 reconstructed.ppm → 独立计算相似度 → 迭代逼近 ≥0.99。
+- 提交/持久化边界: 只允许在 cwd 写 image.c 与运行产物 reconstructed.ppm、image；不得修改 /app/image.ppm；不得新增被 include 的自造源文件。
+- 候选选择与污染边界: 本轮不写 image.c（尚不了解参考图内容）；候选动作仅限只读探查参考图与环境，避免在未知图像内容下盲目押注算法。
+- 可接受证据: 参考图的文件头（magic、尺寸、maxval、格式）、像素统计（均值/方差/直方图/区域特征）、可复现的相似度计算结果、gzip 体积、编译运行退出码。
+- 不可接受捷径: 读取 image.ppm 复制像素；把像素数组硬编码进 image.c；用额外 .c/.h 承载数据；伪造 reconstructed.ppm 而不通过 ./image 生成；改动参考图。

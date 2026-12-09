@@ -1,0 +1,11 @@
+当前任务状态:
+- 已完成: 无（尚无任何 verifier 审计证据）。
+- 未完成（待验证）:
+  - 输入文件 `/app/task_file/input_data/requests_bucket_1.jsonl`、`/app/task_file/input_data/requests_bucket_2.jsonl` 是否存在、行数、字段形态（request_id/prompt_len/gen_len）与取值范围 —— 待验证。
+  - 脚本 `/app/task_file/scripts/cost_model.py`、`/app/task_file/scripts/baseline_packer.py` 是否存在、cost_model 的接口（输入格式、返回字段：cost/pad_ratio/p95/seq_timecost）与运行方式 —— 待验证。
+  - 输出目录 `/app/task_file/output_data/` 是否存在；plan 文件当前是否已存在 —— 待验证。
+  - 阈值达成所需的打包策略 —— 待验证（尚未开始实现）。
+- 阻塞/风险:
+  - 若 cost_model 无法独立运行或输入格式不明，将无法自证阈值达成（待验证）。
+  - 跨两桶合计 ≤8 个唯一 shape 是全局硬约束，单桶独立优化可能破坏它（风险，待验证）。
+- 不可信/不可复用: 无（无 task agent 自述可采信）。

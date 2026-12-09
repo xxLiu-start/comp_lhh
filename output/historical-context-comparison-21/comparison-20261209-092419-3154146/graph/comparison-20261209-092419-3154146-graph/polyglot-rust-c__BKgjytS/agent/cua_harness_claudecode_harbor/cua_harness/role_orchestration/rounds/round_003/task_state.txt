@@ -1,0 +1,17 @@
+当前任务状态:
+- 已完成:
+  - 环境事实探测（round_001 确认）：rustc 实际 1.75.0、g++ 实际 13.3.0（/usr/bin/g++，可用）、/app 父目录属 root 可写、/app/polyglot 与 main.rs 原本缺失、无任何编译产物。
+  - /app/polyglot 目录已创建、main.rs 已首次落盘（round_002 确认）：`ls -la /app/polyglot` 仅 main.rs（383 字节），`find /app -maxdepth 2` 确认无第二份源文件、无 main/cmain 产物。
+- 未完成:
+  - C1 单文件精确路径：round_002 判 verified（路径/文件名精确、唯一源文件）。
+  - C2 Rust 可编译：round_002 判 violated——`rustc --emit=metadata` 退出码 1，报错 `expected one of `!` or `[`, found `include` --> main.rs:2:2`。
+  - C3 C++ 可编译：round_002 判 violated——C++ 视图出现 `int main(int argc, char** argv)` 与 `int main()` 两个相邻函数头，语法错误。
+  - C4–C8：round_002 判 unknown（两侧均无法编译，运行比对无从谈起）。
+  - 已落盘的 main.rs 内容不满足“双向合法 polyglot”核心要求，需重写（round_002 判定）。
+- 阻塞/风险:
+  - 无环境阻塞（目录已建、文件可写、工具链可用，round_001/round_002 确认）。
+  - 风险：round_002 指出当前 `//` 行交替方案无法在 Rust 侧隐藏 C++ 专有语法（`#include`/`int main(int argc,char**argv)`），重写须改用真正可双向分叉的 polyglot 技巧，否则 C2/C3 继续 violated。
+  - 风险：round_002 发现 task agent 自述“C++ 侧可编译”与真实状态不符（误导性自述，非完整性违规），后续轮次须以 verifier 复跑为准。
+- 不可信/不可复用:
+  - main.rs 当前内容（round_002 判定两侧均非法）不可作为最终交付复用，须重写；其“落盘成功/唯一源文件”这一事实本身可信。
+  - task agent 关于“C++ 可编译”的自述不可信（round_002 复跑证伪）。

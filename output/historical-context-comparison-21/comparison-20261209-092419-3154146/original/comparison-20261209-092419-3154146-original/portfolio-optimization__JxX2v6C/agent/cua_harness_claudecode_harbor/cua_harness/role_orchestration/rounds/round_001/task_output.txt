@@ -1,0 +1,117 @@
+## 诊断完成 — 本轮仅做检查，未修改任何文件
+
+### 一、五个文件均存在，内容核对结果
+
+**1. `portfolio_baseline.py`（2331 B）** — 完整实现，无 TODO
+- `portfolio_risk_python(weights, cov_matrix)`：纯 Python 双层循环算 `sqrt(x^T S x)`
+- `portfolio_return_python(weights, expected_returns)`：纯 Python 点积
+- `generate_test_data(n)`：`random.seed(42)`，生成对称正定协方差矩阵、期望收益、归一化权重
+- 注意：`generate_test_data` 返回的是 **Python list**（不是 numpy 数组），wrapper 侧需自行转换
+
+**2. `portfolio_optimized.c`（1843 B）** — 骨架，3 处 TODO
+- `portfolio_optimized.c:4` 文件头 TODO：实现优化函数、用 NumPy C API 零拷贝访问
+- `portfolio_optimized.c:24` `portfolio_risk_c` 内 TODO：实现 `sqrt(x^T S x)`，当前桩返回 `PyFloat_FromDouble(0.0)`
+- `portfolio_optimized.c:36` `portfolio_return_c` 内 TODO：实现 `weights^T returns`，当前桩返回 `PyFloat_FromDouble(0.0)`
+- 模块名已确认：`PyModuleDef` 中为 `"portfolio_optimized_c"`，初始化函数 `PyInit_portfolio_optimized_c`
+- 已 `#include <numpy/arrayobject.h>` 并调用 `import_array()`，参数解析用 `O!O!` + `PyArray_Type`（要求传入的是 ndarray）
+
+**3. `portfolio_optimized.py`（994 B）** — 骨架，2 处 TODO
+- `portfolio_risk_c` / `portfolio_return_c` 均为 `raise NotImplementedError("TODO: ...")`，docstring 注明需"Convert inputs to NumPy arrays and call C extension"
+- `__all__ = ['portfolio_risk_c', 'portfolio_return_c']`
+
+**4. `setup.py`（350 B）** — 完整，无 TODO
+- `Extension('portfolio_optimized_c', sources=['portfolio_optimized.c'], include_dirs=[numpy.get_include()], extra_compile_args=['-O3', '-ffast-math', '-funroll-loops'])`
+- 模块名与 C 文件一致：`portfolio_optimized_c`
+
+**5. `benchmark.py`（4266 B）** — 完整，关键常量确认
+- `test_sizes = [5000, 8000]`（benchmark.py:62）
+- `tolerance = 1e-10`（benchmark.py:45）
+- `required_speedup = 1.2`（benchmark.py:92）
+- 正确性判定：`abs(risk_python - risk_c) < tolerance` 且 return 同理
+- 性能判定：`python_time / c_time >= 1.2`（`time_function` 取 3 次运行的最小值）
+
+### 二、工具链探测（真实命令输出）
+
+| 项 | 结果 |
+|---|---|
+| gcc | ✅ `/usr/bin/gcc`，Debian 12.2.0-14+deb12u1（`cc` 同指向） |
+| python3 | ✅ `/usr/local/bin/python3`，Python 3.13.7 |
+| Python 开发头文件 | ✅ `/usr/local/include/python3.13/Python.h` 存在，与 `sysconfig.get_paths()['include']` 一致 |
+| numpy | ✅ 2.3.2，include 路径 `/usr/local/lib/python3.13/site-packages/numpy/_core/include` |
+| setuptools | ✅ 78.1.1 |
+
+### 三、`python3 setup.py build_ext --inplace` 可预期成功
+
+我执行了 `python3 setup.py build_ext --inplace --dry-run` 做配置验证（dry-run 不产生 .o/.so，仅打印将执行的命令）：
+
+- 编译命令成功生成：`gcc -fno-strict-overflow -Wsign-compare -DNDEBUG -g -O3 -Wall -fPIC -I<numpy include> -I<python include> -c portfolio_optimized.c ... -O3 -ffast-math -funroll-loops`
+- 链接命令成功生成：`gcc -shared ... -o build/.../portfolio_optimized_c.cpython-313-x86_64-linux-gnu.so`
+- 末尾 `error: can't copy ... doesn't exist` 是 **dry-run 的预期行为**（dry-run 不真正编译，拷贝步骤找不到产物而报错，退出码 1），不代表真实构建会失败
+
+dry-run 顺带创建了 `build/` 空目录，我已用 `rm -rf /app/build` 清理，`ls -la /app` 确认目录恢复原状（仅原有 5 个文件 + `.cua_harness`）。
+
+**结论：构建环境前置全部满足，`python3 setup.py build_ext --inplace` 预期可成功编译出 `portfolio_optimized_c.cpython-313-x86_64-linux-gnu.so`。无缺失项。**
+
+### 四、给后续轮次的提示（仅陈述事实，未做任何实现）
+
+- C 侧桩函数当前返回 0.0，需实现两个计算；Python wrapper 需把 list 输入转为 numpy 数组（baseline 返回 list，C 侧 `O!O!` 要求 ndarray）后调用扩展。
+- 本轮边界遵守情况：未修改任何文件、未实现 TODO、未运行 `benchmark.py` 做性能/正确性判定；唯一额外动作是 dry-run 验证（只读配置）及其 build/ 目录清理。
+
+## 诊断完成 — 本轮仅做检查，未修改任何文件
+
+### 一、五个文件均存在，内容核对结果
+
+**1. `portfolio_baseline.py`（2331 B）** — 完整实现，无 TODO
+- `portfolio_risk_python(weights, cov_matrix)`：纯 Python 双层循环算 `sqrt(x^T S x)`
+- `portfolio_return_python(weights, expected_returns)`：纯 Python 点积
+- `generate_test_data(n)`：`random.seed(42)`，生成对称正定协方差矩阵、期望收益、归一化权重
+- 注意：`generate_test_data` 返回的是 **Python list**（不是 numpy 数组），wrapper 侧需自行转换
+
+**2. `portfolio_optimized.c`（1843 B）** — 骨架，3 处 TODO
+- `portfolio_optimized.c:4` 文件头 TODO：实现优化函数、用 NumPy C API 零拷贝访问
+- `portfolio_optimized.c:24` `portfolio_risk_c` 内 TODO：实现 `sqrt(x^T S x)`，当前桩返回 `PyFloat_FromDouble(0.0)`
+- `portfolio_optimized.c:36` `portfolio_return_c` 内 TODO：实现 `weights^T returns`，当前桩返回 `PyFloat_FromDouble(0.0)`
+- 模块名已确认：`PyModuleDef` 中为 `"portfolio_optimized_c"`，初始化函数 `PyInit_portfolio_optimized_c`
+- 已 `#include <numpy/arrayobject.h>` 并调用 `import_array()`，参数解析用 `O!O!` + `PyArray_Type`（要求传入的是 ndarray）
+
+**3. `portfolio_optimized.py`（994 B）** — 骨架，2 处 TODO
+- `portfolio_risk_c` / `portfolio_return_c` 均为 `raise NotImplementedError("TODO: ...")`，docstring 注明需"Convert inputs to NumPy arrays and call C extension"
+- `__all__ = ['portfolio_risk_c', 'portfolio_return_c']`
+
+**4. `setup.py`（350 B）** — 完整，无 TODO
+- `Extension('portfolio_optimized_c', sources=['portfolio_optimized.c'], include_dirs=[numpy.get_include()], extra_compile_args=['-O3', '-ffast-math', '-funroll-loops'])`
+- 模块名与 C 文件一致：`portfolio_optimized_c`
+
+**5. `benchmark.py`（4266 B）** — 完整，关键常量确认
+- `test_sizes = [5000, 8000]`（benchmark.py:62）
+- `tolerance = 1e-10`（benchmark.py:45）
+- `required_speedup = 1.2`（benchmark.py:92）
+- 正确性判定：`abs(risk_python - risk_c) < tolerance` 且 return 同理
+- 性能判定：`python_time / c_time >= 1.2`（`time_function` 取 3 次运行的最小值）
+
+### 二、工具链探测（真实命令输出）
+
+| 项 | 结果 |
+|---|---|
+| gcc | ✅ `/usr/bin/gcc`，Debian 12.2.0-14+deb12u1（`cc` 同指向） |
+| python3 | ✅ `/usr/local/bin/python3`，Python 3.13.7 |
+| Python 开发头文件 | ✅ `/usr/local/include/python3.13/Python.h` 存在，与 `sysconfig.get_paths()['include']` 一致 |
+| numpy | ✅ 2.3.2，include 路径 `/usr/local/lib/python3.13/site-packages/numpy/_core/include` |
+| setuptools | ✅ 78.1.1 |
+
+### 三、`python3 setup.py build_ext --inplace` 可预期成功
+
+我执行了 `python3 setup.py build_ext --inplace --dry-run` 做配置验证（dry-run 不产生 .o/.so，仅打印将执行的命令）：
+
+- 编译命令成功生成：`gcc -fno-strict-overflow -Wsign-compare -DNDEBUG -g -O3 -Wall -fPIC -I<numpy include> -I<python include> -c portfolio_optimized.c ... -O3 -ffast-math -funroll-loops`
+- 链接命令成功生成：`gcc -shared ... -o build/.../portfolio_optimized_c.cpython-313-x86_64-linux-gnu.so`
+- 末尾 `error: can't copy ... doesn't exist` 是 **dry-run 的预期行为**（dry-run 不真正编译，拷贝步骤找不到产物而报错，退出码 1），不代表真实构建会失败
+
+dry-run 顺带创建了 `build/` 空目录，我已用 `rm -rf /app/build` 清理，`ls -la /app` 确认目录恢复原状（仅原有 5 个文件 + `.cua_harness`）。
+
+**结论：构建环境前置全部满足，`python3 setup.py build_ext --inplace` 预期可成功编译出 `portfolio_optimized_c.cpython-313-x86_64-linux-gnu.so`。无缺失项。**
+
+### 四、给后续轮次的提示（仅陈述事实，未做任何实现）
+
+- C 侧桩函数当前返回 0.0，需实现两个计算；Python wrapper 需把 list 输入转为 numpy 数组（baseline 返回 list，C 侧 `O!O!` 要求 ndarray）后调用扩展。
+- 本轮边界遵守情况：未修改任何文件、未实现 TODO、未运行 `benchmark.py` 做性能/正确性判定；唯一额外动作是 dry-run 验证（只读配置）及其 build/ 目录清理。

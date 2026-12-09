@@ -1,0 +1,22 @@
+当前任务状态:
+- 已完成（经 round_001 verifier 审计确认为真实环境事实）:
+  - 输入存在且只读：`requests_bucket_1.jsonl` 与 `requests_bucket_2.jsonl` 各 800 条，每行含 `request_id`/`prompt_len`/`gen_len`；rid 桶内唯一、跨桶零重叠（round_001）。
+  - prompt_len 取值范围实测：b1 为 32–2038，b2 为 36–677（round_001）。
+  - `cost_model.py` 接口已实测：plan 消费格式为 `{request_id, batch_id, shape{seq_align,heads_align,hidden_align}}`，requests 按 rid 建字典；可独立运行并输出 cost/pad_ratio/p95/seq_timecost 四项（round_001）。
+  - `baseline_packer.py` 可运行，且实测指标与题给 baseline 数值吻合（round_001）。
+  - 输出目录 `/app/task_file/output_data/` 存在、可写，当前为空（round_001）。
+- 未完成（待验证）:
+  - C1 交付物存在：plan_b1.jsonl 与 plan_b2.jsonl 尚不存在（round_001 确认 output_data 为空）。
+  - C2 全覆盖无重复：plan 侧不存在，无法校验（round_001 结论 unknown）。
+  - C3 记录格式：plan 侧不存在，无法逐行校验（round_001 结论 unknown）。
+  - C4 shape 合法性：plan 侧不存在，无法逐请求校验（round_001 结论 unknown）。
+  - C5 批内 shape 一致：plan 侧不存在（round_001 结论 unknown）。
+  - C6 唯一 shape ≤8（跨桶合并）：plan 侧不存在（round_001 结论 unknown）。
+  - C7 阈值-b1 / C8 阈值-b2：尚未用真实打包验证（round_001 结论 unknown）。
+  - 打包策略本身：尚未实现（待验证）。
+- 阻塞/风险:
+  - 跨桶 shape 共享（C6）：baseline 每桶各用 8 个 shape 且值域不同，后续打包必须显式协调两桶 shape 集合使合并 ≤8，否则极易超标（round_001 已点名的关键风险）。
+  - 长 prompt/长 gen 请求若混入大批会拉高整批 S_max 与 G_max，推高 prefill 的 S² 项、decode 的 s_ctx² 项与 p95（round_001 建议）。
+  - 批次过多会推高 Kbatch_overhead（每批 1e7）与 seq_timecost（每批 max 延迟之和）（round_001 建议）。
+  - 评估口径：p95 对全部 800 条请求延迟取 p95（含 8ms 批开销 + 1500ms 首 shape compile 延迟）；seq_timecost 为各批按 batch_id 字符串排序后 max 延迟之和——batch_id 命名会影响排序，建议用 `b-0001` 格式（round_001）。
+- 不可信/不可复用: 无（round_001 为 verifier 审计的真实环境事实，可复用；尚无 task agent 自述需甄别）。

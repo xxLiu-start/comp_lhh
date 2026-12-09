@@ -1,0 +1,7 @@
+当前任务状态:
+- 已完成: 无（尚无任何 verifier 审计证据）。
+- 未完成（待验证）:
+  - R 与 RStan 2.32.7 是否已安装、Stan 依赖是否就绪 —— 待验证。
+  - `/app/data.csv` 是否存在、是否含 `y`（successes）与 `n`（trials）两列 —— 待验证。
+  - 四个交付物 `/app/hierarchical_model.stan`、`/app/analysis.R`、`/app/posterior_alpha_mean.txt`、`/app/posterior_beta_mean.txt` 是否已存在 —— 待验证。
+- 不可信/不可复用: 无（无 task agent 自述可采信）。

@@ -1,0 +1,110 @@
+{
+  "manager": {
+    "original_history_tokens": 2921,
+    "injected_history_tokens": 338
+  },
+  "auditor": {
+    "original_history_tokens": 973,
+    "injected_history_tokens": 148
+  },
+  "original_total_input_tokens": 29496,
+  "original_total_tokens": 36242,
+  "graph_total_input_tokens": 46056,
+  "graph_total_tokens": 55534,
+  "extra": {
+    "graph_maintenance": 15919,
+    "retrieval": 6577
+  },
+  "measurement": "Mock three-round hash fixture; ceil(UTF-8 bytes/3) token estimates; not provider billing.",
+  "provider_total_tokens": null,
+  "executor_prompt_byte_equivalent_after_root_normalization": true,
+  "fixture_completion_satisfied": {
+    "graph_disabled": true,
+    "graph_enabled": true
+  },
+  "real_benchmark_success_rate": null,
+  "example_audit_node": {
+    "node_id": "A006",
+    "node_type": "audit_context",
+    "source": {
+      "role": "auditor",
+      "round_id": "round_002",
+      "report_id": "raw/round_002/auditor_original_output.md"
+    },
+    "content": {
+      "title": "Independent final SHA256 calculation matches.",
+      "summary": "Independent final SHA256 calculation matches.",
+      "search_description": "SHA256 hash computation file delivery semantics acceptance",
+      "details": {
+        "independent_evidence": "Independent final SHA256 calculation matches."
+      }
+    },
+    "metadata": {
+      "task_tags": [
+        "hash"
+      ],
+      "applicable_roles": [
+        "manager"
+      ],
+      "reliability": "verified",
+      "validity": "active"
+    },
+    "anchors": [
+      "T001",
+      "T002"
+    ],
+    "raw_refs": [
+      {
+        "raw_file": "raw/round_002/auditor_original_output.md",
+        "fragment_file": "fragments/A006.d9194daaa7a4115a.md",
+        "fragment_id": "A006_source",
+        "start_line": 5,
+        "end_line": 5,
+        "content_hash": "d9194daaa7a4115acffec6b35e078c22cf84e743df723b68709cff3bd1f0c41c",
+        "raw_hash": "dfb55c26f21b6b89dc7712e586990e88510822e485959807165d88d0981deef1"
+      }
+    ],
+    "version": 1,
+    "token_estimate": {
+      "summary": 15,
+      "details": 384,
+      "raw": 384
+    }
+  },
+  "example_edge": {
+    "source": "A006",
+    "target": "E005",
+    "relation": "verifies",
+    "reason": "Independent recomputation matches executed hash",
+    "evidence_refs": [
+      {
+        "raw_file": "raw/round_002/auditor_original_output.md",
+        "fragment_file": "fragments/A006.d9194daaa7a4115a.md",
+        "fragment_id": "A006_source",
+        "start_line": 5,
+        "end_line": 5,
+        "content_hash": "d9194daaa7a4115acffec6b35e078c22cf84e743df723b68709cff3bd1f0c41c",
+        "raw_hash": "dfb55c26f21b6b89dc7712e586990e88510822e485959807165d88d0981deef1"
+      }
+    ]
+  },
+  "role_input_tokens": {
+    "manager": {
+      "original_input_tokens": 11956,
+      "graph_input_tokens": 9561
+    },
+    "executor": {
+      "original_input_tokens": 5877,
+      "graph_input_tokens": 5876
+    },
+    "auditor": {
+      "original_input_tokens": 8736,
+      "graph_input_tokens": 7928
+    },
+    "final_response": {
+      "original_input_tokens": 2927,
+      "graph_input_tokens": 2927
+    }
+  },
+  "graph_task_role_input_tokens": 26292
+}

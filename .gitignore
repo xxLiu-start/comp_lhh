@@ -46,3 +46,6 @@ env.local.sh
 .idea/
 .vscode/
 .lh-harness-quickstart/
+
+# Isolated historical context graphs and immutable raw reports
+runtime/historical_context/

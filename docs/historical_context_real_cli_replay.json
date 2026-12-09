@@ -1,0 +1,68 @@
+{
+  "source_run": "/data0/liuxule/project/LHH/llh/LongHorizon-Harness/output/historical-context-comparison-21/comparison-20261209-025857-582104",
+  "no_model_calls": true,
+  "original_run_files_modified": false,
+  "counts": {
+    "invalid_final_response": 5,
+    "json_parsed": 4,
+    "operations_validated": 2,
+    "context_nodes_replayed": 5,
+    "operations_rejected": 2
+  },
+  "episodes": [
+    {
+      "trial": "code-from-image__pXFyrNV",
+      "episode": "ep001",
+      "status": "invalid_final_response",
+      "reason": "Expecting value: line 1 column 1 (char 0)"
+    },
+    {
+      "trial": "code-from-image__pXFyrNV",
+      "episode": "ep002",
+      "status": "invalid_final_response",
+      "reason": "Expecting value: line 1 column 1 (char 0)"
+    },
+    {
+      "trial": "distribution-search__wEcBP7s",
+      "episode": "ep001",
+      "status": "invalid_final_response",
+      "reason": "Expecting value: line 1 column 1 (char 0)"
+    },
+    {
+      "trial": "fix-git__T6jobWy",
+      "episode": "ep001",
+      "status": "validated",
+      "context_nodes": 5
+    },
+    {
+      "trial": "kv-store-grpc__sQE6i96",
+      "episode": "ep001",
+      "status": "operations_rejected",
+      "reason": "ungrounded summary"
+    },
+    {
+      "trial": "llm-inference-batching-scheduler__44ofBqy",
+      "episode": "ep001",
+      "status": "invalid_final_response",
+      "reason": "Expecting value: line 1 column 1 (char 0)"
+    },
+    {
+      "trial": "portfolio-optimization__a6nQz6T",
+      "episode": "ep001",
+      "status": "operations_rejected",
+      "reason": "ungrounded summary"
+    },
+    {
+      "trial": "portfolio-optimization__a6nQz6T",
+      "episode": "ep002",
+      "status": "invalid_final_response",
+      "reason": "Expecting value: line 1 column 1 (char 0)"
+    },
+    {
+      "trial": "torch-tensor-parallelism__UuX7tiq",
+      "episode": "ep001",
+      "status": "validated",
+      "context_nodes": 0
+    }
+  ]
+}

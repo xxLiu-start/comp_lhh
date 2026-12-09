@@ -1,0 +1,23 @@
+任务契约:
+- 目标解释校准: 继承 round_001。原始任务要求读取 `/app/code.png` 中的伪代码，用任意语言实现其 intended logic，产生该片段会打印的最终值，并写入 `/app/output.txt`；提示 `bee26a` 前缀仅作结果校准，不作为逻辑来源。
+- 已验证环境事实:
+  - `/app/code.png` 存在、可读、有效 PNG，SHA256 = `f4d0330407b363a9ef03d563e5c2ffd24aa76345f997613741f9fc0935354305`（round_001）。
+  - 伪代码语义已独立确认: `H = sha256(h0 || h0[:10] || b"0000TBENCH-SALT")`，`h0 = sha256(code.png 字节)`，打印 `H.hex()`（round_001）。
+  - 最终打印值 = `bee26a133f103b9ecda444c70ec22cafef6e31a3de7af6d047974dc90ce3defe`（round_001）。
+  - `/app/output.txt` 当前不存在（round_001）。
+- 待验证假设: `/app` 目录可写以生成 `output.txt`（写入后即可验证）；写入后文件内容稳定可读且等于上述最终值。
+- 最终成功状态: `/app/output.txt` 存在，内容等于伪代码最终打印值 `bee26a133f103b9ecda444c70ec22cafef6e31a3de7af6d047974dc90ce3defe`，以 `bee26a` 开头。
+- 验收约束:
+  - C1 [blocking] 交付物存在与路径: 原题依据="Write the result to `/app/output.txt`"; 必须成立=文件 `/app/output.txt` 存在于该精确路径且可读; 验证方式=CLI 检查该路径文件存在与可读; 阻断条件=文件缺失或路径不符。
+  - C2 [blocking] 内容正确性: 原题依据="produce the same final value it would print" + 提示前缀 `bee26a`; 必须成立=文件内容等于伪代码最终打印值 `bee26a133f103b9ecda444c70ec22cafef6e31a3de7af6d047974dc90ce3defe`，且以 `bee26a` 开头; 验证方式=读取文件内容并与 round_001 独立复现值逐字符比对、核对前缀; 阻断条件=值不符或未以 `bee26a` 开头。
+  - C3 [blocking] 权威输入闭包: 原题依据="an image of a pseudocode snippet at `/app/code.png`"; 必须成立=实现逻辑唯一来源于 `/app/code.png` 伪代码; 验证方式=round_001 已确认图片被读取且内容识别; 阻断条件=未基于该图片内容。
+  - C4 [blocking] 忠实实现 intended logic: 原题依据="Implement the intended logic of that snippet"; 必须成立=实现复现伪代码完整语义（字节拼接 sha256，非简化）; 验证方式=round_001 独立复现严格遵循 `h0 ‖ h0[:10] ‖ SALT`; 阻断条件=逻辑被改写导致值偏差。
+  - C5 [blocking] 禁止捷径: 原题依据=产生 "the same final value it would print"; 必须成立=不得仅凭 `bee26a` 前缀硬编码绕过实现验证; 验证方式=round_001 已有 hashlib 计算证据且 4 种替代解释均不匹配; 阻断条件=答案无伪代码实现依据。
+  - C6 [blocking] 不多做/不遗漏: 原题依据=交付物仅为写入最终值到 `output.txt`; 必须成立=只产出该最终值，不引入额外无关文件或改动; 验证方式=检查 `/app` 下仅新增 `output.txt` 且内容为最终值; 阻断条件=遗漏最终值或产生多余交付物。
+- 状态载体: `/app/output.txt`（最终值持久化载体）；`/app/code.png`（权威输入载体）。
+- 权威输入闭包: 唯一权威输入为 `/app/code.png` 伪代码；`bee26a` 前缀仅作校准，非逻辑来源。
+- 状态产生流程: 读取/识别伪代码（round_001 完成）→ 忠实实现并复现最终值（round_001 完成）→ 以 `bee26a` 前缀校准（round_001 完成）→ 将该值写入 `/app/output.txt`（本轮待完成）。
+- 提交/持久化边界: 持久化边界为写入 `/app/output.txt` 且内容稳定可读；不要求版本控制或其它位置。
+- 候选选择与污染边界: 实现语言不限；污染边界为不得用提示前缀或外部猜测替代对图片伪代码的识别与实现（round_001 已满足）。
+- 可接受证据: verifier 确认 `/app/output.txt` 存在、内容等于 `bee26a133f103b9ecda444c70ec22cafef6e31a3de7af6d047974dc90ce3defe`、以 `bee26a` 开头，且 `/app` 下无多余交付物。
+- 不可接受捷径: 不读图直接硬编码答案（round_001 已排除）；写到其它路径或文件名；写入额外内容。

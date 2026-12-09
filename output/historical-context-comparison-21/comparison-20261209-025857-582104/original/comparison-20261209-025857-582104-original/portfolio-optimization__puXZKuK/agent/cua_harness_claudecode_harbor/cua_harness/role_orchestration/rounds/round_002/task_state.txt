@@ -1,0 +1,20 @@
+当前任务状态:
+
+已完成:
+- 探索/读取阶段达成：round_001 确认 /app 下 5 个关键文件均存在，并给出真实内容摘要与 TODO 位置（`.c` 第 4/24/26/36/38 行、`.py` 第 16/18/30/32 行，当前为 `return PyFloat_FromDouble(0.0)` / `raise NotImplementedError`）。
+- benchmark.py 判定逻辑被 round_001 确认为权威依据：计时取 3 次 `min`、正确性严格 `<1e-10`、性能门槛 `speedup = python_time/c_time >= 1.2`、`test_sizes=[5000, 8000]`、经 `portfolio_optimized.py` 包装器导入、数据来自 `portfolio_baseline.generate_test_data(n)`（seed=42）。
+- 构建环境静态就绪：round_001 确认 gcc 12.2.0、Python 3.13.7 头文件、numpy 2.3.2、setuptools 78.1.1 可用；当前无 `.so`/`__pycache__`/`build` 产物。
+
+未完成:
+- C1 两骨架 TODO 全部填充（round_001 判定 unknown，尚未实现）。
+- C2 `python3 setup.py build_ext --inplace` 成功生成 in-place 扩展（round_001 判定 unknown，静态就绪但未实测）。
+- C3 风险/收益与 baseline 逐值差异 ≤1e-10（round_001 判定 unknown，结果未产生）。
+- C4 5000+ 资产下 C 至少 1.2 倍快于 baseline（round_001 判定 unknown，未实测）。
+- C5 8000 资产可正确运行且满足 C3（round_001 判定 unknown，未实测）。
+- C7 加速来自真实 C 计算、无捷径（round_001 判定 unknown，未实现无从审查）。
+
+阻塞/风险:
+- round_001 明确指出评分风险：`setup.py` 含 `-ffast-math`，与 benchmark 严格 `1e-10` 判定存在真实精度张力；须在实现/验证轮以 `python3 benchmark.py` 在 5000 与 8000 规模下实测确认；若超差应在 C 源码内对齐累加顺序/精度（如按 i 顺序累加或 Kahan 补偿），不得修改 setup.py 或 benchmark.py 判定语义。
+
+不可信/不可复用:
+- 无 task agent 自述可引用（round_001 为纯读取，其自述与真实状态逐项一致，可采信；无实现类自述）。

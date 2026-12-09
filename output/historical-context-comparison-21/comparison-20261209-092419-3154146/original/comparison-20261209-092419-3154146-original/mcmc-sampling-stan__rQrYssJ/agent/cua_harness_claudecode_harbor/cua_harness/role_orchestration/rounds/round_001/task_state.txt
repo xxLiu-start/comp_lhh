@@ -1,0 +1,11 @@
+当前任务状态:
+- 已完成: 无（尚无 verifier 证据）。
+- 未完成（均待验证）:
+  - R/RStan 环境是否可用、rstan 是否已安装且为 2.32.7、Stan 编译依赖是否齐备：待验证。
+  - `/app/data.csv` 是否存在、是否含 `y`（successes）与 `n`（trials）两列、规模如何：待验证。
+  - `/app/hierarchical_model.stan` 是否已存在：待验证。
+  - `/app/analysis.R` 是否已存在：待验证。
+  - `/app/posterior_alpha_mean.txt`、`/app/posterior_beta_mean.txt` 是否已存在及其内容：待验证。
+  - 模型结构、采样设置（4 chains / 100000 iters / seed=1）与后验均值结果是否正确：待验证。
+- 阻塞/风险: 暂无确认阻塞；RStan 安装与 Stan 编译耗时较长、依赖系统编译器，是潜在风险点，待环境证据确认。
+- 不可信/不可复用: 无（尚无 task agent 自述，全部以 verifier 审计为准）。

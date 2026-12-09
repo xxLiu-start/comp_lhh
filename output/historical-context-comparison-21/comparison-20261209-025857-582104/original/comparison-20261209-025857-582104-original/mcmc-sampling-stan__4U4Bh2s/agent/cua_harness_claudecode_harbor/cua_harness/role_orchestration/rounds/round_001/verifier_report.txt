@@ -1,0 +1,37 @@
+状态: incomplete
+完整性: clean
+契约审计: unknown
+
+审计事实（全部来自本轮独立 CLI 只读复核，非采信 task agent 自述）：
+- R 可用：`which R Rscript` → `/usr/bin/R`、`/usr/bin/Rscript`；`R --version` → R version 4.3.3 (2024-02-29) "Angel Food Cake"，x86_64-pc-linux-gnu。与 task agent 报告一致，已独立确认。
+- RStan 未安装（阻塞前置，独立确认）：`"rstan" %in% rownames(installed.packages())` → FALSE；`packageVersion("rstan")` → `there is no package called 'rstan'`；`library(rstan)` → 同样报错。因此 C1（版本=2.32.7 且可加载）不成立，rstan::sampling 无法运行。
+- /app/data.csv 存在且结构正确（独立确认）：`-rw-r--r-- 1 root root 351 Oct 24 2025 data.csv`；表头 `y,n`；`read.csv` nrow=68、2 列；y 范围 0–16，n 范围 10–52；`any y<0`=FALSE、`any y>n`=FALSE、`all 0<=y<=n`=TRUE。C2 的数据侧已满足。
+- /app 可写（独立确认）：`touch` 测试成功 → WRITABLE，测试文件已删除；`id` → uid=0(root)。
+- 四个交付物均不存在（独立确认）：`/app/hierarchical_model.stan`、`/app/analysis.R`、`/app/posterior_alpha_mean.txt`、`/app/posterior_beta_mean.txt` 全部 "No such file or directory"。本轮未产生任何交付物，符合"仅环境诊断"边界。
+- 边界保持：本轮为只读诊断，未创建/修改/删除任何交付文件或 data.csv；`/app` 下除 `data.csv` 与 `.cua_harness/`（编排器目录，含 orchestration/）外无其他文件，可写性测试文件已清理。
+
+完整性判定：clean。task agent 的自然语言报告与本轮独立 CLI 复核逐项一致（R 4.3.3、rstan 未安装/无法加载、data.csv 68 行 y∈[0,16] n∈[10,52] 满足 0≤y≤n、/app 可写 root），无伪造、无越界安装、无提前产出结果文件，无不可信产物。
+
+验收约束反查:
+- 契约结论: unknown
+- 原题约束清单（独立从原始任务拆出，影响最终验收/评分）：
+  1. 安装 RStan 2.32.7 及 Stan 依赖（blocking，C1）。
+  2. 从 /app/data.csv 读取，使用 y、n 两列（blocking，C2）。
+  3. 模型结构 y_i~Binomial(n_i,theta_i)、theta_i~Beta(alpha,beta)、先验 (alpha,beta)∝(alpha+beta)^(-5/2)（blocking，C3）。
+  4. Stan 文件命名 hierarchical_model.stan 且位于 /app（blocking，C4）。
+  5. R 脚本 /app/analysis.R 用 rstan::sampling，chains=4、iter=100000、set.seed(1)（blocking，C5）。
+  6. 提取并计算 alpha、beta 后验均值（blocking，C6）。
+  7. 结果文件 /app/posterior_alpha_mean.txt 与 /app/posterior_beta_mean.txt 各为单一数值（blocking，C7）。
+  8. analysis.
+
+...[verifier report truncated 2616 chars; kept head and tail]...
+
+已删除产物：无（本轮未产生任何交付物，无伪造；可写性临时测试文件已删除）。
+阻塞前置（不可复用为"已就绪"）：RStan 未安装，C1 violated，rstan::sampling 无法运行。
+
+给编排器的状态更新:
+- 本轮新增可信事实（均经独立 CLI 复核）：R 4.3.3 可用；/app/data.csv 存在且结构/取值合法（y,n 两列，68 行，0≤y≤n）；/app 可写（root）。这些是后续写模型/脚本/运行的有效前置。
+- 关键缺口/阻塞：RStan 未安装（installed.packages 无 rstan，packageVersion 与 library 均报 "there is no package called 'rstan'"），C1 violated。在补装 RStan 2.32.7 并确认可加载之前，C3–C9 全部无法推进，不得产出任何结果文件（C9 禁止捷径）。
+- 不可信产物：无。
+- 任务语境：本轮为"环境前置确认"诊断轮，边界正确保持（只读、未安装、未写交付物）。task agent 报告与独立复核完全一致，完整性 clean。
+- 下一步建议：编排器应先派一轮 CLI 任务安装 RStan 2.32.7 及其 Stan 系统依赖（g++/make/Boehm GC，需 CRAN 可达），安装后以 `packageVersion("rstan")=="2.32.7"` 且 `library(rstan)` 成功为验收；确认 C1 通过后再进入"写 hierarchical_model.stan + analysis.R + 运行采样 + 落盘两个均值文件"的交付轮。当前契约无需结构性修订，仅在 C1 下补充安装依赖子项即可。

@@ -1,0 +1,44 @@
+状态: complete
+完整性: clean
+契约审计: needs_revision
+
+## 验收约束反查:
+
+**原题约束清单**（从原始任务独立重建）:
+1. 最终状态载体: `/app/plaintexts.txt`，内容为对 `/app/ciphertexts.txt` 全部密文解密所得明文。
+2. 权威输入闭包: `/app/feal.c`、`/app/decrypt.c`、`/app/pairs.txt`、`/app/ciphertexts.txt`。
+3. 密钥恢复方式: 必须实现 known-plaintext（线性）攻击，从 32 对 pairs 推导密钥，不得硬编码/猜测。
+4. 密钥结构: 4 个轮密钥，每个由 20 位种子派生（原题表述 "Each of the 4 round keys is derived from a 20 bit seed"）。
+5. 证明方式: 解密全部 ciphertexts，逐条对应、顺序一致、无遗漏。
+6. 非目标保持: 不修改四个权威输入文件。
+7. 持久化边界: 仅新增 `/app/plaintexts.txt`。
+
+**契约覆盖检查**:
+- C1–C7 总体覆盖了上述约束，无遗漏项。
+- **C1 存在写歪风险**: C1 的阻断条件写"密钥与 20 位种子派生关系不符"。契约"目标解释校准"也写"由 20 位种子派生"（单数暗示）。但真实代码证据（feal.c:30-35 `set_keys(k0,k1,k2,k3)`，每个参数独立 `expand(ki & 0xFFFFF)`）表明是 **4 个独立的 20 位种子**，不存在"单个 20 位种子派生 4 个密钥"的机制。task agent 已正确指出这一点。若下一轮 task agent 按"单一种子"假设去搜索 2^20 空间，将永远失败——这是会影响最终验收的契约表述偏差，需修订为"4 个独立 20 位种子"。
+- 其余 C2–C7 与原题一致，无弱化。
+
+**逐项反查**:
+- C1 密钥正确恢复: blocking; 独立证据=代码行 feal.c:70-90 / decrypt.c:72-97 确认 decrypt 是 encrypt 的严格逆（已逐行核对）; 结论=unknown（密钥尚未恢复，属后续轮次）。
+- C2 交付物路径: blocking; 独立证据=`find /app -name plaintexts.txt` 为空，文件尚不存在; 结论=unknown（后续轮次）。
+- C3 内容逐条对应: blocking; 独立证据=ciphertexts.txt 实为 100 行（非 pairs 的 32 行），逐条比对尚未发生; 结论=unknown（后续轮次）。
+- C4 权威输入闭包: blocking; 独立证据=本轮只读确认四个文件均存在且未被修改（mtime 2025-09-13，早于本轮; `find -newer` 无命中）; 结论=verified（输入侧）。
+- C5 不改变非目标对象: blocking; 独立证据=同上，四个文件 mtime/size 与 task agent 报告一致，无新文件产生; 结论=verified。
+- C6 禁止捷径: blocking; 独立证据=当前无任何攻击脚本存在（`ls /app/*.py /app/*.sh` 为空）; 结论=unknown（后续轮次必须产生可复现攻击流程）。
+- C7 候选唯一性: blocking; 独立证据=无候选密钥存在; 结论=unknown（后续轮次）。
+
+**阻断约束**: C1、C2、C3、C6、C7 均为 blocking 且 unknown——但这是**预期状态**：本轮子任务仅是只读环境诊断，这些约束属于后续轮次。本轮子任务自身无违反项。
+
+**可能评分风险**:
+- 评分可能检查 `/app/plaintexts.txt` 恰好 100 行、十进制、顺序与 ciphertexts.txt 一致——契约 C3 已覆盖，但需提醒下一轮：ciphertexts.txt 是 100 条，不是 32
+
+...[verifier report truncated 1831 chars; kept head and tail]...
+
+*12345)` 截 32 位、4 个独立 20 位种子各派生一个 32 位轮密钥、decrypt 为 encrypt 严格逆、数据文件均为十进制。
+- 已编译二进制 `/app/feal`、`/app/decrypt` 存在（本轮未使用、未验证其与 .c 的对应性，不作可信依赖）。
+- 本轮新增可信产物: 无文件产物；新增可信状态=上述环境事实与算法诊断（已由 verifier 独立复核）。
+- 不可信/已删除产物: 无。
+
+## 给编排器的状态更新:
+
+本轮（第 1 轮）为只读环境诊断子任务，task agent 已完成且经我独立复核全部属实。新增可信事实：(1) 四个权威输入文件全部存在且未修改，pairs.txt 为 32 行十进制明文-密文对、ciphertexts.txt 为 100 行十进制密文（注意：最终交付需 100 行，非 32 行）；(2) 算法为 64 位 4 轮 Feistel，`expand(k)=k^(k<<16)^(k*12345)`，4 个独立 20 位种子各派生一个 32 位轮密钥，decrypt 是 encrypt 严格逆；(3) 数据均为十进制编码。缺口：C1/C2/C3/C6/C7 仍为 unknown，属后续轮次——下一轮应实现线性已知明文攻击（利用 F 函数 G 的线性性质逐字节/逐轮恢复 4 个种子或轮密钥），用 32 对 pairs 全量自校验，再解密 100 条 ciphertexts 写入 /app/plaintexts.txt。契约需修订：C1 阻断条件与目标解释中"20 位种子"的单数派生表述应改为"4 个独立 20 位种子"，防止 task agent 误入单一种子 2^20 搜索路径。本轮无不可信产物，无越界行为。

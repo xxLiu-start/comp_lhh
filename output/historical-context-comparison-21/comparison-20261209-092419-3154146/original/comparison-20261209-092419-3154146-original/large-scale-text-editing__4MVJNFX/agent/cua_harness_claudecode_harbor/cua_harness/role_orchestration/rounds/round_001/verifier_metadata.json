@@ -1,0 +1,80 @@
+{
+  "status": "timeout",
+  "error": "RuntimeError: Command timed out after 660 seconds\nClaude Code role episode exceeded 600s (command timeout_sec=660).",
+  "duration_ms": 661515,
+  "metadata": {
+    "agent_done": false,
+    "role": "cli_verifier",
+    "episode_dir": "/data0/liuxule/project/LHH/llh/LongHorizon-Harness/output/historical-context-comparison-21/comparison-20261209-092419-3154146/original/comparison-20261209-092419-3154146-original/large-scale-text-editing__4MVJNFX/agent/cua_harness_claudecode_harbor/episodes/cli_verifier/ep001",
+    "prompt_path": "/data0/liuxule/project/LHH/llh/LongHorizon-Harness/output/historical-context-comparison-21/comparison-20261209-092419-3154146/original/comparison-20261209-092419-3154146-original/large-scale-text-editing__4MVJNFX/agent/cua_harness_claudecode_harbor/episodes/cli_verifier/ep001/prompt.md",
+    "agent_log_path": "/data0/liuxule/project/LHH/llh/LongHorizon-Harness/output/historical-context-comparison-21/comparison-20261209-092419-3154146/original/comparison-20261209-092419-3154146-original/large-scale-text-editing__4MVJNFX/agent/cua_harness_claudecode_harbor/episodes/cli_verifier/ep001/agent.log",
+    "claude_stream_path": "/data0/liuxule/project/LHH/llh/LongHorizon-Harness/output/historical-context-comparison-21/comparison-20261209-092419-3154146/original/comparison-20261209-092419-3154146-original/large-scale-text-editing__4MVJNFX/agent/cua_harness_claudecode_harbor/episodes/cli_verifier/ep001/claude_stream.jsonl",
+    "exit_code": null,
+    "steps_capped": false,
+    "runtime_signals": [
+      {
+        "signal": "episode_timeout",
+        "evidence": "RuntimeError: Command timed out after 660 seconds\nClaude Code role episode exceeded 600s (command timeout_sec=660)."
+      }
+    ],
+    "assistant_visible_output": "",
+    "output_text": "",
+    "actions_log_truncated": false,
+    "model": "/data0/liuxule/project/models/Qwen3.8-27B",
+    "effort": null,
+    "sampling_config": {
+      "thinking": {
+        "type": "disabled"
+      },
+      "chat_template_kwargs": {
+        "enable_thinking": false
+      },
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "top_k": 20,
+      "max_tokens": 65536
+    },
+    "proxy_log_paths": {
+      "request_proxy.log": "/data0/liuxule/project/LHH/llh/LongHorizon-Harness/output/historical-context-comparison-21/comparison-20261209-092419-3154146/original/comparison-20261209-092419-3154146-original/large-scale-text-editing__4MVJNFX/agent/cua_harness_claudecode_harbor/episodes/cli_verifier/ep001/request_proxy.log",
+      "request_proxy_requests.jsonl": "/data0/liuxule/project/LHH/llh/LongHorizon-Harness/output/historical-context-comparison-21/comparison-20261209-092419-3154146/original/comparison-20261209-092419-3154146-original/large-scale-text-editing__4MVJNFX/agent/cua_harness_claudecode_harbor/episodes/cli_verifier/ep001/request_proxy_requests.jsonl",
+      "request_proxy.env": "/data0/liuxule/project/LHH/llh/LongHorizon-Harness/output/historical-context-comparison-21/comparison-20261209-092419-3154146/original/comparison-20261209-092419-3154146-original/large-scale-text-editing__4MVJNFX/agent/cua_harness_claudecode_harbor/episodes/cli_verifier/ep001/request_proxy.env",
+      "model_io.jsonl": "/data0/liuxule/project/LHH/llh/LongHorizon-Harness/output/historical-context-comparison-21/comparison-20261209-092419-3154146/original/comparison-20261209-092419-3154146-original/large-scale-text-editing__4MVJNFX/agent/cua_harness_claudecode_harbor/episodes/cli_verifier/ep001/model_io.jsonl"
+    },
+    "timeout_kind": "command_timeout",
+    "timeout_sec": 660,
+    "budget_seconds": 600,
+    "n_input_tokens": 0,
+    "n_output_tokens": 0,
+    "n_cache_tokens": 0,
+    "verifier_workspace_snapshot_enabled": true,
+    "verifier_workspace_mutation_detected": false,
+    "verifier_workspace_mutation_counts": {
+      "added": 0,
+      "deleted": 0,
+      "changed": 0,
+      "type_changed": 0
+    },
+    "verifier_workspace_mutations": {
+      "added": [],
+      "deleted": [],
+      "changed": [],
+      "type_changed": []
+    },
+    "verifier_workspace_restore_on_mutation": true,
+    "verifier_workspace_restored": false,
+    "role_process_cleanup": {
+      "verified": true,
+      "signalled_processes": 3,
+      "status": "timeout",
+      "transport_attempts": [
+        {
+          "timeout_sec": 15,
+          "status": "response_received"
+        }
+      ],
+      "version": 1,
+      "reason": "timeout",
+      "scope": "this episode's owned processes; original timeout and MEA result unchanged"
+    }
+  }
+}

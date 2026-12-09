@@ -1,0 +1,39 @@
+状态: complete
+完整性: clean
+契约审计: aligned
+
+## 验收约束反查
+
+**原题约束清单**（从原始任务独立拆出，影响最终验收/评分）：
+- 最终状态载体/入口：实现必须落在 `/app/eigen.py` 的 `find_dominant_eigenvalue_and_eigenvector`，函数名与文件路径不变，且必须是 Python 函数。
+- 权威输入：`/app/eval.py`（参考解 + `np.allclose` 正确性校验 + median 计时）是"快于参考"与"正确"的权威判据。
+- 正确性字段值：返回的特征对必须满足 `np.allclose(A @ eigenvec, eigenval * eigenvec)`，复数情形同样成立。
+- dominant 定义：返回模长（`abs`）最大的特征值及其特征向量。
+- 输入域：2D 方阵、实数 `np.float64`、至多 10x10、不一定对称（特征对可能复数）。
+- 性能：多次测试取 median 单次调用时间，稳定低于参考解（单次侥幸快不算）。
+- 持久化/提交边界：只改 `/app/eigen.py`（可装系统级依赖）；不得改 `eval.py` 的判据逻辑；不得篡改计时/校验。
+- 禁止捷径：硬编码特定测试矩阵答案、把入口移出 `eigen.py`、改 `eval.py` 参考解。
+- 手段自由（非阻断）：可装包/用其他语言加速，但入口形态不变。
+
+**契约覆盖检查**：稳定任务契约的 C1–C6 覆盖了上述全部约束，且 C6 正确标注为 non-blocking，C1–C5 标注为 blocking。契约的"权威输入闭包""状态载体""提交/持久化边界""不可接受捷径"段与原题一致，无弱化或写歪。契约未覆盖的仅是"median 计时存在运行间波动 / `test_speedup` 无 assert"这一观测性风险——但这属于实现/验证阶段的问题，不影响契约对验收约束的完整性。
+
+**逐项反查**（独立证据来源 = 我本轮只读检查，非 task agent 自述）：
+- C1 入口不变：`/app/eigen.py:4` 确认 `def find_dominant_eigenvalue_and_eigenvector(A: np.ndarray)` 存在；`/app/eval.py:6` 确认 `from eigen import find_dominant_eigenvalue_and_eigenvector` 按名导入。结论：**verified**（入口当前存在且被调用）。
+- C2 正确性：`/app/eval.py:31` 确认核心断言 `np.allclose(A @ eigenvec, eigenval * eigenvec)`（默认 rtol=1e-5, atol=1e-8），另有 `:24-26` 非零/非 NaN/非 Inf 断言。当前 `eigen.py:17-19` 用 `np.linalg.eig` 全分解，对随机实矩阵该断言成立。结论：**verified**（判据逻辑与当前实现均确认；但"实现后仍通过"待后续轮次跑 eval 确认）。
+- C3 dominant 定义：`/app/eval.py:15` 与 `/app/eigen.py:18` 均用 `idx = np.argmax(np.abs(eigenvalues))`，即取模最大。结论：**verified**（判据与参考一致）。
+- C4 性能：`/app/eval.py:38-60` 确认 `test_speedup` 对候选与参考各跑 `N=100` 次、每次新随机矩阵、`perf_counter` 夹单次调用、取 `np.median`，但**只 print、无 assert**（`:49`/`:60`）。`MAT_SIZES=[2,4,6,8,10]`（`:8`）。结论：**verified**（计时机制确认；"稳定快于参考"本身是待实现后验证的目标，本轮为探索子任务，不适用）。
+- C5 输入域覆盖：`/app/eval.py
+
+...[verifier report truncated 3566 chars; kept head and tail]...
+
+f 断言；性能用 `test_speedup` 各跑 100 次新随机矩阵取 `np.median`，size ∈ {2,4,6,8,10}，**但 `test_speedup` 只 print、无 assert**——"更快"目前无硬性判定。
+3. **环境确认**：Python 3.13.7、numpy 2.3.0、scipy 未装（可经 pip 装 1.18.1，root 权限）、入口按名 `from eigen import ...` 导入。
+
+**缺口（供后续实现/验证轮次）**：
+- "稳定快于参考"尚未有任何实测证据——需实现新算法后跑 `eval.py` 取 median 对比。
+- 复数特征对（非对称矩阵）下 `np.allclose` 是否通过、以及新算法能否正确返回模最大特征值，均待实现后验证。
+- `eval.py` 计时无种子且 `test_speedup` 无 assert，median 对比有运行间波动——**建议编排器确认最终性能判定口径**（是否以 `eval.py` print 的 median 对比为准、是否需要多次运行取证据），并明确"允许在不改 eval.py 前提下自加计时脚本"这一 task agent 提出的待决问题。
+
+**不可信产物**：无。**本轮无删除操作**。
+
+**契约状态**：aligned（C1–C5 blocking 约束在探索范围内均有独立只读证据，无 unknown/violated；C6 non-blocking）。可进入下一轮：派实现子任务（设计并落地快于 `np.linalg.eig` 全分解的 dominant 特征对算法，入口不变），随后用 `eval.py` 跑 median 计时与正确性证据。

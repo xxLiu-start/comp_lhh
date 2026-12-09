@@ -419,6 +419,12 @@ class HarborClaudeCodeEpisodeAdapter:
             f"--disallowedTools {shlex.quote(self.disallowed_tools)} "
             "--print"
         )
+        if self.role == "historical_context":
+            # A deny-list missed newly exposed Skill/Cron/Workflow tools.
+            # Use an empty allow-list; leave every task-role command unchanged.
+            flags += " --tools '' --disable-slash-commands"
+            if self.api_key:
+                flags += " --bare"  # No hooks, plugins or CLAUDE.md discovery.
         quoted_prompt = shlex.quote(remote_prompt)
         quoted_config = shlex.quote(f"{remote_dir}/claude_config")
         proxy_prefix = self._render_proxy_prefix(remote_dir)

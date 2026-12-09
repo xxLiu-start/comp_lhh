@@ -1,0 +1,9 @@
+当前任务状态:
+- 已完成: (无 verifier 证据)
+- 未完成:
+  - 交付文件 `/app/parallel_linear.py` 是否已创建、是否包含 `ColumnParallelLinear` 与 `RowParallelLinear` 两个类且签名匹配 —— 待验证（无任何 verifier round）。
+  - 权重按列/按行切分到各 rank 的逻辑、bias 切分/保持完整、零初始化 bias、输出 all_gather/all_reduce 语义、权重与 bias 梯度正确性 —— 待验证。
+  - world_size=1/2/4 下的初始化、切分、前向输出、梯度行为 —— 待验证。
+- 阻塞/风险:
+  - 环境事实未知：`/app` 目录当前内容、PyTorch 与 `torch.distributed` 是否可用、测试如何驱动（gloo/nccl、是否已有测试脚本）—— 待验证。
+- 不可信/不可复用: (无 task agent 自述可引用)

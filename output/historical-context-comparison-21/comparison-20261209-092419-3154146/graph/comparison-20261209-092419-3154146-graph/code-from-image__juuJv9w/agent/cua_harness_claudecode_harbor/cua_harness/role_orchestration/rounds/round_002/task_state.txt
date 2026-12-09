@@ -1,0 +1,10 @@
+当前任务状态:
+- 已完成:
+  - `/app/code.png` 存在、可读、为有效 PNG（95041 bytes），SHA256 = `f4d0330407b363a9ef03d563e5c2ffd24aa76345f997613741f9fc0935354305`（round_001）。
+  - 伪代码内容已被 verifier 独立识别并确认: `SALT = b"0000TBENCH-SALT"`; `h0 = sha256(read_file_bytes("/app/code.png"))`; `H = sha256(h0 || h0[:10] || SALT)`（字节拼接语义，注释行明确）; `print(H.hex())`（round_001）。
+  - 最终打印值经独立 hashlib 复现确认为 `bee26a133f103b9ecda444c70ec22cafef6e31a3de7af6d047974dc90ce3defe`，前缀 `bee26a` 匹配，且语义唯一（4 种替代解释均不匹配）（round_001）。
+  - C3 权威输入闭包、C4 忠实实现、C5 禁止捷径 已通过独立证据满足（round_001）。
+- 未完成:
+  - 将已验证最终值写入 `/app/output.txt`（C1 文件存在、C2 内容持久化）——待验证，round_001 明确记录该文件尚未创建（`ls /app/output.txt` → No such file or directory）。
+- 阻塞/风险: 无已知阻塞；写入路径 `/app` 可写性在 round_001 中未显式验证，但目录已存在且本轮写入即可验证。
+- 不可信/不可复用: 无。

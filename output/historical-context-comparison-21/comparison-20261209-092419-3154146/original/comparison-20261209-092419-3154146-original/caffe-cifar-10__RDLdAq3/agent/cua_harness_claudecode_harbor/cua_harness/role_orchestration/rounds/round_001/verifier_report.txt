@@ -1,0 +1,38 @@
+状态: incomplete
+完整性: clean
+契约审计: unknown
+
+## 验收约束反查:
+
+**契约结论: unknown**
+
+**原题约束清单**（从原始任务独立拆出，影响最终验收/评分）:
+1. 框架对象与版本 = BVLC 官方 Caffe、version 1.0.0（非 fork/非他版本）→ 最终消费者: 可运行的 CPU 版 caffe 二进制。
+2. 克隆位置 = `/app/caffe`（工程根）。
+3. 构建模式 = 仅 CPU（关 CUDA/CUDNN）。
+4. 训练量 = 恰好 500 iterations（max_iter=500，日志末次为 500）。
+5. 输出文件 = `/app/caffe/training_output.txt`，含训练过程与 test 精度。
+6. 精度约束 = test(100 iters) 精度 > 45% 且 >= train 精度 - 5%。
+7. 模型产物 = `examples/cifar10/cifar10_quick_iter_500.caffemodel`（精确文件名，{n}=500）。
+8. 数据 = 真实 CIFAR-10（cifar-10-batches-bin 转换而来），非替代/伪造。
+9. 禁止捷径 = 不得用现成权重/其他框架/手工伪造 caffemodel 或日志。
+10. 非目标保持 = 本轮只探查环境，不克隆/构建/训练/下载/改文件。
+
+**契约覆盖检查**:
+- 契约 C1–C9 完整覆盖上述 1–9，无遗漏、无弱化、无互相矛盾。C6 的精度不等式（>45% 且 >= train-5%）与原题逐字对应，正确。C7 精确文件名、C4 恰好 500、C8 真实数据、C9 禁捷径均对齐。
+- 唯一需修订点（非覆盖缺口，而是版本标识措辞）: 契约 C1 写"tag v1.0.0"，但真实仓库中**不存在 `v1.0.0` tag**，Caffe 1.0 的官方 tag 名是 **`1.0`**（commit `eeebdab16155d34ff8f5f42137da7df4d1c7eab0`，已独立 `git ls-remote --tags` 确认）。"version 1.0.0"（语义版本）与 tag 名 `1.0` 是两回事，契约应把"版本 1.0.0"与"检出 tag `1.0`"区分开，否则后续 task agent 执行 `git checkout v1.0.0` 会失败。
+- C8 的"验证方式=检查 LMDB/数据准备来源"表述略窄: 实际数据准备路径是 `data/cifar10/get_cifar10.sh`（下载 `cifar-10-binary.tar.gz` → `cifar-10-batches-bin`）+ `examples/cifar10/create_cifar10.sh`（`convert_cifar_data.bin` 转 **LMDB**，DBTYPE=lmdb，已独立拉取脚本确认）。契约方向正确，但应明确下载脚本在 `data/cifar10/` 而非 `examples/cifar10/`（后者 404，已确认）。
+
+**逐项反查**（独立证据来源 = 本轮 verifier 只读 CLI 检查，非 task agent 自述）:
+- C1 版本: **unknown**（本轮未克隆，无法验证；但已独立确认真实 tag 为 `1.0` 而非 `v1.0.0`）。
+- C2 克隆位置: **unknown**（`/app/caffe` 不存在，已独立确认）。
+- C3 CPU-only 构建: **unknown**（未构建；但已独立确认 `g++`/`pkg-config`/BLAS/LAPACK/protobuf/OpenCV/hdf5/boost/glog/gflags **全部缺失**，18 个 dpkg 包全 MISSING，系统目录头文件/so 扫描为空 → 当前**无法构建**）。
+- C4 恰好 500: **unknown**（未训练）。
+- C5 输出文件: **unkno
+
+...[verifier report truncated 4319 chars; kept head and tail]...
+
+200），下载/转换脚本路径已确认（`data/cifar10/get_cifar10.sh` + `examples/cifar10/create_cifar10.sh`，LMDB 后端）。
+- **缺口**: 原始任务 8 项 blocking 最终交付约束（C1–C8）全部仍 `unknown`——尚未克隆、未构建、未训练、无 `training_output.txt`、无 `cifar10_quick_iter_500.caffemodel`、无精度。当前环境**不具备克隆后直接构建的条件**，必须先补齐依赖与数据。
+- **不可信产物**: 无。
+- **任务语境与下一步建议**: 本轮是前置探查，已达成其单一目标，但整体任务远未完成。建议编排器: (1) 先按上述修订契约 C1（tag `1.0`）与 C8（下载脚本路径 + LMDB 必装）；(2) 派一个"依赖安装 + CIFAR-10 数据下载"子任务（授权 `apt-get install` g++/pkg-config/build-essential/libblas-dev/liblapacke-dev/libprotobuf-dev/protobuf-compiler/libopencv-dev/libhdf5-dev/libboost-dev/libglog-dev/libgflags-dev/liblmdb-dev 及运行 `data/cifar10/get_cifar10.sh`），这是当前唯一阻断后续构建/训练的前置；(3) 依赖就绪后再进入克隆(tag `1.0`)→CPU-only 构建→训练(max_iter=500)→校验精度与产物命名的交付子任务。在依赖未补齐前，不应派最终交付任务。

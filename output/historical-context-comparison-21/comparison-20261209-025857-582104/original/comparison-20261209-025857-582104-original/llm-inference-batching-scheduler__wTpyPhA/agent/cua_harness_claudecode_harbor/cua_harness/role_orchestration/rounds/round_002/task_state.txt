@@ -1,0 +1,13 @@
+当前任务状态:
+- 已完成:
+  - 环境勘察与评估管线建立已由 round_001 审计确认：cost_model.py 无 CLI 入口、仓库无独立硬约束校验器、cost_model 的 prefill/decode 按 `align(prompt_len,64)` 计算且不读 plan 的 seq_align（shape 仅通过唯一形状集合影响 compile_cost 并受 ≤8 约束）、baseline 合并全局 15 形状（违反 C5）、baseline 8 项指标与题面逐项复现一致、输入/脚本 sha256 基线已锁定（round_001）。
+  - 任务契约 C7 验证方式已按 round_001 修订为 Python 驱动 + 显式 granularity=64，"已验证环境事实"与 sha256 基线已补入（round_001）。
+- 未完成:
+  - 两个交付物 `plan_b1.jsonl` / `plan_b2.jsonl` 尚未生成，待验证（round_001 中 C1–C6/C9 均 not_applicable）。
+  - 打包策略尚未设计，待验证。
+  - b1 阈值可达性（cost<3.0e11 且 pad_ratio<0.055 同时满足）仍无任何证据，待验证（round_001 明确列为缺口）。
+  - 跨 bucket 全局 ≤8 形状下能否同时压住两桶所有指标，待验证（round_001 仅确认 baseline 15 形状不达标）。
+- 阻塞/风险:
+  - b1 的 cost 与 pad_ratio 双阈值是否可达尚无证据；若探索后确认不可达，须尽早报阻塞而非硬凑（round_001 缺口）。
+  - 全局 8 形状为两桶共享，任何单桶方案都必须在联合形状预算内成立，不能各自独立优化（round_001 已确认该约束可被 CLI 审计）。
+- 不可信/不可复用: (无)

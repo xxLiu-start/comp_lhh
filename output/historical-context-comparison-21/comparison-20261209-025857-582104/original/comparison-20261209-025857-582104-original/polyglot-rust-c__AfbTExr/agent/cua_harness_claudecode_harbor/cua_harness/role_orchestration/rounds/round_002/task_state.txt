@@ -1,0 +1,17 @@
+当前任务状态:
+
+已完成:
+- 环境只读探测完成且事实可信（round_001，完整性 clean）：rustc 实际为 1.75.0（与用户声明精确匹配）；g++ 实际为 13.3.0（与用户声明 13.2.0 存在 minor 偏差，同属 GCC 13.x）；`/app/polyglot` 目录不存在；`/app` 可写；`main.rs` 当前不存在；本轮未发生任何持久化写入。
+
+未完成:
+- 交付物 `/app/polyglot/main.rs` 尚未创建（round_001 确认缺失，待编写）。
+- Rust 侧编译运行 `rustc /app/polyglot/main.rs && /app/polyglot/main N` 尚未验证（待验证）。
+- C++ 侧编译运行 `g++ -x c++ /app/polyglot/main.rs -o /app/polyglot/cmain && /app/polyglot/cmain N` 尚未验证（待验证）。
+- 两条命令对同一 N 输出相同 Fibonacci 值（f(0)=1, f(1)=1, f(2)=2）尚未验证（待验证）。
+
+阻塞/风险:
+- 无环境阻塞：工具链存在、`/app` 可写，可安全创建 `/app/polyglot/main.rs`（round_001）。
+- 风险（已裁定消解）：C6 工具链版本匹配在 g++ 侧存在「13.3.0 是否可接受」歧义；本轮裁定为接受 GCC 13.x 等价（纯整数 Fib 计算在 13.2/13.3 无行为差异，且容器工具链不可改，超出持久化边界），故不构成阻塞，契约已相应修订。
+
+不可信/不可复用:
+- 无。round_001 为 verifier 独立 CLI 只读复现证据，可信。

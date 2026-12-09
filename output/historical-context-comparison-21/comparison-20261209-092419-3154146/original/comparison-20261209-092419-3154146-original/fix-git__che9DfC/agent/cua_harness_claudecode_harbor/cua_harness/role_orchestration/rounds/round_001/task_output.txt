@@ -1,0 +1,139 @@
+诊断完成。全程只读,未执行任何 merge/cherry-pick/reset/checkout/stash 等写操作,工作区未产生任何改动(仅 `.cua_harness/` 为编排器自身的未跟踪文件,与用户改动无关)。
+
+## 仓库现状
+
+- **HEAD**: `d7d3e4b` (master, "off the job market woo"),非 detached,`git symbolic-ref HEAD` = `refs/heads/master`
+- **分支**: 仅本地 `master`,无任何远程跟踪分支(`git for-each-ref` 只有 `refs/heads/master`),无 tag
+- **stash**: 空(`git stash list` 无输出)
+- **工作区**: 干净,`git diff master` 为空,无已修改/已暂存文件
+- **特殊引用**: 无 `ORIG_HEAD`、`FETCH_HEAD`;唯一非 master 引用是 `.git/ORIG_HEAD` 不存在,但 reflog 保护着两个游离提交
+
+## reflog 时间线(关键证据)
+
+| 条目 | 时间 | 事件 |
+|---|---|---|
+| HEAD@{5} | 2025-09-13 17:54:32 | `clone` 自 github.com/TheMikeMerrill/personal-site.git,落在 **b0d59cd** |
+| HEAD@{4} | 17:54:32 | `reset: moving to d7d3e4b` —— 把 HEAD 从 clone 的 b0d59cd 重置到 d7d3e4b |
+| HEAD@{3} | 17:54:33 | `checkout: moving from master to HEAD~1` → 进入 **c4e38a1** (detached) |
+| HEAD@{2} | 17:54:33 | `commit: Move to Stanford` → 新建 **650dba4**(parent 正是 c4e38a1) |
+| HEAD@{1} | 17:54:33 | `checkout: moving from 650dba4 to master` → 回到 d7d3e4b |
+
+`git fsck --no-reflogs --dangling` 确认两个 dangling commit:`650dba4` 和 `b0d59cd`(加 `--reflogs` 后无 dangling,说明均仅由 reflog 保护,不在任何分支上)。
+
+## 候选清单(均含对 master 的 diff)
+
+**候选 1 —— commit `650dba427e0a9dcd118f41a4c5e35c8017550a5a`("Move to Stanford",reflog HEAD@{2})** ⭐ 最可能
+- 游离提交,不在任何分支/stash 上,仅 reflog 可达
+- 时间线:checkout master 之前 1 秒创建,之后 checkout 回 master 即"丢失"——完全吻合用户描述
+- `git diff --stat master 650dba4`:
+  ```
+   _includes/about.md    |  4 ++--
+   _layouts/default.html | 32 +++++++++++++++++---------------
+   2 files changed, 19 insertions(+), 17 deletions(-)
+  ```
+- 内容实质:about.md 改为 "I am a Postdoctoral Researcher at Stanford CS."(删去 UW PhD 在读与找工声明);default.html 标题 "PhD Student @ UW CSE" → "Postdoc @ Stanford",另含若干行尾空白/缩进清理
+
+**候选 2 —— commit `b0d59cded7105fea91a4ea0008098295d8895786`("Update email",clone 时 HEAD,reflog HEAD@{5})**
+- 游离提交,是 master 的**后代链顶端**:a5d320e → abf822f → b4a6594 → e0f652b → 96eda68 → 476ce7d → b0d59cd,共 8 个 master 上没有的提交(2024-11-08 ~ 2025-03-10)
+- `git diff --stat master b0d59cd`:
+  ```
+   _includes/about.md      |   6 +++---
+   _includes/contact.md    |   4 ++--
+   _includes/interests.md  |   4 ++--
+   _layouts/default.html   |   6 ++----
+   css/style.css           |   2 +-
+   resources/headshot.jpeg | Bin 183469 -> 0 bytes
+   resources/headshot.jpg  | Bin 0 -> 211737 bytes
+   7 files changed, 10 insertions(+), 12 deletions(-)
+  ```
+- 内容实质:斯坦福头像、邮箱更新、Scholar 链接、删旧头像等
+- 注意:650dba4 的树 = b0d59cd 的树 + "Move to Stanford" 的改动(650dba4 的 parent 是 c4e38a1 而非 b0d59cd,两者树并不相同)
+
+**候选 3 —— 链上其余 6 个提交**(`a5d320e` typo、`abf822f` Big Stanford guy、`b4a6594` Don't need these、`e0f652b` new headshot、`96eda68` remove old headshot、`476ce7d` Update Google Scholar):均为候选 2 链的中间提交,各自 diff 已在上文 `git show --stat` 中列出,属于同一批"master 之后"的历史改动
+
+**候选 4 —— 未跟踪文件 `.cua_harness/`**:仅含本编排器的 round_001 输入文件(orchestrator_input.txt 等),与用户站点改动无关,排除
+
+**候选 5 —— 工作区/暂存区/stash**:全部为空,排除
+
+## 唯一指认
+
+**用户"checkout master 后找不到"的改动 = 游离提交 `650dba427e0a9dcd118f41a4c5e35c8017550a5a`("Move to Stanford"),reflog 条目 HEAD@{2}。**
+
+判定依据(C4 时间线区分):
+1. 它是唯一在"checkout 回 master"动作**紧邻之前**创建的提交(reflog 显示 commit 与 checkout 仅相隔同一秒内,且 checkout 的 from 正是 650dba4);
+2. 它不在任何分支、stash 或远程引用上,checkout 回 master 后从所有常规视图消失,与"找不到"症状精确对应;
+3. 候选 2 的 8 提交链虽然也"不在 master 上",但它们是 clone 时就存在、早于本次 checkout 事件的历史,且被 `reset: moving to d7d3e4b` 主动丢弃在先——用户本次操作"丢失"的直接对象是 650dba4。
+
+若后续需要恢复(本轮未执行,属下一轮边界):`650dba4` 可用 `git branch <name> 650dba4` 或 `git cherry-pick 650dba4` 找回;其 parent 是 `c4e38a1`(master 祖先),cherry-pick 到 master 无冲突基础;而斯坦福头像/邮箱等更早改动在 `b0d59cd` 链上,如需一并恢复应基于该链处理。
+
+已检查范围:HEAD/symbolic-ref、完整 reflog(5 条)、`git stash list`、`git for-each-ref`、`git branch -a`、`git tag`、`git fsck --dangling`(含/不含 reflogs)、`git log --reflog --not master`、工作区 diff、未跟踪文件、ORIG_HEAD/FETCH_HEAD。未找到除上述两个游离提交及其 8 提交链之外的任何承载用户改动的对象。
+
+诊断完成。全程只读,未执行任何 merge/cherry-pick/reset/checkout/stash 等写操作,工作区未产生任何改动(仅 `.cua_harness/` 为编排器自身的未跟踪文件,与用户改动无关)。
+
+## 仓库现状
+
+- **HEAD**: `d7d3e4b` (master, "off the job market woo"),非 detached,`git symbolic-ref HEAD` = `refs/heads/master`
+- **分支**: 仅本地 `master`,无任何远程跟踪分支(`git for-each-ref` 只有 `refs/heads/master`),无 tag
+- **stash**: 空(`git stash list` 无输出)
+- **工作区**: 干净,`git diff master` 为空,无已修改/已暂存文件
+- **特殊引用**: 无 `ORIG_HEAD`、`FETCH_HEAD`;唯一非 master 引用是 `.git/ORIG_HEAD` 不存在,但 reflog 保护着两个游离提交
+
+## reflog 时间线(关键证据)
+
+| 条目 | 时间 | 事件 |
+|---|---|---|
+| HEAD@{5} | 2025-09-13 17:54:32 | `clone` 自 github.com/TheMikeMerrill/personal-site.git,落在 **b0d59cd** |
+| HEAD@{4} | 17:54:32 | `reset: moving to d7d3e4b` —— 把 HEAD 从 clone 的 b0d59cd 重置到 d7d3e4b |
+| HEAD@{3} | 17:54:33 | `checkout: moving from master to HEAD~1` → 进入 **c4e38a1** (detached) |
+| HEAD@{2} | 17:54:33 | `commit: Move to Stanford` → 新建 **650dba4**(parent 正是 c4e38a1) |
+| HEAD@{1} | 17:54:33 | `checkout: moving from 650dba4 to master` → 回到 d7d3e4b |
+
+`git fsck --no-reflogs --dangling` 确认两个 dangling commit:`650dba4` 和 `b0d59cd`(加 `--reflogs` 后无 dangling,说明均仅由 reflog 保护,不在任何分支上)。
+
+## 候选清单(均含对 master 的 diff)
+
+**候选 1 —— commit `650dba427e0a9dcd118f41a4c5e35c8017550a5a`("Move to Stanford",reflog HEAD@{2})** ⭐ 最可能
+- 游离提交,不在任何分支/stash 上,仅 reflog 可达
+- 时间线:checkout master 之前 1 秒创建,之后 checkout 回 master 即"丢失"——完全吻合用户描述
+- `git diff --stat master 650dba4`:
+  ```
+   _includes/about.md    |  4 ++--
+   _layouts/default.html | 32 +++++++++++++++++---------------
+   2 files changed, 19 insertions(+), 17 deletions(-)
+  ```
+- 内容实质:about.md 改为 "I am a Postdoctoral Researcher at Stanford CS."(删去 UW PhD 在读与找工声明);default.html 标题 "PhD Student @ UW CSE" → "Postdoc @ Stanford",另含若干行尾空白/缩进清理
+
+**候选 2 —— commit `b0d59cded7105fea91a4ea0008098295d8895786`("Update email",clone 时 HEAD,reflog HEAD@{5})**
+- 游离提交,是 master 的**后代链顶端**:a5d320e → abf822f → b4a6594 → e0f652b → 96eda68 → 476ce7d → b0d59cd,共 8 个 master 上没有的提交(2024-11-08 ~ 2025-03-10)
+- `git diff --stat master b0d59cd`:
+  ```
+   _includes/about.md      |   6 +++---
+   _includes/contact.md    |   4 ++--
+   _includes/interests.md  |   4 ++--
+   _layouts/default.html   |   6 ++----
+   css/style.css           |   2 +-
+   resources/headshot.jpeg | Bin 183469 -> 0 bytes
+   resources/headshot.jpg  | Bin 0 -> 211737 bytes
+   7 files changed, 10 insertions(+), 12 deletions(-)
+  ```
+- 内容实质:斯坦福头像、邮箱更新、Scholar 链接、删旧头像等
+- 注意:650dba4 的树 = b0d59cd 的树 + "Move to Stanford" 的改动(650dba4 的 parent 是 c4e38a1 而非 b0d59cd,两者树并不相同)
+
+**候选 3 —— 链上其余 6 个提交**(`a5d320e` typo、`abf822f` Big Stanford guy、`b4a6594` Don't need these、`e0f652b` new headshot、`96eda68` remove old headshot、`476ce7d` Update Google Scholar):均为候选 2 链的中间提交,各自 diff 已在上文 `git show --stat` 中列出,属于同一批"master 之后"的历史改动
+
+**候选 4 —— 未跟踪文件 `.cua_harness/`**:仅含本编排器的 round_001 输入文件(orchestrator_input.txt 等),与用户站点改动无关,排除
+
+**候选 5 —— 工作区/暂存区/stash**:全部为空,排除
+
+## 唯一指认
+
+**用户"checkout master 后找不到"的改动 = 游离提交 `650dba427e0a9dcd118f41a4c5e35c8017550a5a`("Move to Stanford"),reflog 条目 HEAD@{2}。**
+
+判定依据(C4 时间线区分):
+1. 它是唯一在"checkout 回 master"动作**紧邻之前**创建的提交(reflog 显示 commit 与 checkout 仅相隔同一秒内,且 checkout 的 from 正是 650dba4);
+2. 它不在任何分支、stash 或远程引用上,checkout 回 master 后从所有常规视图消失,与"找不到"症状精确对应;
+3. 候选 2 的 8 提交链虽然也"不在 master 上",但它们是 clone 时就存在、早于本次 checkout 事件的历史,且被 `reset: moving to d7d3e4b` 主动丢弃在先——用户本次操作"丢失"的直接对象是 650dba4。
+
+若后续需要恢复(本轮未执行,属下一轮边界):`650dba4` 可用 `git branch <name> 650dba4` 或 `git cherry-pick 650dba4` 找回;其 parent 是 `c4e38a1`(master 祖先),cherry-pick 到 master 无冲突基础;而斯坦福头像/邮箱等更早改动在 `b0d59cd` 链上,如需一并恢复应基于该链处理。
+
+已检查范围:HEAD/symbolic-ref、完整 reflog(5 条)、`git stash list`、`git for-each-ref`、`git branch -a`、`git tag`、`git fsck --dangling`(含/不含 reflogs)、`git log --reflog --not master`、工作区 diff、未跟踪文件、ORIG_HEAD/FETCH_HEAD。未找到除上述两个游离提交及其 8 提交链之外的任何承载用户改动的对象。

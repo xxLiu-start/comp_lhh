@@ -1,0 +1,5 @@
+当前任务状态:
+- 已完成: 无（尚无任何 verifier 审计证据）。
+- 未完成: 交付文件 `/app/parallel_linear.py` 及其 `ColumnParallelLinear`、`RowParallelLinear` 两个类是否已按签名与张量并行语义实现——待验证（无 verifier 证据）。
+- 阻塞/风险: 无（未收到阻断约束）。
+- 不可信/不可复用: 无。

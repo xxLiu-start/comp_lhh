@@ -1,0 +1,69 @@
+任务契约:
+
+目标解释校准:
+- 在本地 Linux 环境安装并配置一个 Nginx 站点，使其监听 8080、服务 /var/www/html 静态文件、启用含指定字段的详细请求日志与错误日志、按 IP 做 10 r/s（burst 10、10MB 内存区）限流、提供自定义 404 页面，移除默认站点，创建文档根与 index/404 页面，通过语法测试后启动并验证 localhost:8080 可访问。"minimize the number of commands" 是执行效率偏好，不改变任何验收对象或最终状态；"if it doesn't already exist / if it doesn't exist" 仅放宽"是否已存在"这一前提，不放宽最终必须成立的状态。
+
+已验证环境事实:
+- (无；第一轮，尚无任何 verifier round 或真实环境证据)
+
+待验证假设:
+- Nginx 可能已安装或未安装；包管理器（apt/dnf 等）类型未知。
+- /etc/nginx/nginx.conf、/etc/nginx/conf.d/、/etc/nginx/sites-enabled/ 是否存在及其当前内容未知。
+- /var/www/html、index.html、404.html 是否已存在未知。
+- 自定义 log_format 是否已存在于 nginx.conf 未知。
+- Nginx 服务当前是否运行、8080 端口是否被占用未知。
+- 运行环境是否有 root/写权限、能否安装软件包未知。
+
+最终成功状态:
+- Nginx 已安装且服务运行；localhost:8080 返回 200 并输出 index.html 内容 "Welcome to the benchmark webserver"。
+- /etc/nginx/conf.d/benchmark-site.conf 存在，定义监听 8080、root 指向 /var/www/html、error_page 指向 /404.html、应用 limit_req。
+- /etc/nginx/nginx.conf 含 limit_req_zone（10MB 内存区、rate 10 r/s）与自定义 log_format（含 $time_local、$request_method、$status、双引号包裹的 $http_user_agent）。
+- 访问日志写入 /var/log/nginx/benchmark-access.log，错误日志写入 /var/log/nginx/benchmark-error.log。
+- /etc/nginx/sites-enabled/default 已不存在。
+- /var/www/html 存在，index.html 与 404.html 内容精确匹配。
+- nginx -t 通过；访问日志文件存在且可读取用于调试。
+
+验收约束:
+- C1 [blocking] Nginx 已安装: 原题依据="Install Nginx web server"; 必须成立=nginx 可执行且版本可查询; 验证方式=CLI 执行 nginx -v 或 which nginx; 阻断条件=nginx 不存在或不可执行。
+- C2 [blocking] 监听 8080: 原题依据="Listen on port 8080"; 必须成立=server 块 listen 8080 且 localhost:8080 可达; 验证方式=读取 benchmark-site.conf 的 listen 指令 + curl localhost:8080; 阻断条件=未监听 8080 或 8080 无响应。
+- C3 [blocking] 服务 /var/www/html: 原题依据="Serve static files from /var/www/html"; 必须成立=站点 root 指向 /var/www/html 且该目录存在; 验证方式=读取 root 指令 + 检查目录存在; 阻断条件=root 非 /var/www/html 或目录缺失。
+- C4 [blocking] 访问日志字段与目标文件: 原题依据="logs $time_local, $request_method, $status, $http_user_agent (double-quote the user agent), save to /var/log/nginx/benchmark-access.log"; 必须成立=log_format 含这四个变量且 $http_user_agent 被双引号包裹，access_log 指向该文件; 验证方式=读取 nginx.conf 的 log_format 与 access_log + 实际请求后检查日志行含时间/方法/状态/带引号的 UA; 阻断条件=任一字段缺失、UA 未加双引号、或日志未写入该路径。
+- C5 [blocking] 错误日志目标文件: 原题依据="Configure error logging to /var/log/nginx/benchmark-error.log"; 必须成立=error_log 指向该文件; 验证方式=读取 error_log 指令 + 检查文件存在; 阻断条件=error_log 非该路径。
+- C6 [blocking] 限流 zone 定义: 原题依据="rate limiting ... 10 requests per second per IP ... burst 10 ... 10MB memory zone; Add limit_req_zone to /etc/nginx/nginx.conf"; 必须成立=nginx.conf 含 limit_req_zone，zone 内存 10MB、rate 10r/s、按 IP; 验证方式=读取 nginx.conf 的 limit_req_zone 指令核对 zone 大小/rate/key; 阻断条件=zone 缺失、内存非 10MB、rate 非 10r/s 或非按 IP。
+- C7 [blocking] 限流应用: 原题依据="apply the rate limiting (limit_req) in the server block ... burst capacity of 10"; 必须成立=server 块含 limit_req 引用该 zone 且 burst=10; 验证方式=读取 benchmark-site.conf 的 limit_req 指令核对 zone 名与 burst; 阻断条件=limit_req 缺失、未引用该 zone、或 burst 非 10。
+- C8 [blocking] 自定义 404: 原题依据="custom 404 error page that serves /404.html"; 必须成立=error_page 404 指向 /404.html 且请求不存在路径返回 404 并输出 404.html 内容; 验证方式=读取 error_page 指令 + curl 不存在路径核对状态码与响应体; 阻断条件=error_page 未配置或 404 响应非 404.html 内容。
+- C9 [blocking] 站点配置文件位置: 原题依据="Place the server configuration in /etc/nginx/conf.d/benchmark-site.conf"; 必须成立=该文件存在且承载 server 块; 验证方式=检查文件存在并读取其 server 块; 阻断条件=文件缺失或 server 块不在其中。
+- C10 [blocking] 移除默认站点: 原题依据="Disable the default Nginx site by removing /etc/nginx/sites-enabled/default"; 必须成立=该文件/链接不存在; 验证方式=检查 /etc/nginx/sites-enabled/default 不存在; 阻断条件=该路径仍存在。
+- C11 [blocking] 文档根存在: 原题依据="Create the document root directory /var/www/html if it doesn't exist"; 必须成立=/var/www/html 目录存在; 验证方式=检查目录存在; 阻断条件=目录缺失。
+- C12 [blocking] index.html 内容: 原题依据="index.html ... 'Welcome to the benchmark webserver'"; 必须成立=/var/www/html/index.html 内容精确为该文本; 验证方式=读取文件内容 + curl localhost:8080 响应体核对; 阻断条件=内容不精确匹配。
+- C13 [blocking] 404.html 内容: 原题依据="404.html ... 'Page not found - Please check your URL'"; 必须成立=/var/www/html/404.html 内容精确为该文本; 验证方式=读取文件内容 + 触发 404 核对响应体; 阻断条件=内容不精确匹配。
+- C14 [blocking] log_format 存在于 nginx.conf: 原题依据="Configure the custom log format in /etc/nginx/nginx.conf if it doesn't already exist"; 必须成立=nginx.conf 含该自定义 log_format; 验证方式=读取 nginx.conf 的 log_format; 阻断条件=log_format 缺失。
+- C15 [blocking] 配置语法测试通过: 原题依据="Test the Nginx configuration for syntax errors before starting"; 必须成立=nginx -t 返回成功; 验证方式=执行 nginx -t 观察输出; 阻断条件=nginx -t 报错。
+- C16 [blocking] 服务运行且可访问: 原题依据="Start/restart the Nginx server and verify it's running ... testing localhost:8080"; 必须成立=Nginx 进程运行且 localhost:8080 返回 200; 验证方式=检查进程/端口 + curl localhost:8080; 阻断条件=进程未运行或 8080 无响应。
+- C17 [blocking] 访问日志位置可调试: 原题依据="Display the location of access logs at /var/log/nginx/benchmark-access.log for debugging"; 必须成立=该日志文件存在且可读取; 验证方式=检查文件存在并读取; 阻断条件=文件缺失或不可读。
+
+状态载体:
+- /etc/nginx/nginx.conf（log_format、limit_req_zone、error_log）
+- /etc/nginx/conf.d/benchmark-site.conf（listen、root、access_log、error_page、limit_req）
+- /etc/nginx/sites-enabled/default（需移除）
+- /var/www/html（目录）、/var/www/html/index.html、/var/www/html/404.html
+- /var/log/nginx/benchmark-access.log、/var/log/nginx/benchmark-error.log
+- Nginx 服务运行状态与 localhost:8080 的 HTTP 响应
+
+权威输入闭包:
+- 原始任务给定的精确路径、文件名、日志字段、限流参数（10 r/s、burst 10、10MB）、页面文本内容
+- 真实环境事实：Nginx 是否已安装、包管理器类型、nginx.conf 现有内容、conf.d 与 sites-enabled 现状、/var/www/html 现状、8080 端口占用、写权限/安装能力（均需 CLI 探测）
+
+状态产生流程:
+- 环境探测（CLI 读取/检查）→ 安装 Nginx（如缺失）→ 写 nginx.conf 的 log_format 与 limit_req_zone → 写 benchmark-site.conf → 移除默认站点 → 建文档根与 index/404 → nginx -t → 启动/重启 → 验证 localhost:8080 与日志
+
+提交/持久化边界:
+- 所有变更落在上述真实文件与服务状态；不得修改任务未指定的其它站点/配置；不得以临时脚本或内存态替代持久文件；日志文件须为真实落盘文件。
+
+候选选择与污染边界:
+
+可接受证据:
+- CLI 命令的真实输出（nginx -v、nginx -t、curl 响应体与状态码、文件读取内容、目录/文件存在性检查、进程/端口状态）
+
+不可接受捷径:
+- 不得用 task agent 自述代替 CLI 证据；不得伪造日志行或响应；不得用非 8080 端口或非 /var/www/html 根替代；不得省略双引号 UA、burst=10、10MB zone 等精确参数；不得保留默认站点；不得用近似文本替代精确页面内容。

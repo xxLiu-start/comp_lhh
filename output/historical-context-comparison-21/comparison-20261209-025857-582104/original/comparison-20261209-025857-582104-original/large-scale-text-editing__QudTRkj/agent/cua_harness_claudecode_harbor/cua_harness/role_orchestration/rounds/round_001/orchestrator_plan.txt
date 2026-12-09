@@ -1,0 +1,42 @@
+当前任务状态:
+- 已完成: (无；尚无 verifier 证据)
+- 未完成: 全部原始要求均待验证——(1) /app/input.csv 与 /app/expected.csv 的实际内容、规模、差异形态未知；(2) /app/apply_macros.vim 尚未创建；(3) 三个寄存器宏尚未定义；(4) headless 运行尚未执行，退出码未知；(5) 转换后字节一致性未知。
+- 阻塞/风险: 若 input.csv 与 expected.csv 的差异无法用“纯 Vim 编辑键 + 必要 Ex 命令（如 :s/）”表达（例如需要 Vimscript 函数、shell 转义或脚本语言），则任务在给定约束下不可行，需报告阻塞。此风险待探索后判定。
+- 不可信/不可复用: (无；尚无 task agent 自述可引用)
+
+任务契约:
+- 目标解释校准: 交付一个 Vim 脚本 /app/apply_macros.vim，仅用允许命令（三条 setreg 定义寄存器 a/b/c 的宏 + :%normal! @a/@b/@c 执行 + :wq 或 :x 退出），使 headless 命令 `vim -Nu NONE -n -Es /app/input.csv -S /app/apply_macros.vim` 运行后 /app/input.csv 与 /app/expected.csv 逐字节一致。宏内容只能用基础 Vim 编辑键与必要 Ex 命令（如 :s/），禁用 Vimscript 函数、shell 转义、脚本语言。
+- 已验证环境事实: (无；第一轮，尚未有 verifier 或真实环境证据，全部标为待验证)
+- 待验证假设: /app/input.csv 存在且约 100 万行；/app/expected.csv 存在且为权威目标；两者差异形态（是全局查找替换、按列/按行规则、还是混合）未知；vim 已安装且支持 -Es headless 模式；差异可仅用基础编辑键 + :s/ 表达。
+- 最终成功状态: /app/apply_macros.vim 存在且只含允许命令；headless 运行退出码 0；运行后 /app/input.csv 与 /app/expected.csv 逐字节相同（cmp 无差异）。
+- 验收约束:
+  - C1 [blocking] 交付物存在且路径精确: 原题依据="Save your script as /app/apply_macros.vim"; 必须成立=文件存在于该精确路径; 验证方式=CLI 检查文件存在; 阻断条件=路径错误或文件缺失。
+  - C2 [blocking] 仅含允许命令: 原题依据="Your script must contain ONLY the following allowed commands"; 必须成立=脚本只含三条 setreg('a'/'b'/'c', "...")、:%normal! @a/@b/@c、以及 :wq 或 :x，无其它命令; 验证方式=逐行检查脚本内容; 阻断条件=出现任何非允许行。
+  - C3 [blocking] 三个宏非空且互异: 原题依据="Create three distinct, non-empty macros in registers a, b, c"; 必须成立=a/b/c 各自非空且两两不同; 验证方式=检查 setreg 内容; 阻断条件=任一为空或重复。
+  - C4 [blocking] 总击键 < 200: 原题依据="< 200 total keystrokes (or you will risk timing out)"; 必须成立=三个宏内容击键数之和 < 200; 验证方式=统计 setreg 字符串长度; 阻断条件=≥ 200。
+  - C5 [blocking] 宏内容合法: 原题依据="NO Vimscript functions, shell escapes, or scripting languages"; 必须成立=宏只用基础编辑键与必要 Ex 命令（如 :s/）; 验证方式=检查宏内容; 阻断条件=出现函数调用、:! shell、脚本语言。
+  - C6 [blocking] headless 退出码 0: 原题依据="Vim exits 0 after running the script"; 必须成立=`vim -Nu NONE -n -Es /app/input.csv -S /app/apply_macros.vim` 返回 0; 验证方式=运行并取退出码; 阻断条件=非 0 退出。
+  - C7 [blocking] 字节级一致: 原题依据="input.csv matches expected.csv byte-for-byte"; 必须成立=运行后 cmp /app/input.csv /app/expected.csv 无差异; 验证方式=cmp; 阻断条件=存在任何字节差异。
+  - C8 [blocking] 权威输入不可篡改: 原题依据=expected.csv 为权威目标; 必须成立=不得修改 /app/expected.csv 来“对齐”; 验证方式=校验 expected.csv 未被改动; 阻断条件=expected.csv 被编辑。
+  - C9 [blocking] 可行性: 原题依据=仅允许基础编辑键 + :s/; 必须成立=input→expected 的转换可完全用允许的 Vim 键序列表达; 验证方式=探索差异形态后判定; 阻断条件=差异需要禁用能力（函数/shell/脚本），则任务不可行，报告阻塞。
+- 状态载体: /app/apply_macros.vim（脚本）作用于 /app/input.csv（被编辑对象），以 /app/expected.csv（权威目标）为比对基准。
+- 权威输入闭包: /app/input.csv（初始数据）、/app/expected.csv（目标数据）、/app/apply_macros.vim（待产出脚本）、headless 运行命令本身。
+- 状态产生流程: 先探索 input/expected 差异 → 判定可用允许 Vim 命令表达 → 编写 apply_macros.vim → headless 运行 → cmp 校验字节一致。
+- 提交/持久化边界: 只写 /app/apply_macros.vim；运行会就地修改 /app/input.csv；不得改动 /app/expected.csv 或引入额外文件。
+- 候选选择与污染边界: 本轮只探索数据差异，不产出脚本、不修改任何 csv；避免用 task agent 自述代替 verifier 证据。
+- 可接受证据: verifier 对 input/expected 差异形态、规模、可用 Vim 表达性、vim headless 可用性的真实环境审计。
+- 不可接受捷径: 直接复制 expected.csv 覆盖 input.csv；用 sed/awk 等外部工具转换；修改 expected.csv；在脚本中使用禁用能力；跳过探索直接写脚本押注差异形态。
+
+依赖判断:
+- 目标状态: 明确 /app/input.csv 与 /app/expected.csv 的真实差异形态（差异类型、涉及列/行、是否全局一致规则、规模），并判定该转换能否仅用“基础 Vim 编辑键 + 必要 Ex 命令（:s/）”表达，同时确认 vim headless 可用。这是产出脚本前必须补证的关键未知项。
+- 状态创建者: CLI
+- 已满足前置: (无 verifier 证据；全部前置待验证)
+- 未满足前置: input/expected 差异形态未知；可行性（C9）未判定；vim headless 可用性未确认；文件规模与内容未验证。
+- 本轮路由理由: 未满足前置非空，且 C9 可行性是整个任务能否成立的前提——若差异无法用允许命令表达，后续写脚本无意义。因此本轮必须先派探索/诊断子任务补齐差异形态与可行性证据，不能直接派最终交付任务。
+
+下一步: CLI任务
+任务: 探索并诊断 /app/input.csv 与 /app/expected.csv 的差异，产出可供后续编写 Vim 脚本的事实：(1) 两文件是否存在、各自行数与字节数；(2) 差异的具体形态——是全局查找/替换、按某列或某行的规则转换、还是混合/不规则；给出前若干行两文件的对照样例与差异模式描述；(3) 判定该转换是否可完全用“基础 Vim 编辑键 + 必要 Ex 命令（如 :s/，含对整行或整列的替换）”表达，还是必须依赖被禁用的 Vimscript 函数、shell 转义或脚本语言；(4) 确认 `vim -Nu NONE -n -Es` headless 模式在本环境可用。只读取与诊断，不修改任何 csv、不创建脚本。
+验收标准: 报告包含两文件的行数/字节数、差异形态描述与对照样例、可行性结论（可用/不可用及原因）、vim headless 可用性结论。
+相关验证报告: (无；第一轮，尚无历史 verifier round 可引用)
+相关已验证状态: (无；全部待验证)
+边界: 本轮主目标是补齐“差异形态 + 可行性 + headless 可用性”这一关键未知项；不得编写 /app/apply_macros.vim，不得修改 /app/input.csv 或 /app/expected.csv，不得用外部工具（sed/awk 等）做转换；若判定差异无法用允许的 Vim 命令表达，须明确说明所需禁用能力，供后续报告阻塞。

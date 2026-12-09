@@ -1,0 +1,64 @@
+{
+  "status": "timeout",
+  "error": "RuntimeError: Command timed out after 1860 seconds\nClaude Code role episode exceeded 1800s (command timeout_sec=1860).",
+  "duration_ms": 1861268,
+  "metadata": {
+    "agent_done": false,
+    "role": "cli_task",
+    "episode_dir": "/data0/liuxule/project/LHH/llh/LongHorizon-Harness/output/historical-context-comparison-21/comparison-20261209-025857-582104/original/comparison-20261209-025857-582104-original/distribution-search__6QeDWY5/agent/cua_harness_claudecode_harbor/episodes/cli_task/ep002",
+    "prompt_path": "/data0/liuxule/project/LHH/llh/LongHorizon-Harness/output/historical-context-comparison-21/comparison-20261209-025857-582104/original/comparison-20261209-025857-582104-original/distribution-search__6QeDWY5/agent/cua_harness_claudecode_harbor/episodes/cli_task/ep002/prompt.md",
+    "agent_log_path": "/data0/liuxule/project/LHH/llh/LongHorizon-Harness/output/historical-context-comparison-21/comparison-20261209-025857-582104/original/comparison-20261209-025857-582104-original/distribution-search__6QeDWY5/agent/cua_harness_claudecode_harbor/episodes/cli_task/ep002/agent.log",
+    "claude_stream_path": "/data0/liuxule/project/LHH/llh/LongHorizon-Harness/output/historical-context-comparison-21/comparison-20261209-025857-582104/original/comparison-20261209-025857-582104-original/distribution-search__6QeDWY5/agent/cua_harness_claudecode_harbor/episodes/cli_task/ep002/claude_stream.jsonl",
+    "exit_code": null,
+    "steps_capped": false,
+    "runtime_signals": [
+      {
+        "signal": "episode_timeout",
+        "evidence": "RuntimeError: Command timed out after 1860 seconds\nClaude Code role episode exceeded 1800s (command timeout_sec=1860)."
+      }
+    ],
+    "assistant_visible_output": "",
+    "output_text": "",
+    "actions_log_truncated": false,
+    "model": "/data0/liuxule/project/models/Qwen3.8-27B",
+    "effort": null,
+    "sampling_config": {
+      "thinking": {
+        "type": "disabled"
+      },
+      "chat_template_kwargs": {
+        "enable_thinking": false
+      },
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "top_k": 20,
+      "max_tokens": 65536
+    },
+    "proxy_log_paths": {
+      "request_proxy.log": "/data0/liuxule/project/LHH/llh/LongHorizon-Harness/output/historical-context-comparison-21/comparison-20261209-025857-582104/original/comparison-20261209-025857-582104-original/distribution-search__6QeDWY5/agent/cua_harness_claudecode_harbor/episodes/cli_task/ep002/request_proxy.log",
+      "request_proxy_requests.jsonl": "/data0/liuxule/project/LHH/llh/LongHorizon-Harness/output/historical-context-comparison-21/comparison-20261209-025857-582104/original/comparison-20261209-025857-582104-original/distribution-search__6QeDWY5/agent/cua_harness_claudecode_harbor/episodes/cli_task/ep002/request_proxy_requests.jsonl",
+      "request_proxy.env": "/data0/liuxule/project/LHH/llh/LongHorizon-Harness/output/historical-context-comparison-21/comparison-20261209-025857-582104/original/comparison-20261209-025857-582104-original/distribution-search__6QeDWY5/agent/cua_harness_claudecode_harbor/episodes/cli_task/ep002/request_proxy.env",
+      "model_io.jsonl": "/data0/liuxule/project/LHH/llh/LongHorizon-Harness/output/historical-context-comparison-21/comparison-20261209-025857-582104/original/comparison-20261209-025857-582104-original/distribution-search__6QeDWY5/agent/cua_harness_claudecode_harbor/episodes/cli_task/ep002/model_io.jsonl"
+    },
+    "timeout_kind": "command_timeout",
+    "timeout_sec": 1860,
+    "budget_seconds": 1800,
+    "n_input_tokens": 0,
+    "n_output_tokens": 0,
+    "n_cache_tokens": 0,
+    "role_process_cleanup": {
+      "verified": true,
+      "signalled_processes": 3,
+      "status": "timeout",
+      "transport_attempts": [
+        {
+          "timeout_sec": 15,
+          "status": "response_received"
+        }
+      ],
+      "version": 1,
+      "reason": "timeout",
+      "scope": "this episode's owned processes; original timeout and MEA result unchanged"
+    }
+  }
+}

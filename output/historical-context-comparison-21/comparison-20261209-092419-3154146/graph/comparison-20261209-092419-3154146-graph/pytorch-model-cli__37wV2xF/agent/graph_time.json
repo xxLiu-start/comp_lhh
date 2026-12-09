@@ -1,0 +1,12 @@
+{
+  "wall_elapsed_seconds": 960.8891217783093,
+  "graph_overhead_seconds": 60.45406182669103,
+  "task_elapsed_seconds": 900.4350599516183,
+  "graph_overhead_by_kind": {
+    "retrieval": 0.011319677345454693,
+    "maintenance": 60.44274214934558
+  },
+  "task_timeout_seconds": 900.0,
+  "time_accounting": "exclude_graph",
+  "budget_elapsed_seconds": 900.4350599516183
+}

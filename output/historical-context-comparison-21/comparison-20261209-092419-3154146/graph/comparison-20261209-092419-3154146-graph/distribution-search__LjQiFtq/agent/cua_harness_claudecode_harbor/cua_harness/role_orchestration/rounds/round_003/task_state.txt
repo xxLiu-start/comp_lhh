@@ -1,0 +1,16 @@
+当前任务状态:
+- 已完成:
+  - 环境依赖与可写性已确认：numpy 2.1.2 与 scipy 1.15.3 可导入，`/app` 目录存在且可写（round_001，verifier 实测）。
+  - `/app/dist.npy` 已创建并可 `np.load` 加载，1,200,128 字节，dtype=float64，shape=(150000,)（round_002，verifier 只读实测，C1、C2 verified）。
+  - 加载后为合法概率分布：min=9.883e-11 ≥0，sum=1.0000000000000004（|sum−1|=4.44e-16），无 nan/inf（round_002，C3 verified）。
+  - 前向 KL(P||U)=9.999989839474，|diff|=1.016e-05 ≤0.001；后向 KL(U||P)=10.000000000000，|diff|=0 ≤0.001；两种 KL 均由 numpy 直接求和、`scipy.stats.entropy`、解析 3-level 公式三种独立方法交叉验证一致（round_002，C4、C5 verified）。
+  - vocab 维度恰为 150,000，结构计数 2+134904+15094=150000（round_002，C6 verified）。
+  - 权威输入闭包（numpy/scipy 可用、U=1/150000 参照）成立（round_001 verified，round_002 复用，C7 verified）。
+  - 无伪造、无候选污染、无越界改动；`np.save` 在验证之后调用，reload 后再次断言通过（round_002，C8 verified）。
+- 未完成:
+  - 无。C1–C8 全部由 unknown 转为 verified，最终成功状态已达成（round_002）。
+- 阻塞/风险:
+  - 无。round_001 曾标记的“双 KL 数值上无解或极难收敛”风险已被 round_001 独立数值探测消除，并由 round_002 实际产物落盘与独立重算确认。
+- 不可信/不可复用:
+  - 无。round_002 verifier 报告 `状态: complete`、`完整性: clean`、`契约审计: aligned`，且逐项反查全部 verified。
+  - 记录修正（round_002 提示）：round_001 探测到的可解结构（k1=2, k2=10, k3=149,988）与 task agent 实际采用的结构（k1=2, k2=134904, k3=15094）不同；验收以 round_002 对实际产物的独立重算为准，round_001 的具体结构参数不影响最终结论。

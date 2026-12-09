@@ -1,0 +1,160 @@
+{
+  "benchmark": "Terminal-Bench 2.0 / Inspect adapted",
+  "selected_tasks": [
+    "portfolio-optimization",
+    "code-from-image",
+    "kv-store-grpc",
+    "largest-eigenval",
+    "tune-mjcf",
+    "large-scale-text-editing",
+    "gcode-to-text",
+    "fix-git",
+    "mcmc-sampling-stan",
+    "pytorch-model-cli",
+    "distribution-search",
+    "torch-tensor-parallelism",
+    "extract-elf",
+    "feal-linear-cryptanalysis",
+    "path-tracing",
+    "make-mips-interpreter",
+    "write-compressor",
+    "caffe-cifar-10",
+    "nginx-request-logging",
+    "polyglot-rust-c",
+    "llm-inference-batching-scheduler"
+  ],
+  "task_concurrency": 7,
+  "graph_enabled": false,
+  "history_root": "/data0/liuxule/project/LHH/llh/LongHorizon-Harness/runtime/historical_context",
+  "baseline_runtime": "/data0/liuxule/project/LHH/LongHorizon-Harness",
+  "installation": {
+    "mode": "host_cache",
+    "version": "2.1.176",
+    "binary": "/data0/liuxule/project/LHH/LongHorizon-Harness/.cache/claude-code/2.1.176/claude",
+    "sha256": "075bc326c19a5484c86f3ea8633cf4bf7e26ed72bf3529bc8b64a00db1c488cc",
+    "compose": "/data0/liuxule/project/LHH/LongHorizon-Harness/training/docker_claude_offline.yaml",
+    "execution_entry": "harbor_agent:CuaHarnessClaudeCodeAgent",
+    "scope": "offline installation and explicit CLI event-role normalization; original run, prompts, and verification unchanged",
+    "stream_compatibility": "assistant event type supplies missing message.role; raw logs preserved",
+    "native_messages_proxy": {
+      "enabled": true,
+      "sha256": "dc9e5f9b0370ed2742738864adb72126aefa2143d90d61ae488c2d78271897c0",
+      "scope": "incremental SSE forwarding; downstream disconnects distinguished from upstream faults"
+    }
+  },
+  "verifier_runtime": {
+    "status": "ready",
+    "uv_version": "0.9.5",
+    "root": "/data0/liuxule/project/LHH/LongHorizon-Harness/.cache/verifier-runtime-095",
+    "manifest_sha256": "66ef1144d31c39efd91585a9b101055273378742f8e60ac432caeaa1274d65d9",
+    "tasks": 21,
+    "profiles": 12,
+    "uv_python_downloads_during_grading": false,
+    "system_dependencies": {
+      "status": "ready",
+      "manifest_sha256": "015a0c2e9fe5395d306e165746bd8481ccf89b81dfb632aa19876ea712f5226b",
+      "images": 21,
+      "external_assets": 0
+    },
+    "other_test_networking": "unchanged"
+  },
+  "model_endpoint_check": {
+    "status": "ok",
+    "checked_at": "2026-12-08T18:59:24.782633+00:00",
+    "model_source": "local",
+    "backend": "claude_code",
+    "model_id": "/data0/liuxule/project/models/Qwen3.8-27B",
+    "wire_model_id": "/data0/liuxule/project/models/Qwen3.8-27B",
+    "base_url": "http://172.17.0.1:8010/v1",
+    "protocol": "messages",
+    "context_length": 1000000,
+    "auth_scheme": "none",
+    "context_length_source": "endpoint",
+    "serving_framework": "vllm",
+    "serving_version": "0.23.0",
+    "quantization": null,
+    "weights": null,
+    "weights_sha256": null,
+    "gpu_hardware": null,
+    "max_output_tokens": 65536,
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "reasoning": {
+      "enable_thinking": false
+    },
+    "tool_calling": null,
+    "concurrency": null,
+    "streaming": "verified",
+    "tool_probe": "verified",
+    "image_probe": "verified",
+    "image_probe_count": 256,
+    "invalid_model_rejected": true,
+    "usage": {
+      "status": "reported",
+      "input_tokens": 17185,
+      "output_tokens": 6,
+      "total_tokens": 17191,
+      "cache_tokens": null
+    },
+    "validation_scope": "active API protocol probe; CLI tool execution requires a separate acceptance run",
+    "unverified_metadata": [
+      "weights_sha256",
+      "quantization",
+      "gpu_hardware",
+      "concurrency"
+    ]
+  },
+  "docker_model_check": {
+    "status": "ok",
+    "network": "Docker bridge",
+    "image": "alexgshaw/portfolio-optimization:20251031",
+    "endpoint_check": {
+      "status": "ok",
+      "checked_at": "2026-12-08T18:59:28.578737+00:00",
+      "model_source": "local",
+      "backend": "claude_code",
+      "model_id": "/data0/liuxule/project/models/Qwen3.8-27B",
+      "wire_model_id": "/data0/liuxule/project/models/Qwen3.8-27B",
+      "base_url": "http://172.17.0.1:8010/v1",
+      "protocol": "messages",
+      "context_length": 1000000,
+      "auth_scheme": "none",
+      "context_length_source": "endpoint",
+      "serving_framework": "vllm",
+      "serving_version": "0.23.0",
+      "quantization": null,
+      "weights": null,
+      "weights_sha256": null,
+      "gpu_hardware": null,
+      "max_output_tokens": 65536,
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "reasoning": {
+        "enable_thinking": false
+      },
+      "tool_calling": null,
+      "concurrency": null,
+      "streaming": "verified",
+      "tool_probe": "verified",
+      "image_probe": "verified",
+      "image_probe_count": 256,
+      "invalid_model_rejected": true,
+      "usage": {
+        "status": "reported",
+        "input_tokens": 17185,
+        "output_tokens": 7,
+        "total_tokens": 17192,
+        "cache_tokens": null
+      },
+      "validation_scope": "active API protocol probe; CLI tool execution requires a separate acceptance run",
+      "unverified_metadata": [
+        "weights_sha256",
+        "quantization",
+        "gpu_hardware",
+        "concurrency"
+      ]
+    }
+  },
+  "credential_source": "none",
+  "scoring_scripts_modified": false
+}

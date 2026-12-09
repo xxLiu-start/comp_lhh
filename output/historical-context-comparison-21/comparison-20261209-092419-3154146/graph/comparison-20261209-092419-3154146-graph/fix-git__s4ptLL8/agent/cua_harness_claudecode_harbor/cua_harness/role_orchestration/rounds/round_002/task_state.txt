@@ -1,0 +1,5 @@
+当前任务状态:
+- 已完成: 无。round_001 的只读定位结论（改动来源=dangling commit `650dba427e0a9dcd118f41a4c5e35c8017550a5a`）本身有效，但 C2/C4（合并进 master、合并后状态一致）尚未开始，整体任务未完成。
+- 未完成: ① 将 `650dba4` 的改动合并进 master（C2，待验证）；② 合并后 master 工作区干净、改动持久化入库（C4，待验证）；③ 合并只带入目标改动、不含 `b0d59cd` 等无关内容（C3，待验证）。
+- 阻塞/风险: round_001 控制头为 `状态: blocked / 完整性: violation / 契约审计: unknown`——verifier 在只读检查期间改动了工作区（观察到 `.git/lost-found/commit/650dba4...` 与 `.git/lost-found/commit/b0d59cd...` 两条路径），harness 未确认已还原，该轮验证判定无效。因此：a) 合并前必须重新核实仓库当前真实状态（master 是否仍为 d7d3e4b、工作区是否干净、`650dba4` 是否仍可达、`b0d59cd` 是否仍被排除）；b) `650dba4` 仅由 reflog 保活，存在被 git gc 回收风险，合并轮次宜尽快执行；c) 不得把 verifier 创建的 lost-found 文件当作有效证据。
+- 不可信/不可复用: round_001 的 `状态/完整性/契约审计` 控制头（因 verifier 只读违规而无效）；`.git/lost-found/` 下由 verifier 产生的两个 commit 文件不可作为证据或复用。round_001 报告正文中对 git 对象库的独立复核（fsck/reflog/show/父提交哈希）内容仍可作为高价值线索，但需本轮重新确认后方可作为已验证事实。

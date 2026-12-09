@@ -1,0 +1,5 @@
+当前任务状态:
+- 已完成: 无（尚无 verifier 证据）。
+- 未完成: 交付物 `/app/data.comp` 尚未创建；`cat /app/data.comp | /app/decomp` 输出是否精确等于 `data.txt` 待验证；`data.comp` 是否 ≤2500 字节待验证。
+- 阻塞/风险: 无已知阻塞；但 `/app/decomp` 二进制是否存在且可执行、`/app/decomp.c` 的压缩格式是否可逆、`/app/data.txt` 内容规模与压缩后体积是否满足 2500 字节上限，均为待验证项，若压缩后超限则任务不可行。
+- 不可信/不可复用: 无（无历史 task agent 自述）。

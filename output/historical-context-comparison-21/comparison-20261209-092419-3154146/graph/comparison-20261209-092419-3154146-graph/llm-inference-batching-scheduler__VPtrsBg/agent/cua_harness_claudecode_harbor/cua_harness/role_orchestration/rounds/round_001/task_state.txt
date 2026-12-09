@@ -1,0 +1,5 @@
+当前任务状态:
+- 已完成: 无（尚无 verifier 证据）。
+- 未完成: 全部原始要求待推进——(1) 理解输入数据与 cost_model.py 的指标计算口径；(2) 生成 plan_b1.jsonl；(3) 生成 plan_b2.jsonl；(4) 用 cost_model.py 验证两个 plan 满足全部阈值与约束。均待验证。
+- 阻塞/风险: 无已知阻塞；风险是阈值（尤其 b1 cost 3.0e11 与 p95 2.1e6 相对 baseline 差距大）能否在 ≤8 个唯一 shape 下同时达成，需先量化。
+- 不可信/不可复用: 无（task agent 尚无自述）。

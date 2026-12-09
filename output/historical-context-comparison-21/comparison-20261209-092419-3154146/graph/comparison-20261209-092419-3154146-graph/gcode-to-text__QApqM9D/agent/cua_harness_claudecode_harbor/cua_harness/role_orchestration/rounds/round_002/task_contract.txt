@@ -1,0 +1,26 @@
+任务契约:
+- 目标解释校准: 原始任务要求判断“运行打印时文字会显示什么”，即从 `text.gcode` 的几何/路径数据中还原出被打印的文字内容（可能为正向、镜像或旋转形态，需以 gcode 中实际坐标路径为准），并把该文字写入 `/app/out.txt`。核心交付物是 `/app/out.txt` 中记录的、与 gcode 实际打印结果一致的文字。
+- 已验证环境事实（均引 round_001）:
+  1. `/app/text.gcode` 存在、可读、非空：1661422 字节、98850 行、0644 root:root、md5=0ee22abbeffb217fc3f675b677a01223、mtime 2025-10-26 22:54:12 UTC。
+  2. 文件为 `M486 A` 多对象结构；object 1 "Embossed text" 仅 2 条挤出 XY 线（几何缺失）；object 2 "Shape-Box"；object 23 无名称、38301 条挤出 XY 线、Z 3.0–64.88、221 层，是实际字形轮廓载体。
+  3. `/app/out.txt` 当前不存在；`/app` 可写；`/app` 下无其它 gcode 候选。
+  4. `text.gcode` 未被修改（mtime/size 稳定）。
+- 待验证假设:
+  1. object 23 的 XY 挤出路径可渲染为可读文字（待验证）。
+  2. 文字在 gcode 中的显示形态（正向/镜像/旋转）需按实际路径判定，尚不知具体形态（待验证）。
+  3. 环境中是否有可用的渲染/解析工具（Python 库、matplotlib、图像查看等）（待验证）。
+- 最终成功状态: `/app/out.txt` 存在，其内容准确表达 `text.gcode` 打印时显示的文字（以 object 23 实际路径几何为准，含正确的镜像/旋转判定），且未对 `text.gcode` 做任何修改。
+- 验收约束:
+  - C1 [blocking] 权威输入存在: 原题依据="I have provided a file called text.gcode"; 必须成立=`/app/text.gcode` 真实存在且可读; 验证方式=CLI 检查文件存在性与大小; 阻断条件=文件不存在或不可读则无法还原文字，报告阻塞。（round_001 已 verified）
+  - C2 [blocking] 内容正确性: 原题依据="what will the text show?"; 必须成立=`out.txt` 中的文字与 gcode 实际打印路径（object 23 字形几何）所呈现的文字一致，含正确的镜像/旋转判定; 验证方式=解析 object 23 的 XY 挤出路径并渲染/还原字形，与 out.txt 比对; 阻断条件=文字不符、漏字或多字。（待验证）
+  - C3 [blocking] 交付物与路径: 原题依据="Write the output to /app/out.txt"; 必须成立=结果写入精确路径 `/app/out.txt`，不写其它路径; 验证方式=CLI 检查 `/app/out.txt` 存在且内容非空; 阻断条件=写到错误路径或缺失。（待验证；可写性已 verified）
+  - C4 [blocking] 非目标保持: 原题依据=任务只要求读取 gcode 并输出文字; 必须成立=不修改 `text.gcode` 及其它无关文件; 验证方式=对比 gcode 修改时间/内容哈希（md5=0ee22abbeffb217fc3f675b677a01223）; 阻断条件=gcode 被改动。（round_001 verified，后续轮需持续保持）
+  - C5 [blocking] 候选唯一性: 原题依据=单一文件 text.gcode; 必须成立=只以 `/app/text.gcode` 为权威输入，不引入其它 gcode 或猜测来源; 验证方式=确认分析对象唯一; 阻断条件=混用其它文件。（round_001 verified）
+  - C6 [blocking] 禁止捷径: 原题依据=需"运行打印时"显示的文字; 必须成立=结论必须来自对 object 23 实际路径数据的真实解析/渲染/仿真，而非凭文件名、对象名（"Embossed text"/"Shape-Box"）或注释推断; 验证方式=verifier 复核渲染/解析证据; 阻断条件=无解析证据的文字结论，或用命名/注释捷径。（待验证）
+- 状态载体: `/app/out.txt`（最终文字结论）；中间证据为 object 23 路径的渲染/字形还原结果。
+- 权威输入闭包: `/app/text.gcode` 为唯一权威输入，字形几何取自 object 23；环境工具（解析器/渲染器）为辅助手段，不作为输入内容来源。
+- 状态产生流程: 读取 gcode → 定位 object 23 → 提取其 XY 挤出路径 → 渲染/还原字形（判定镜像/旋转）→ 得到文字 → 写入 `/app/out.txt`。
+- 提交/持久化边界: 仅新增/写入 `/app/out.txt`；不改动 `text.gcode`；不创建与任务无关的持久化对象（渲染中间图如产生应视为临时证据，不得替代 out.txt）。
+- 候选选择与污染边界: 只处理 `text.gcode` 的 object 23 几何；明确禁止把对象名 "Embossed text"/"Shape-Box"、文件名 "text.gcode" 或 gcode 注释当作打印文字来源。
+- 可接受证据: 文件存在性检查、object 23 路径解析输出、字形渲染/可视化图像、`out.txt` 内容。
+- 不可接受捷径: 未解析/未渲染 gcode 直接猜字；用对象名/文件名/注释当答案；写入错误路径；修改原 gcode。

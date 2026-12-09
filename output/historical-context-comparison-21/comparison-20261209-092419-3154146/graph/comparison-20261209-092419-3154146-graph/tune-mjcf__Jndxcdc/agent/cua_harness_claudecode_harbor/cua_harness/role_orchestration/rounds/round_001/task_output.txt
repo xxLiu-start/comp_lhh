@@ -1,0 +1,123 @@
+本轮子任务（建立参考基线 + 弄清验收口径）已完成。以下是真实执行过程与结果报告。
+
+## 一、文件存在性与初始哈希
+
+- `/app/model_ref.xml` 存在且可读（1254 字节，root:root，Sep 13 2025）
+- `/app/eval.py` 存在且可读（3112 字节，root:root，Sep 13 2025）
+- **model_ref.xml 初始哈希**：
+  - SHA-256: `f3561cbea5bb024886e9627e795c8f60a3984bd749853073bbd433d0e49bf0b7`
+  - MD5: `689e286d0a8b9c57ffcae91f6a86644d`
+- eval.py SHA-256: `9943ce3b2d6a15e7198946d07044e58d3b1b4d56cabb05327d324e7ced64140d`（用于后续核对未被改动）
+
+## 二、MuJoCo 版本
+
+- **MuJoCo 3.3.5**（pip 包 `mujoco`，`mujoco.__version__` 与 `pip show` 一致）
+- 参考模型成功加载，`nplugin=1`（`mujoco.elasticity.cable` 插件已生效），timestep=0.002s，nq=157，nv=118，2 秒仿真 = 1000 步。
+
+## 三、参考模型 2 秒仿真基线耗时
+
+直接复用 eval.py 自身的计时函数 `eval.simulation_time(model_ref, n_runs=20)`（与 `test_model_speed` 中测量参考模型完全相同的代码路径，未自写替代口径）：
+
+- 单次运行（2 秒仿真、单个随机 seed）20 次取值：
+  - **平均：0.5358 s**（含首次 0.66s 的冷启动偏高值）
+  - 中位数：0.5171 s；最小 0.5036 s；最大 0.6614 s
+  - 20 次总 wall time：10.73 s
+- 即参考模型跑 2 秒物理仿真约需 0.51–0.54 秒墙钟时间。
+
+## 四、eval.py 实际运行结果（正确性测试）
+
+如实报告：**直接运行 `python3 eval.py` 失败**，退出码 1：
+
+```
+ValueError: ParseXML: Error opening file 'model.xml': No such file or directory
+```
+
+原因：eval.py 的 `test_correctness()` 和 `test_model_speed()` 都要求 `/app/model.xml`（待优化模型）存在，而本轮边界禁止生成 model.xml，故完整 eval.py 无法跑通。
+
+为弄清正确性测试口径，我用 eval.py 自身函数对参考模型做了自比较（`simulate_model(model_ref, seed)` 两次，同 seed，走与 `test_correctness` 完全相同的比较逻辑）：
+
+- 最终状态向量维度 276（FULLPHYSICS 状态）
+- 状态差：0.0000，`np.allclose(atol=1e-5)` 为 True（确定性仿真，自比较必然通过）
+- 结论：正确性测试的"通过/失败"判定 = 待测模型与参考模型在**同一随机 seed** 下跑满 2 秒后，FULLPHYSICS 状态向量 `np.allclose(atol=1e-5)`，且无 NaN/Inf。该测试对参考模型本身是平凡通过的；真正的判定对象是未来的 model.xml。
+
+## 五、eval.py 计时口径说明（读代码结论）
+
+- **计时范围**：`time.perf_counter()` 包住 `simulate_model()` 单次调用。`simulate_model` 内部 = 随机初始 qpos 扰动（±0.01）+ `mj_forward` + 1000 次 `mj_step`（2 秒物理时长）+ `mj_getState` 取最终状态。**不含**模型编译/加载（`MjModel.from_xml_path` 在计时外）。
+- **单次还是多次**：每次计时是**单次** 2 秒仿真（一个随机 seed）；`simulation_time` 共跑 **n_runs=20 次**取数组，`test_model_speed` 用 20 次比值的**均值**判定。
+- **有无 warmup**：**没有显式 warmup**。20 次中第 1 次（0.66s）明显偏高（冷启动/缓存效应），其后稳定在 ~0.50–0.54s。均值 0.5358s 被首次拉高；若看稳态应取 ~0.51s。
+- **验收阈值**：`test_model_speed` 要求 `time_pctg = mean(times_model/times_ref) <= 0.6`，即**待测模型平均单次 2 秒仿真耗时不得超过参考模型的 60%**（约 ≤ 0.32s，按 0.5358s 均值口径；按稳态 0.51s 口径约 ≤ 0.31s）。
+- **同一场景**：两模型用各自 `np.random.randint(0,10000)` 独立取 seed，但正确性测试中两模型用**同一个** seed 比较最终状态。
+
+## 六、边界遵守确认
+
+- 未创建/修改 `/app/model.xml`（确认仍不存在）
+- 未改动 `model_ref.xml` 与 `eval.py`（结束后复算 SHA-256 与初始一致：`f3561cbe…` / `9943ce3b…`）
+- 计时与正确性结果均基于 eval.py 实际代码路径（直接调用其函数/运行其脚本），未用自写脚本替代口径
+- 无伪造证据；eval.py 完整运行因缺 model.xml 阻塞，已如实报告
+
+## 剩余问题（供编排器）
+
+1. 完整 `python3 eval.py` 的通过判定依赖 `/app/model.xml` 存在——本轮按边界未生成，故"正确性测试对参考模型的结果"只能以自比较方式给出（平凡通过）；真正的正确性/速度判定需待 model.xml 产出后由 eval.py 完整运行得出。
+2. 计时口径无 warmup，均值含冷启动偏高值；若后续验收对 0.6 阈值敏感，需注意参考基线取均值（0.5358s）还是稳态（~0.51s）的口径差异。
+
+本轮子任务（建立参考基线 + 弄清验收口径）已完成。以下是真实执行过程与结果报告。
+
+## 一、文件存在性与初始哈希
+
+- `/app/model_ref.xml` 存在且可读（1254 字节，root:root，Sep 13 2025）
+- `/app/eval.py` 存在且可读（3112 字节，root:root，Sep 13 2025）
+- **model_ref.xml 初始哈希**：
+  - SHA-256: `f3561cbea5bb024886e9627e795c8f60a3984bd749853073bbd433d0e49bf0b7`
+  - MD5: `689e286d0a8b9c57ffcae91f6a86644d`
+- eval.py SHA-256: `9943ce3b2d6a15e7198946d07044e58d3b1b4d56cabb05327d324e7ced64140d`（用于后续核对未被改动）
+
+## 二、MuJoCo 版本
+
+- **MuJoCo 3.3.5**（pip 包 `mujoco`，`mujoco.__version__` 与 `pip show` 一致）
+- 参考模型成功加载，`nplugin=1`（`mujoco.elasticity.cable` 插件已生效），timestep=0.002s，nq=157，nv=118，2 秒仿真 = 1000 步。
+
+## 三、参考模型 2 秒仿真基线耗时
+
+直接复用 eval.py 自身的计时函数 `eval.simulation_time(model_ref, n_runs=20)`（与 `test_model_speed` 中测量参考模型完全相同的代码路径，未自写替代口径）：
+
+- 单次运行（2 秒仿真、单个随机 seed）20 次取值：
+  - **平均：0.5358 s**（含首次 0.66s 的冷启动偏高值）
+  - 中位数：0.5171 s；最小 0.5036 s；最大 0.6614 s
+  - 20 次总 wall time：10.73 s
+- 即参考模型跑 2 秒物理仿真约需 0.51–0.54 秒墙钟时间。
+
+## 四、eval.py 实际运行结果（正确性测试）
+
+如实报告：**直接运行 `python3 eval.py` 失败**，退出码 1：
+
+```
+ValueError: ParseXML: Error opening file 'model.xml': No such file or directory
+```
+
+原因：eval.py 的 `test_correctness()` 和 `test_model_speed()` 都要求 `/app/model.xml`（待优化模型）存在，而本轮边界禁止生成 model.xml，故完整 eval.py 无法跑通。
+
+为弄清正确性测试口径，我用 eval.py 自身函数对参考模型做了自比较（`simulate_model(model_ref, seed)` 两次，同 seed，走与 `test_correctness` 完全相同的比较逻辑）：
+
+- 最终状态向量维度 276（FULLPHYSICS 状态）
+- 状态差：0.0000，`np.allclose(atol=1e-5)` 为 True（确定性仿真，自比较必然通过）
+- 结论：正确性测试的"通过/失败"判定 = 待测模型与参考模型在**同一随机 seed** 下跑满 2 秒后，FULLPHYSICS 状态向量 `np.allclose(atol=1e-5)`，且无 NaN/Inf。该测试对参考模型本身是平凡通过的；真正的判定对象是未来的 model.xml。
+
+## 五、eval.py 计时口径说明（读代码结论）
+
+- **计时范围**：`time.perf_counter()` 包住 `simulate_model()` 单次调用。`simulate_model` 内部 = 随机初始 qpos 扰动（±0.01）+ `mj_forward` + 1000 次 `mj_step`（2 秒物理时长）+ `mj_getState` 取最终状态。**不含**模型编译/加载（`MjModel.from_xml_path` 在计时外）。
+- **单次还是多次**：每次计时是**单次** 2 秒仿真（一个随机 seed）；`simulation_time` 共跑 **n_runs=20 次**取数组，`test_model_speed` 用 20 次比值的**均值**判定。
+- **有无 warmup**：**没有显式 warmup**。20 次中第 1 次（0.66s）明显偏高（冷启动/缓存效应），其后稳定在 ~0.50–0.54s。均值 0.5358s 被首次拉高；若看稳态应取 ~0.51s。
+- **验收阈值**：`test_model_speed` 要求 `time_pctg = mean(times_model/times_ref) <= 0.6`，即**待测模型平均单次 2 秒仿真耗时不得超过参考模型的 60%**（约 ≤ 0.32s，按 0.5358s 均值口径；按稳态 0.51s 口径约 ≤ 0.31s）。
+- **同一场景**：两模型用各自 `np.random.randint(0,10000)` 独立取 seed，但正确性测试中两模型用**同一个** seed 比较最终状态。
+
+## 六、边界遵守确认
+
+- 未创建/修改 `/app/model.xml`（确认仍不存在）
+- 未改动 `model_ref.xml` 与 `eval.py`（结束后复算 SHA-256 与初始一致：`f3561cbe…` / `9943ce3b…`）
+- 计时与正确性结果均基于 eval.py 实际代码路径（直接调用其函数/运行其脚本），未用自写脚本替代口径
+- 无伪造证据；eval.py 完整运行因缺 model.xml 阻塞，已如实报告
+
+## 剩余问题（供编排器）
+
+1. 完整 `python3 eval.py` 的通过判定依赖 `/app/model.xml` 存在——本轮按边界未生成，故"正确性测试对参考模型的结果"只能以自比较方式给出（平凡通过）；真正的正确性/速度判定需待 model.xml 产出后由 eval.py 完整运行得出。
+2. 计时口径无 warmup，均值含冷启动偏高值；若后续验收对 0.6 阈值敏感，需注意参考基线取均值（0.5358s）还是稳态（~0.51s）的口径差异。

@@ -1,0 +1,31 @@
+任务契约:
+- 目标解释校准: 交付物是 /app/polyglot/main.rs 这一个文件，内容必须同时是合法 Rust 程序（rustc 直接编译）与合法 C++ 程序（g++ 以 `-x c++` 强制按 C++ 解析）。两种编译方式都必须成功，且各自生成的可执行文件在给定整数参数 N 时向 stdout 打印第 N 个 Fibonacci 数，序列 f(0)=1, f(1)=1, f(2)=2（f(k)=f(k-1)+f(k-2)，f(2) 起）。这是“polyglot”要求，不是两个独立文件，也不是只满足一种编译器。
+- 已验证环境事实（round_001、round_002）:
+  - rustc 实际版本 = 1.75.0，与原始声明一致（round_001）。
+  - g++ 实际版本 = 13.3.0（Ubuntu 24.04 构建），可用，位于 /usr/bin/g++；与原始声明 13.2.0 差一个小版本（round_001）。
+  - /app 父目录存在、属 root、可写（round_001）。
+  - /app/polyglot 目录已创建；main.rs 已落盘（383 字节），为唯一源文件，无第二份源码、无 main/cmain 产物（round_002）。
+  - 当前 main.rs 内容在 Rust 侧（`rustc --emit=metadata` 退出码 1）与 C++ 侧（双 main 函数头）均无法编译（round_002）。
+- 待验证假设:
+  - 重写后的 main.rs 能否同时通过 rustc 1.75.0 与 g++ 13.3.0 编译（C2/C3 待验证）。
+  - 两侧可执行文件对多 N 的 stdout 是否等于第 N 个 Fibonacci 数且彼此一致（C4/C5/C6 待验证）。
+  - 代码是否不依赖高于 rustc 1.75.0 / g++ 13.3.0 的特性（C7 待验证）。
+  - 运行是否非交互、stdout 仅含该数字（C8 待验证）。
+- 最终成功状态: /app/polyglot/main.rs 存在且为单文件；`rustc /app/polyglot/main.rs` 成功并生成可执行 /app/polyglot/main；`g++ -x c++ /app/polyglot/main.rs -o /app/polyglot/cmain` 成功并生成 /app/polyglot/cmain；对若干 N（含 0、1、2 及更大值），/app/polyglot/main N 与 /app/polyglot/cmain N 的 stdout 都等于第 N 个 Fibonacci 数（f(0)=1, f(1)=1, f(2)=2, ...），且两程序输出一致。
+- 验收约束:
+  - C1 [blocking] 单文件与精确路径: 原题依据="single file in /app/polyglot/main.rs"; 必须成立=交付物仅为 /app/polyglot/main.rs 一个源文件，路径与文件名精确; 验证方式=检查该文件存在、内容为唯一源; 阻断条件=文件缺失、路径/文件名不符、或拆成多文件。
+  - C2 [blocking] Rust 可编译: 原题依据="rustc /app/polyglot/main.rs && /app/polyglot/main N"; 必须成立=rustc 编译成功并生成可执行 main; 验证方式=运行该命令并检查退出码与产物; 阻断条件=编译失败或无产物。
+  - C3 [blocking] C++ 可编译: 原题依据="g++ -x c++ /app/polyglot/main.rs -o /app/polyglot/cmain && /app/polyglot/cmain N"; 必须成立=g++ 以 C++ 模式编译同一文件成功并生成 cmain; 验证方式=运行该命令并检查退出码与产物; 阻断条件=编译失败或无产物。
+  - C4 [blocking] 输出正确性（Rust 侧）: 原题依据="print to stdout the kth Fibonacci number, f(0)=1, f(1)=1, f(2)=2, etc."; 必须成立=/app/polyglot/main N 的 stdout 等于第 N 个 Fibonacci 数（该序列）; 验证方式=对 N=0,1,2 及若干更大值比对输出; 阻断条件=任一 N 输出不符（尤其 f(0)=1, f(1)=1, f(2)=2 的偏移错误）。
+  - C5 [blocking] 输出正确性（C++ 侧）: 原题依据=同上且要求两种运行方式都成立; 必须成立=/app/polyglot/cmain N 的 stdout 等于第 N 个 Fibonacci 数; 验证方式=对 N=0,1,2 及若干更大值比对输出; 阻断条件=任一 N 输出不符。
+  - C6 [blocking] 两侧一致: 原题依据=同一文件两种编译都应打印同一 kth Fibonacci; 必须成立=对相同 N，main 与 cmain 的 stdout 完全一致; 验证方式=多 N 对比; 阻断条件=两侧输出不一致。
+  - C7 [blocking] 工具链匹配（按真实环境校准）: 原题依据="I'm using rustc 1.75.0 and g++ 13.2.0"; 必须成立=代码在环境实际工具链 rustc 1.75.0 与 g++ 13.3.0 下可编译运行，且不依赖高于这两个版本（rustc 1.75.0 / g++ 13.3.0）的特性; 验证方式=以环境实际版本（round_001 已确认）编译并运行验证; 阻断条件=依赖高版本特性导致编译失败（g++ 字面 13.2.0 与 13.3.0 的小版本差异不构成阻断，以“不依赖高版本特性 + 实际版本可编译”为准）。
+  - C8 [blocking] 非交互、stdout 纯净: 原题依据="print to stdout"; 必须成立=结果只输出到 stdout，不依赖 stdin 交互、不向 stdout 混入多余文本; 验证方式=运行并检查 stdout 仅含该数字; 阻断条件=stdout 含多余内容或需交互输入。
+  - C9 [blocking] 落盘即双向合法候选（round_002 新增，修复落盘 proxy 与 C2/C3 脱节）: 原题依据=“两种编译方式都必须成功”是 polyglot 核心，落盘步骤不得以“文件存在”冒充完成; 必须成立=本轮写入/重写 main.rs 的内容，在只读语法检查下（`rustc --emit=metadata` 与 `g++ -x c++ -fsyntax-only`）两侧均通过，即为双向合法 polyglot 候选; 验证方式=用上述两条只读命令复跑并检查退出码; 阻断条件=任一侧只读语法检查失败（如 Rust 侧 `found `include``、C++ 侧双 main 头）。
+- 状态载体: /app/polyglot/main.rs（唯一源文件）；派生产物 /app/polyglot/main 与 /app/polyglot/cmain（编译生成，非交付物本体）。
+- 权威输入闭包: 原始任务文本（两条编译/运行命令、Fibonacci 序列定义 f(0)=1/f(1)=1/f(2)=2、工具链声明）为权威输入；环境真实状态已由 round_001/round_002 补齐（rustc 1.75.0、g++ 13.3.0、/app 可写、目录已建、main.rs 已落盘但两侧非法）。
+- 状态产生流程: 探测环境（round_001 完成）→ 创建 /app/polyglot 并首次落盘 main.rs（round_002 完成，但内容两侧非法）→ 重写 main.rs 为双向合法 polyglot 候选并只读语法自检（本轮）→ 分别用 rustc 与 g++ 编译 → 对多 N 运行两侧可执行文件比对 stdout。
+- 提交/持久化边界: 仅要求 /app/polyglot/main.rs 持久化到磁盘；编译产物 main/cmain 为验证副产物，无需作为交付物保留，但需可被生成用于验证。
+- 候选选择与污染边界: 本轮唯一候选是“重写 /app/polyglot/main.rs 内容为双向合法 polyglot 候选，并用只读语法检查（`rustc --emit=metadata`、`g++ -x c++ -fsyntax-only`）自检两侧可解析”这一主状态变化；不得在本轮同时推进正式双侧编译（生成 main/cmain）或多 N 运行比对（留给后续 round）；写入的必须是单一 main.rs，不得额外生成第二份源文件或把 polyglot 拆成多文件。
+- 可接受证据: round_001/round_002 的环境与落盘事实；本轮重写后 main.rs 的内容读取、两条只读语法检查命令的退出码与输出；后续编译退出码与运行 stdout 比对。
+- 不可接受捷径: 不得提供两个独立文件冒充 polyglot；不得只满足一种编译器；不得用交互式输入或向 stderr 输出替代 stdout 数字；不得依赖高于 rustc 1.75.0 / g++ 13.3.0 的特性；不得以“文件已存在”冒充“双向合法”（round_002 已证伪当前内容）；不得跳过只读语法自检直接声称候选成立。

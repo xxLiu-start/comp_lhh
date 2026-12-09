@@ -1,0 +1,18 @@
+任务契约:
+- 目标解释校准: 原始任务=用户刚对 personal site 做了改动并 checkout 了 master，现在找不到那些改动；要求(1)找到这些改动，(2)把它们合并进 master。"personal site"对应本仓库 /app/personal-site（round_001/round_002 已确认）。改动来源已核实为 dangling commit `650dba4`（round_002 已验证），并已合并进 master（merge commit `ef43f5b`，round_002 已验证）。
+- 已验证环境事实（均来自 round_002 独立审计）: ① `650dba4` 存在、内容即用户丢失改动（2 文件），master 当前内容即 `650dba4` 版本（两文件 diff 为空）；② master 已含该改动，`ef43f5b` 为 merge commit（父 `d7d3e4b`+`650dba4`），`650dba4` 是 master 祖先；③ 合并范围精确，仅 `_includes/about.md` 与 `_layouts/default.html` 变化，contact.md 无 diff，`b0d59cd` 仍被排除（非 master 祖先）；④ 工作区已跟踪文件干净，改动已持久化入库；⑤ 丢失机制=detached HEAD 提交后 checkout master。
+- 待验证假设: 无（round_001 正文假设已全部由 round_002 核实并升级为已验证事实）。
+- 最终成功状态: 用户丢失的改动（`650dba4` 的内容）已合并进 master，master 工作区干净、可验证地包含该改动，且不引入无关/多余改动（不含 `b0d59cd` 的 contact.md 变更）。该状态已由 round_002 确认达成。
+- 验收约束:
+  - C1 [blocking] 找到改动: 原题依据="help me find them"; 必须成立=改动来源为 `650dba4` 且存在、内容匹配; 验证方式=verifier 用 git fsck/reflog/show/diff 独立复核; 阻断条件=`650dba4` 被 gc 回收、内容不符、或存在未消歧候选。round_002 判定 verified。
+  - C2 [blocking] 合并进 master: 原题依据="merge them into master"; 必须成立=master 包含 `650dba4` 的改动; 验证方式=verifier 检查 master 提交历史与文件内容; 阻断条件=master 未包含改动或内容被改写。round_002 判定 verified。
+  - C3 [blocking] 不引入无关改动: 原题依据=只要求找回并合并"那些改动"; 必须成立=合并只带入 `650dba4` 的 2 个文件变更，不含 `b0d59cd` 或其它无关提交; 验证方式=verifier 对比合并前后 master 的 diff 范围; 阻断条件=出现无关文件/内容变化（尤其 contact.md）。round_002 判定 verified。
+  - C4 [blocking] 合并后状态一致: 原题依据=改动应稳定存在于 master; 必须成立=master 工作区干净、改动已持久化到提交; 验证方式=verifier 运行 git status 与 git log 复核; 阻断条件=存在未提交残留或改动仅在工作区未入库。round_002 判定 verified（未跟踪 `.cua_harness/` 为 harness 产物，非阻断）。
+  - C5 [blocking] 权威输入唯一: 原题依据=避免把错误来源并入 master; 必须成立=`650dba4` 为唯一被确认来源，`b0d59cd` 明确排除; 验证方式=verifier 确认所选 commit 即用户改动且非其它候选; 阻断条件=多候选未消歧或选错来源。round_002 判定 verified。
+- 状态载体: git 仓库的 master 分支提交历史 + 工作区文件（最终，已达成）；改动来源载体为 dangling commit `650dba4`（已验证）。
+- 权威输入闭包: `650dba4`（唯一权威来源，已验证）；master 当前 HEAD=`ef43f5b`（已验证）；git 对象库（已验证 `650dba4` 可达且已并入 master）。
+- 状态产生流程: 已完成——round_002 在只读核实仓库真实状态后，以 `650dba4` 为唯一来源执行 master 合并提交（`ef43f5b`），并复核 master 内容与状态。
+- 提交/持久化边界: 已满足——合并提交 `ef43f5b` 仅带入 `650dba4` 的 2 文件变更，未改动 `b0d59cd` 或其它旁支，未盲目合并（合并前已只读核实）。
+- 候选选择与污染边界: 已满足——仅以 `650dba4` 为来源；`b0d59cd` 已排除且未并入；未把 `.git/lost-found/` 文件当作来源或证据；合并未夹带其它无关提交。
+- 可接受证据: round_002 的 git status/log/fsck/reflog/show/diff/grep/merge-base 输出（已提供且独立复核通过）。
+- 不可接受捷径: 已规避——未用新建文件/手工重写冒充找回改动；未在未核实前盲目 merge；未把 `b0d59cd` 或无关提交带入 master；未仅凭 task agent 自述认定完成；未依赖 round_001 无效控制头结论。

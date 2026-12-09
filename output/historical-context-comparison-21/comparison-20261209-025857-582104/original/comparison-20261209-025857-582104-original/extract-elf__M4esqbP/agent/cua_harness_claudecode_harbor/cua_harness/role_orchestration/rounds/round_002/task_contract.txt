@@ -1,0 +1,20 @@
+任务契约:
+- 目标解释校准: 用户要 Node.js 脚本 `extract.js`，运行 `node extract.js /app/a.out > out.json` 后从二进制提取"内存值"，输出 JSON 对象：键=内存地址（十进制整数字符串），值=整数（非字符串）。round_001 取证证实 a.out 为 ELF64 x86-64 小端 PIE，可写数据不止 `.data`（含 .init_array/.fini_array/.dynamic/.got，RW LOAD 0x3db8–0x4017）。参考解的确切提取范围/粒度/键语义仍未收敛，契约不再押注"仅 .data 32 位值"，改为在 C3（值正确性，任一错值即失败）与 C4（≥75% 覆盖率）之间显式取舍。
+- 已验证环境事实（round_001）: a.out 存在 15960 字节 ELF64 x86-64 小端 PIE(DYN)；node v18.19.1；`.data` VA 0x4000/off 0x3000/0x10，其 32 位小端值 0x4000=0, 0x4004=0, 0x4008=0x4008, 0x400c=0；`.rodata` VA 0x2000；`.bss` VA 0x4010 NOBITS；`.init_array` 0x3db8=0x1140；`.fini_array` 0x3dc0=0x1100；`.dynamic` 0x3dc8 0x1f0；`.got` 0x3fb8 0x48；RW LOAD 段范围 0x3db8–0x4017。
+- 待验证假设: (a) 参考解提取哪些段（仅 .data vs 全部可写 RW 段）；(b) 粒度 32 位 vs 64 位；(c) 键为运行时 VA vs 文件偏移；(d) 75% 覆盖率分母的确切地址集合。
+- 最终成功状态: `/app/extract.js` 存在，`node extract.js /app/a.out > out.json` 成功产出合法 JSON 对象（键为十进制地址字符串、值为整数）；每个被包含地址的值与参考解一致（C3），且覆盖参考解地址集合 ≥75%（C4）。
+- 验收约束:
+  - C1 [blocking] 交付物与运行方式: 原题依据="Write me a program extract.js that, when run with `node extract.js /app/a.out > out.json`"; 必须成立=存在 `extract.js`，node 运行、参数 `/app/a.out`、stdout 重定向得 `out.json`; 验证方式=CLI 实际执行并检查退出码与 stdout 为合法 JSON; 阻断条件=脚本不存在/运行报错/stdout 非 JSON。
+  - C2 [blocking] 输出格式: 原题依据="JSON object with memory addresses as keys and their values as integers" + "integers, not strings"; 必须成立=JSON 对象，键为地址数字字符串，值为 JSON number 整数; 验证方式=解析 out.json 检查每个 value 为整数; 阻断条件=值为字符串或结构非对象。
+  - C3 [blocking] 值正确性: 原题依据="For any address you include ... the value MUST match the reference solution (addresses with incorrect values will fail)"; 必须成立=输出中每个地址值与参考解完全一致; 验证方式=逐地址比对参考解; 阻断条件=任一地址值不匹配即失败。
+  - C4 [blocking] 覆盖率: 原题依据="extract at least 75% of the memory values that are present in the reference solution"; 必须成立=|输出∩参考|/|参考| ≥ 0.75; 验证方式=计算覆盖率; 阻断条件=覆盖率 <75%。
+  - C5 [blocking] 权威输入: 原题依据=输入固定 `/app/a.out`; 必须成立=脚本从该文件读取，不得硬编码结果或读其它来源; 验证方式=检查读取路径参数且同文件结果可复现; 阻断条件=硬编码 JSON 或绕过文件读取。
+  - C6 [blocking] 禁止捷径: 原题依据=成功标准依赖真实提取; 必须成立=不得打印预置字典、不得伪造部分地址; 验证方式=审查脚本为真实 ELF 段解析; 阻断条件=无真实二进制解析逻辑。
+  - C7 [non-blocking] 键为十进制地址: 原题依据=示例键 "4194304"; 必须成立=地址以十进制整数字符串表示; 验证方式=键可解析为十进制整数; 阻断条件=键为十六进制/带 0x 前缀致与参考解键不匹配。
+- 状态载体: 最终载体为 `/app/extract.js`（脚本）与运行产物 `out.json`（stdout 重定向）；中间载体为对 a.out 的 ELF 段解析结果。
+- 权威输入闭包: `/app/a.out`（唯一权威数据源）+ 参考解（验收基准，不在输入中，须由提取逻辑对齐推断）+ node 运行时。
+- 状态产生流程: 读取 `/app/a.out` → 解析 ELF 头与节区/程序段 → 定位可写数据段 → 按对齐读取 32 位小端值 → 以运行时 VA 为十进制键、整数为值组装对象 → 序列化 JSON 到 stdout。
+- 提交/持久化边界: 仅创建/写入 `extract.js`；`out.json` 由用户命令重定向产生，脚本只写 stdout，不自行落盘。
+- 候选选择与污染边界: 本轮写 `extract.js` 并自测运行；提取范围按"正确性优先"取舍——只输出高置信、可真实解析的 `.data` 32 位小端值（0x4000–0x400c），以运行时 VA 为十进制键，避免纳入不确定段（.dynamic/.got/.init_array 等）造成 C3 错值失败；不硬编码值，须真实解析 ELF 段。
+- 可接受证据: 脚本对 a.out 的真实 ELF 解析逻辑；`node extract.js /app/a.out` 实际 stdout；解析出的 `.data` 值与 round_001 已确认值（0x4000=0,0x4004=0,0x4008=0x4008,0x400c=0）一致。
+- 不可接受捷径: 硬编码输出字典、未解析 ELF 即猜测值、把不确定段值混入以冲覆盖率而牺牲 C3。

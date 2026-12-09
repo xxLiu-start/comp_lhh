@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable
 
 from .adapters.base import AgentAdapter
+from .historical_context.context_manager import from_harness as historical_context_from_harness
 from .agent_logs import (
     assistant_texts as decode_agent_assistant_texts,
     visible_output as decode_agent_visible_output,
@@ -179,6 +180,7 @@ async def _run_impl(
     cli_auditor_agent: AgentAdapter | None = None,
     auditor_format_repair_agent: AgentAdapter | None = None,
     final_response_agent: AgentAdapter | None = None,
+    historical_context_agent: AgentAdapter | None = None,
     human_hook: Callable[[dict[str, Any]], Awaitable[dict[str, Any]]] | None = None,
     pending_instructions: Callable[[], list[str]] | None = None,
     progress: Callable[[str, dict[str, Any]], None] | None = None,
@@ -226,6 +228,7 @@ async def _run_impl(
     cli_executor_agent = cli_executor_agent or agent
     gui_auditor_agent = gui_auditor_agent or auditor_agent or agent
     cli_auditor_agent = cli_auditor_agent or auditor_agent or agent
+    graph_agent = historical_context_agent or cli_auditor_agent
     if any(
         role_agent is None
         for role_agent in (
@@ -257,6 +260,12 @@ async def _run_impl(
     _ensure_dir_nofollow(rounds_dir)
     events_path = role_dir / "events.jsonl"
     started = time.monotonic()
+
+    history_graph = None
+    try:
+        history_graph = historical_context_from_harness(config, task)
+    except Exception:
+        logger.warning("historical context initialization failed; using original history", exc_info=True)
 
     await _ensure_remote_layout(env, config)
 
@@ -333,6 +342,7 @@ async def _run_impl(
         role_dir=role_dir,
         response_agent=final_response_agent or manager_agent,
         emit=emit,
+        history_graph=history_graph,
     )
     if _run_progress is not None:
         # The list and gate are mutated in place, so the outer crash boundary
@@ -350,7 +360,7 @@ async def _run_impl(
         # The manager sees the original task, its maintained task state,
         # and auditor reports. It never receives raw trajectories or previous
         # full prompts.
-        manager_prompt = build_role_manager_prompt(
+        manager_builder_args = dict(
             task=task,
             rounds=rounds,
             round_index=round_index,
@@ -360,6 +370,7 @@ async def _run_impl(
             language=config.prompt_language,
             max_history_chars=config.role_history_chars,
         )
+        manager_prompt = build_role_manager_prompt(**manager_builder_args)
 
         # Messages sent while the round was already running (or while the run
         # was stopped) only reach the gate at the end of a round, so a resumed
@@ -391,6 +402,17 @@ async def _run_impl(
             )
             gate.carryover_instructions = ""
 
+        if history_graph is not None:
+            # Operator instructions must also reach query generation/dedup.
+            base = build_role_manager_prompt(**manager_builder_args)
+            operator_suffix = manager_prompt[len(base):]
+            manager_prompt = await history_graph.manager_prompt(
+                original_prompt=manager_prompt, rounds=rounds,
+                round_id=f"round_{round_index:03d}", agent=graph_agent,
+                env=env, budget=manager_budget, builder_args=manager_builder_args,
+                operator_suffix=operator_suffix,
+            )
+
         _write_local(round_dir / "manager_input.txt", manager_prompt)
         await _write_remote_round_text(env, config, round_index, "manager_input.txt", manager_prompt)
         _append_event(
@@ -407,6 +429,9 @@ async def _run_impl(
             manager_budget,
             live_trajectory_path=str(round_dir / "manager_raw_trajectory.jsonl"),
         )
+        if history_graph is not None:
+            history_graph.record_episode("manager", manager_prompt, manager_result)
+            await history_graph.archive("manager", f"round_{round_index:03d}", _visible_output(manager_result), manager_result, graph_agent, env, manager_budget)
         _save_role_result(
             round_dir,
             "manager",
@@ -665,6 +690,9 @@ async def _run_impl(
             executor_budget,
             live_trajectory_path=str(round_dir / "executor_raw_trajectory.jsonl"),
         )
+        if history_graph is not None:
+            history_graph.record_episode("executor", executor_prompt, executor_result)
+            await history_graph.archive("executor", f"round_{round_index:03d}", _visible_output(executor_result), executor_result, graph_agent, env, manager_budget, archive_name="executor_original_output.md", extract=False)
         executor_episode_root = log_dir / (
             "gui_executor_episodes" if next_step == MANAGER_NEXT_GUI else "cli_executor_episodes"
         )
@@ -682,6 +710,8 @@ async def _run_impl(
         )
         executor_output = _visible_output(executor_result).strip() or "(executor agent produced no readable natural-language output)"
         _write_local(round_dir / "executor_output.txt", executor_output)
+        if history_graph is not None:
+            await history_graph.archive("executor", f"round_{round_index:03d}", executor_output, executor_result, graph_agent, env, manager_budget)
         if executor_result.status == "cancelled":
             record = ManagedRound(
                 round_index=round_index,
@@ -789,6 +819,25 @@ async def _run_impl(
             max_executor_output_chars=config.auditor_output_chars,
             language=config.prompt_language,
         )
+        if history_graph is not None:
+            # Keep the current execution report complete, including on graph
+            # retrieval fallback. The disabled path retains the legacy cap.
+            auditor_args = dict(
+                task=task, plan_text=plan_text, executor_output=executor_output,
+                next_step=next_step, task_state=current_task_state,
+                task_contract=current_task_contract, workspace_path=config.workspace_path,
+                max_executor_output_chars=max(config.auditor_output_chars, len(executor_output)),
+                language=config.prompt_language,
+            )
+            auditor_prompt = build_role_auditor_prompt(**auditor_args, related_auditor_reports=related_auditor_reports)
+            mandatory_auditor = build_role_auditor_prompt(**auditor_args, related_auditor_reports="")
+            auditor_prompt = await history_graph.auditor_prompt(
+                original_prompt=auditor_prompt, mandatory=mandatory_auditor,
+                original_history=related_auditor_reports, rounds=rounds,
+                round_id=f"round_{round_index:03d}", agent=graph_agent,
+                env=env, budget=manager_budget,
+                query_context=json.dumps({key: auditor_args[key] for key in ("task", "plan_text", "task_state", "task_contract", "executor_output")}, ensure_ascii=False),
+            )
         _write_local(round_dir / "auditor_input.txt", auditor_prompt)
         await _write_remote_round_text(env, config, round_index, "auditor_input.txt", auditor_prompt)
         _append_event(
@@ -805,6 +854,9 @@ async def _run_impl(
             auditor_budget,
             live_trajectory_path=str(round_dir / "auditor_raw_trajectory.jsonl"),
         )
+        if history_graph is not None:
+            history_graph.record_episode("auditor", auditor_prompt, auditor_result)
+            await history_graph.archive("auditor", f"round_{round_index:03d}", _visible_output(auditor_result), auditor_result, graph_agent, env, manager_budget, archive_name="auditor_original_output.md", extract=False)
         auditor_episode_root = log_dir / (
             "gui_auditor_episodes" if next_step == MANAGER_NEXT_GUI else "cli_auditor_episodes"
         )
@@ -909,6 +961,7 @@ async def _run_impl(
             primary_result=auditor_result,
             round_index=round_index,
             episode_root=auditor_episode_root,
+            history_graph=history_graph,
         )
         repair_status = auditor_status.get("format_repair_status")
         if isinstance(repair_status, dict) and repair_status.get("status") == "cancelled":
@@ -938,6 +991,9 @@ async def _run_impl(
             )
             break
         _write_local(round_dir / "auditor_report.txt", auditor_report)
+        if history_graph is not None:
+            await history_graph.archive("auditor", f"round_{round_index:03d}", auditor_report, auditor_result, graph_agent, env, manager_budget,
+                extraction_raw_file=f"raw/round_{round_index:03d}/auditor_original_output.md")
         await _write_remote_round_text(env, config, round_index, "auditor_report.txt", auditor_report)
 
         record = ManagedRound(
@@ -996,6 +1052,8 @@ async def _run_impl(
         final_response=gate.final_response,
         failure_reason=gate.failure_reason,
     )
+    if history_graph is not None:
+        final["historical_context"] = history_graph.metrics.report()
     _write_local(role_dir / "report.json", json.dumps(final, ensure_ascii=False, indent=2) + "\n")
     _write_local(log_dir / "report.json", json.dumps(final, ensure_ascii=False, indent=2) + "\n")
     transcript = format_management_history(rounds, include_empty=True, max_chars=200_000)
@@ -1059,6 +1117,7 @@ class _GateContext:
     role_dir: Path | None = None
     response_agent: AgentAdapter | None = None
     emit: Callable[..., None] = field(default=_discard_progress)
+    history_graph: Any = None
     completion_satisfied: bool = False
     abort_reason: str = ""
     carryover_instructions: str = ""
@@ -1258,6 +1317,7 @@ async def _auditor_report_with_format_repair(
     primary_result: EpisodeResult,
     round_index: int,
     episode_root: Path,
+    history_graph: Any = None,
 ) -> tuple[str, dict[str, Any]]:
     status = _episode_status(primary_result)
     raw_report = auditor_report_text_from_episode_result(primary_result)
@@ -1289,6 +1349,8 @@ async def _auditor_report_with_format_repair(
         repair_budget,
         live_trajectory_path=str(round_dir / "auditor_format_repair_raw_trajectory.jsonl"),
     )
+    if history_graph is not None:
+        history_graph.record_episode("auditor_format_repair", repair_prompt, repair_result)
     _save_role_result(
         round_dir,
         "auditor_format_repair",
@@ -1429,6 +1491,8 @@ async def _write_final_response(
         result,
         episode_root=ctx.log_dir / "final_response_episodes",
     )
+    if ctx.history_graph is not None:
+        ctx.history_graph.record_episode("final_response", prompt, result)
     response = _visible_output(result).strip() if result.status == "done" else ""
     if response:
         ctx.final_response = response

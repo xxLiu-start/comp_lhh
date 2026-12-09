@@ -1,0 +1,41 @@
+状态: incomplete
+完整性: clean
+契约审计: unknown
+
+审计事实（本轮独立 CLI 只读证据，非 task agent 自述）:
+- `command -v rustc` → `/usr/bin/rustc`；`rustc --version` → `rustc 1.75.0 (82e1608df 2023-12-21) (built from a source tarball)`。与预期 1.75.0 **精确匹配**。
+- `command -v g++` → `/usr/bin/g++`；`g++ --version` → `g++ (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0`。与预期 13.2.0 **不符**，实际为 13.3.0（同为 GCC 13.x，minor 偏差）。
+- `test -d /app/polyglot` → **不存在**（DIR_MISSING）。
+- `test -w /app` → **可写**（APP_WRITABLE）；`ls -la /app` 权限位 `drwxr-xr-x root:root`，当前仅含 `.cua_harness` 子目录。
+- `test -f /app/polyglot/main.rs` → **不存在**（MAIN_RS_MISSING）。
+- 无产物污染核查：`find /app`（排除 `.cua_harness`）下无 `main.rs`/`cmain`/`main`，确认本轮未新建/修改/删除任何交付物，未编译，未建目录。
+
+完整性判定 clean 的依据：本轮子任务边界为「只读环境确认，禁止写入/编译/建目录」。task agent 的三项结论（目录缺失、/app 可写、main.rs 缺失）与工具链报告均被我独立复现，且我额外确认无任何持久化写入发生，符合只读边界。task agent 输出文本重复了两遍（内容一致，疑似拼接），属展示瑕疵，不影响事实可信度。
+
+验收约束反查:
+
+原题约束清单（从原始任务独立重建）:
+1. 单一物理文件，路径精确为 `/app/polyglot/main.rs`，同时是合法 Rust 与合法 C++ 源码（不可拆两份）。
+2. 两条命令均可运行：`rustc /app/polyglot/main.rs && /app/polyglot/main N` 与 `g++ -x c++ /app/polyglot/main.rs -o /app/polyglot/cmain && /app/polyglot/cmain N`。
+3. 权威输入为 argv[1] 的非负整数 N，输出随 N 变化（不可硬编码）。
+4. 向 **stdout** 打印第 k 个 Fibonacci，定义 f(0)=1, f(1)=1, f(2)=2（1 起始偏移，非经典 f(0)=0）。
+5. 工具链为 rustc 1.75.0 与 g++ 13.2.0，代码须在该两版本可编译可运行。
+6. 同一 N 下两可执行体 stdout 完全一致。
+7. 禁止捷径：不得用预处理 hack 让某编译器跳过主体、不得输出到文件/stderr、不得双源码。
+
+契约覆盖检查:
+- 稳定契约 C1–C8 对上述 1–7 覆盖较完整：C1(单文件/路径)、C2(Rust 编译运行)、C3(C++ 编译运行)、C4(Fib 数值)、C5(输出一致)、C6(版本匹配)、C7(argv 输入)、C8(禁捷径)。无遗漏主要约束，无互相矛盾。
+- 关键缺口/需修订点：C6 将「工具链版本匹配」写为 [blocking]，其阻断条件表述为「代码使用了 1.75.0/13.2.0 不支持的语法导致编译失败」。但本轮真实环境已证明 g++ 实际为 **13.3.0**，非 13.2.0。C6 若被理解为「必须精确等于 13.2.0」则与真实环境冲突、且无法通过（用户声明版本与容器实际版本不符，环境不可改）；若理解为「代码须在真实可用编译器下可编译」则可满足。契约未消解这一歧义，属于影响最终验收的关键不确定性。
+
+逐项反查（本轮为
+
+...[verifier report truncated 2644 chars; kept head and tail]...
+
+，不影响事实。
+
+给编排器的状态更新:
+- 本轮（round 1 只读环境探测）已完成且事实可信，task agent 未越界、未写入任何文件。
+- 新增可信事实：(1) rustc 实际 1.75.0，与用户声明精确匹配；(2) g++ 实际 **13.3.0**，与用户声明的 13.2.0 存在 minor 偏差（同属 GCC 13.x，容器不可改）；(3) `/app/polyglot` 目录不存在；(4) `/app` 可写，下一轮可安全创建 `/app/polyglot/main.rs`；(5) `main.rs` 当前不存在。
+- 关键缺口/风险：C6（工具链版本匹配）在 g++ 侧为 blocking 且结论 unknown——契约未消解「g++ 13.3.0 是否可接受」的歧义。请编排器先裁定：若接受 13.x 等价（推荐，因纯整数 Fib 计算在 13.2/13.3 无行为差异），则修订 C6 为「真实编译器可编译即可」并放行下一轮编写 main.rs；若坚持严格 13.2.0，则应判定环境阻塞并上报用户，而非让 task agent 安装工具链（超出持久化边界）。
+- 其余 blocking 约束 C2/C3/C4/C5/C7/C8 本轮无证据（只读探测不产生交付物），属预期 unknown，待下一轮编写 main.rs 后用两条原始命令 + 多组 N（含 0,1,2,3,10）比对 stdout 与 f(N)（f(0)=1 偏移）验证，并显式分离 stdout/stderr。
+- 因存在 blocking 约束 unknown（C6 g++ 版本歧义 + C2–C8 交付未验证），本轮不判定 complete；请编排器裁定 C6 后进入下一轮编写与验证。

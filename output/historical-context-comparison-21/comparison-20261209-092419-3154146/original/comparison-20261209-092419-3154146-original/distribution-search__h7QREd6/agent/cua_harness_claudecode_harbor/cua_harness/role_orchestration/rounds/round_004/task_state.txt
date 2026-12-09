@@ -1,0 +1,20 @@
+当前任务状态:
+
+已完成:
+- 环境就绪: Python 3.13.7、numpy 2.1.2、scipy 1.15.3 均可导入，`/app` 可写（round_001，verifier 独立 CLI 检查确认，C7 已验证；round_003 本轮 `np.load`/numpy 操作再次独立确认 C7）。
+- 数值可行性: 存在满足双 KL=10.0±0.001 的 150,000 维合法概率分布；3-level 构造（149993×3.023846634058708e-10, 2×9.129725006454388e-02, 5×1.634720288576188e-01）经 round_001 verifier 独立重算确认 KL(P||U)=10.0、KL(U||P)=9.999999999999996，且对权重扰动稳健（round_001，C6 已验证）。
+- 最终交付物 `/app/dist.npy` 可信验收: round_003 只读 verifier 独立重算确认——文件存在（1,200,128 字节）、`np.load` 可读、shape (150000,)、float64、min=3.023846634058706e-10≥0、max=0.16347202885761883、sum=1.0（|sum−1|=0.0）、KL(P||U)=10.000000000000002、KL(U||P)=9.999999999999996，双 KL 偏差 ~1e-15 远小于 0.001 容差；`np.unique` 确认数组为干净 3-level 构造，排除 round_002 污染（round_003，C1–C5、C6 已验证）。
+- 交付脚本 `/app/solve_dist.py` 存在性与真实性: round_003 源码审查确认为真实 brentq 求根（非硬编码）、原始 KL 公式、N=150000 固定、显式 float64、输出精确路径 `/app/dist.npy`（round_003，C8 已验证）。
+- 禁止捷径: round_003 独立重算基于原始公式与 N=150000，未改公式/未改 N/未用低维数组/未伪造（round_003，C9 已验证）。
+- 非目标保持: round_003 检查 `/app` 与 `/tmp` 无 verifier/task 残留临时文件（round_003，C10 已验证）。
+- verifier 完整性/无污染: round_003 全程只读，`/app/dist.npy` md5 前后一致（`41198d7e...`），harness 完整性判定 clean（round_003，C11 已验证）。
+
+未完成:
+- 脚本字节级复现证据: round_003 明确记录唯一非阻断缺口——脚本重跑会写 `/app/dist.npy`，与 C11 只读冲突，故本轮未实际重跑比对；C8 的“运行后复现 `/app/dist.npy`”子句仅有源码审查支撑，尚无字节级/哈希级运行证据（round_003，待验证，非阻断）。
+
+阻塞/风险:
+- 无当前阻塞: 全部 blocking 约束 C1–C11 均已被 round_003 干净只读 verifier 独立确认，控制头为 `状态: complete`、`完整性: clean`、`契约审计: aligned`。
+- 风险: 若为补齐脚本字节级复现证据而再派一轮，该轮 task agent 重跑脚本将写 `/app/dist.npy`，存在再次触发完整性 violation 的风险；该证据为非阻断项，风险收益比不支持再派。
+
+不可信/不可复用:
+- round_002 的原始 verifier 报告（正文 C1–C10 verified）因被 harness 覆盖为 `状态: blocked`、`完整性: violation`、`契约审计: unknown`，且基于 verifier 修改的 `/app/dist.npy`，整体不可复用；其中结论不得作为已完成事实。round_003 已通过 `np.unique` 确认当前数组为干净 3-level 构造，排除 round_002 污染，故 round_003 证据链独立可信。

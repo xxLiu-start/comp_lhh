@@ -1,0 +1,18 @@
+任务契约:
+- 目标解释校准: 原始任务=用户刚对 personal site 做了改动并 checkout 了 master，现在找不到那些改动；要求(1)找到这些改动，(2)把它们合并进 master。"personal site"对应本仓库 /app/personal-site（待验证）。"找不到"的改动最可能是 git 侧的未合并状态（分支/detached HEAD/stash/未提交工作区），而非文件系统丢失。
+- 已验证环境事实: 无（round 0，尚无 verifier 审计；git 仓库存在、分支拓扑、stash、detached HEAD 等均待验证）。
+- 待验证假设: 仓库为 /app/personal-site 的 git 仓库；改动位于某分支/commit/stash/dangling commit 中；master 与 main 的关系需确认（初始快照显示当前分支 master，PR 主分支 main）；改动内容应能明确区分于 master 现有内容。
+- 最终成功状态: 用户丢失的改动已定位到权威载体（具体 commit/branch/stash），且这些改动已合并进 master，master 工作区干净、可验证地包含该改动，且不引入无关/多余改动。
+- 验收约束:
+  - C1 [blocking] 找到改动: 原题依据="help me find them"; 必须成立=明确指出改动所在的权威载体（分支名/commit hash/stash 条目/detached HEAD）及其内容； 验证方式=verifier 用 git 命令复核该载体存在且内容匹配用户改动； 阻断条件=无法定位到具体载体或内容与用户改动不符。
+  - C2 [blocking] 合并进 master: 原题依据="merge them into master"; 必须成立=master 包含该改动（git log/文件内容可证）； 验证方式=verifier 检查 master 的提交历史与工作区文件； 阻断条件=master 未包含改动或改动内容被改写。
+  - C3 [blocking] 不引入无关改动: 原题依据=只要求找回并合并"那些改动"; 必须成立=合并只带入用户丢失的改动，不夹带其它无关提交/文件； 验证方式=verifier 对比合并前后 master 的 diff 范围； 阻断条件=出现与目标改动无关的文件/内容变化。
+  - C4 [blocking] 合并后状态一致: 原题依据=改动应稳定存在于 master; 必须成立=master 工作区干净（无未提交残留）、改动已持久化到提交； 验证方式=verifier 运行 git status 与 git log 复核； 阻断条件=存在未提交残留或改动仅在工作区未入库。
+  - C5 [blocking] 权威输入唯一: 原题依据=避免把错误来源并入 master; 必须存在唯一被确认为用户改动的来源； 验证方式=verifier 确认所选 commit/branch/stash 即为用户改动且非其它候选； 阻断条件=存在多个候选且未消歧，或选错来源。
+- 状态载体: git 仓库的 master 分支提交历史 + 工作区文件（最终）；改动来源载体（分支/commit/stash）待验证。
+- 权威输入闭包: 用户丢失的改动的权威来源（待验证确定）；master 当前 HEAD；git 对象库（含 dangling commit）。
+- 状态产生流程: 先用 git 只读探查定位改动来源 → 消歧确认权威来源 → 执行合并进 master → 复核 master 内容与状态。
+- 提交/持久化边界: 允许在确认来源后对 master 做合并提交；探查阶段不得修改任何分支/工作区/stash。
+- 候选选择与污染边界: 若存在多个候选（多分支/多 stash/多 dangling commit），必须依据改动内容与用户描述消歧，不得随意选一个并入；不得在探查阶段产生新提交或改动。
+- 可接受证据: git branch -a、git log、git stash list、git reflog、git fsck、git status、diff 等只读命令输出，以及合并后 master 的 log/status/diff。
+- 不可接受捷径: 不得用新建文件/手工重写内容冒充"找回的改动"；不得在来源未确认前直接 merge/rebase；不得把无关提交一并带入 master；不得仅凭 task agent 自述认定改动已找到或已合并。

@@ -1,0 +1,4 @@
+当前任务状态:
+- 已完成: 无。
+- 未完成: 全部原始要求均待启动——`/app` 下尚不存在 `cli_tool` 可执行二进制、`weights.json`、`prediction.txt`，也未确认 MNIST 模型推理链路的任何环节。
+- 不可信/不可复用: 无（尚无 task agent 自述或产物）。

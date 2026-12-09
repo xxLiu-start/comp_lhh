@@ -1,0 +1,11 @@
+当前任务状态:
+- 已完成: 无（尚无 verifier 审计证据）。
+- 未完成（待验证）:
+  - `portfolio_optimized.c` 中 `portfolio_risk_c` / `portfolio_return_c` 的 TODO 实现（待验证）。
+  - `portfolio_optimized.py` 中两个 wrapper 的 TODO 实现（当前为 `raise NotImplementedError`，待验证）。
+  - C 扩展通过 `python3 setup.py build_ext --inplace` 构建成功（待验证）。
+  - `python3 benchmark.py` 在 n=5000 与 n=8000 上正确性（1e-10 容差）与 ≥1.2x 加速通过（待验证）。
+- 阻塞/风险:
+  - 构建工具链（gcc、python3 开发头文件、numpy、setuptools）可用性未确认（待验证）。
+  - 关键数值风险：`setup.py` 使用 `-ffast-math`，可能破坏 1e-10 容差下的逐位一致性，需在实现/验证时重点关注（待验证）。
+- 不可信/不可复用: 无（无 task agent 自述）。

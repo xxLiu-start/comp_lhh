@@ -1,0 +1,19 @@
+当前任务状态:
+
+已完成:
+- 环境就绪: Python 3.13.7、numpy 2.1.2、scipy 1.15.3 均可导入，`/app` 可写（round_001，verifier 独立 CLI 检查确认，C7 已验证）。
+- 数值可行性: 存在满足双 KL=10.0±0.001 的 150,000 维合法概率分布；verifier 独立重算确认 3-level 构造（149993×3.023846634058708e-10, 2×9.129725006454388e-02, 5×1.634720288576188e-01）在 N=150000、原始 KL 公式下 KL(P||U)=10.0、KL(U||P)=9.999999999999996，且对权重扰动稳健（round_001，C6 已验证）。
+- 禁止捷径基线: round_001 可行性结论基于 verifier 独立重算，未改公式/未改 N/未用低维数组（round_001，C9 已验证）。
+- 非目标保持基线: round_001 未发现无关改动，临时写测试文件已清理无残留（round_001，C10 已验证）。
+
+未完成:
+- 最终交付物 `/app/dist.npy` 的可信验收证据: round_002 的原始 verifier 报告虽逐项给出 C1–C10 verified（shape (150000,)、float64、min=3.02e-10、sum=1.0、KL(P||U)=10.000000000000002、KL(U||P)=9.999999999999996、脚本 `/app/solve_dist.py` 重跑 md5 一致），但该轮控制头为 `状态: blocked`、`完整性: violation`、`契约审计: unknown`，且 harness 明确判定 verifier 窗口修改了 `/app/dist.npy` 且未确认恢复，任何基于 verifier 创建/修改文件的结论无效。因此 C1–C5、C8、C9、C10 的最终验收证据当前不可信，需由新一轮干净的 verifier 独立重算确认。
+- 求解/保存脚本 `/app/solve_dist.py` 的可信验收证据: 同上，round_002 因完整性 violation 不可复用，C8 待新一轮 verifier 验证。
+
+阻塞/风险:
+- 风险: round_002 完整性 violation 表明 verifier 在检查期间改动了工作区文件（`/app/dist.npy`），且 harness 未确认恢复；当前 `/app/dist.npy` 与 `/app/solve_dist.py` 的真实状态（是否存在、是否满足约束、是否被 verifier 污染）均不可信，必须重新独立验证。
+- 风险: 若当前 `/app/dist.npy` 已被 verifier 改动，task agent 不得直接沿用，需重新生成干净产物并落盘。
+
+不可信/不可复用:
+- round_002 的原始 verifier 报告（状态: complete / 完整性: clean / 契约审计: aligned 的正文）因被 harness 覆盖为 `状态: blocked`、`完整性: violation`、`契约审计: unknown`，且基于 verifier 修改的 `/app/dist.npy`，整体不可复用；其中 C1–C10 verified 结论不得作为已完成事实。
+- round_002 中 task agent 声称的 `/app/solve_dist.py`（brentq 真实求解、float64、重跑 md5 一致）未经干净 verifier 独立确认，待验证。

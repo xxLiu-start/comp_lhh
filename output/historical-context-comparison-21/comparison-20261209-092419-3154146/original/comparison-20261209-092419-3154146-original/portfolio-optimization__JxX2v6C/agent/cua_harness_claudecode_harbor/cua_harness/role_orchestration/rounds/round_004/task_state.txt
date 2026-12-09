@@ -1,0 +1,18 @@
+当前任务状态:
+- 已完成:
+  - 五个文件存在于 `/app` 且关键内容要点确认（round_002）：C 骨架 TODO 位于 `portfolio_optimized.c:24/26/36/38`，Python 骨架 TODO 位于 `portfolio_optimized.py:16/18/30/32`，模块名 `portfolio_optimized_c`。
+  - 权威输入闭包确认（round_002）：`generate_test_data(n)` 返回原生 Python 列表三元组、`random.seed(42)`；基线 risk 为"先 `temp=S*x`（逐行累加）再点积"，return 为顺序累加。
+  - benchmark 判定常量确认（round_002）：`tolerance=1e-10`、`test_sizes=[5000,8000]`、`required_speedup=1.2`、`time_function` 取 min。
+  - 编译选项确认（round_002）：`setup.py` 含 `-O3`、`-ffast-math`、`-funroll-loops`。
+  - 三非目标文件（baseline/setup/benchmark）未被修改（round_002）。
+  - 两骨架文件 TODO 已补全（round_003）：grep 无 `NotImplementedError`/`TODO`/占位 `0.0`；C `portfolio_risk_c` 严格镜像基线"先 `temp[i]=Σ_j S[i][j]*x[j]` 再 `risk_squared=Σ_i x[i]*temp[i]` 再 `sqrt`"，`portfolio_return_c` 为 `Σ_i x[i]*r[i]`；wrapper 用 `np.ascontiguousarray(..., float64)` 做列表→连续数组转换；py 文件 AST parse 通过。
+  - C1（补全）、C6 输入侧+定义侧、C7（非目标保持）、C8（wrapper 不绕过 C）在源码层面 verified（round_003）。
+- 未完成（待验证）:
+  - 构建工具链（gcc、python3 开发头文件、numpy、setuptools）可用性（round_002 列为缺口，round_003 未确认，待验证）。
+  - `python3 setup.py build_ext --inplace` 构建成功并生成 `portfolio_optimized_c*.so`（round_003 确认当前无 `.so` 产物，待验证）。
+  - `python3 benchmark.py` 在 n=5000/8000 上的实际 risk/return diff（<1e-10）、speedup（≥1.2x）、n=8000 无崩溃（round_003 明确排除，待验证）。
+- 阻塞/风险:
+  - 数值风险：`-ffast-math`（round_002/round_003 确认存在）下 GCC 可能对 C 内层累加向量化/重排，使 risk diff 逼近/超 1e-10；源码已做最优顺序控制（严格镜像基线），但最终数值一致性只能由构建后 benchmark 实测判定（round_003）。
+  - 性能风险：wrapper 每调用需把 n×n 的 Python list 转 numpy（n=8000 时 6400 万元素），转换开销可能侵蚀 1.2x 加速；需实测（round_003 列为风险）。
+  - 流程风险：round_001 探索过宽导致 verifier 超时（660s）；本轮构建+benchmark 命令应快速返回，避免长时间挂起。
+- 不可信/不可复用: round_001 未产出可信审计结论（状态 blocked、完整性 suspect、契约审计 unknown），其诊断不可复用；round_002 已独立重建全部文件事实，round_003 在其基础上补全源码并确认 C1/C6/C7/C8 源码侧，无冲突。

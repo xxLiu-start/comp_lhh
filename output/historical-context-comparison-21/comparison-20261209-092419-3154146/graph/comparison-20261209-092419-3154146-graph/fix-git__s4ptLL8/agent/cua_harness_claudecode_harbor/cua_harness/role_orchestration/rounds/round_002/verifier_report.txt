@@ -1,0 +1,32 @@
+状态: complete
+完整性: clean
+契约审计: aligned
+
+## 验收约束反查
+
+**原题约束清单**（从原始任务独立重建）:
+1. 找到用户丢失的改动（"help me find them"）——定位到权威载体（dangling commit）并证明内容即用户改动。
+2. 将这些改动合并进 master（"merge them into master"）——master 提交历史/文件内容可证。
+3. 不引入无关改动——只带入"那些改动"，不夹带 `b0d59cd`（contact.md）或其它提交。
+4. 合并后状态一致——master 工作区干净、改动已持久化入库。
+5. 权威输入唯一——多候选时消歧，不得选错来源。
+6. 非目标保持/禁止捷径——核实前不得盲目合并；不得手工重写内容冒充找回的改动；不得依赖 verifier 违规期间产生的 `.git/lost-found/` 文件。
+
+**契约覆盖检查**: 契约 C1–C5 与上述 1–5 一一对应，无遗漏、无弱化、无矛盾。C3 的"不含 `b0d59cd`/contact.md"边界与本轮候选消歧直接相关且已覆盖；C5 的"唯一来源"约束覆盖了权威输入闭包。契约未显式约束合并方式（merge vs cherry-pick），但原始任务只要求结果（master 含该改动），不构成缺口。契约完整。
+
+**逐项反查**:
+- **C1 找到改动**: 原题依据 "help me find them"；blocking。独立证据=本轮 `git show 650dba4` 确认其存在、作者 Test User、"Move to Stanford"、仅改 `_includes/about.md` + `_layouts/default.html`；`git diff 650dba4 master -- _includes/about.md` 与 `-- _layouts/default.html` 均为空，证明 master 当前内容即 `650dba4` 版本；reflog `HEAD@{2}: commit: Move to Stanford` 佐证 detached HEAD 提交后 checkout 的丢失机制。结论 **verified**。
+- **C2 合并进 master**: 原题依据 "merge them into master"；blocking。独立证据=`git grep "Postdoctoral Researcher at Stanford" master -- _includes/about.md` 命中（`I am a Postdoctoral Researcher at Stanford CS.`）；`git grep "Postdoc @ Stanford" master -- _layouts/default.html` 命中；`git merge-base --is-ancestor 650dba4 master` = YES；merge commit `ef43f5b` 父提交为 `d7d3e4b` + `650dba4`。结论 **verified**。
+- **C3 不引入无关改动**: 原题依据 只合并"那些改动"；blocking。独立证据=`git diff --name-status d7d3e4b master` 仅 `M _includes/about.md` 与 `M _layouts/default.html`；`git diff d7d3e4b master -- _includes/contact.md` 为空；`git merge-base --is-ancestor b0d59cd master` = NO（`b0d59cd` 仍被排除，fsck 中不再列为 dangling commit）。结论 **verified**。
+- **C4 合并后状态一致**: 原题依据 改动稳定存在；blocking。独立证据=`git status --porcelain` 仅 `?? .cua_harne
+
+...[verifier report truncated 3309 chars; kept head and tail]...
+
+fault.html:43）。
+  - 合并范围精确：`git diff --name-status d7d3e4b master` 仅上述 2 文件；contact.md（`b0d59cd`）无 diff，`b0d59cd` 仍被排除（ancestor=NO）。
+  - 工作区已跟踪文件干净（`git diff master --stat` 空）；仅存在未跟踪 `.cua_harness/`（harness 产物，非本轮或用户改动）。
+  - 合并前 task agent 已做只读核实（master HEAD、工作区、`650dba4` 可达、`b0d59cd` 排除）再写，符合"不得盲目合并"边界；冲突解决取 `650dba4` 版本而非手工重写。
+- **仍可信的中间状态**: round_001 正文的定位结论（`650dba4` 为唯一用户改动来源、`b0d59cd` 为旁支应排除、丢失机制=detached HEAD 提交后 checkout）本轮已升级为**已验证事实**（C1/C5 verified）。
+- **不可信产物（维持）**: `.git/lost-found/commit/` 下两个文件（650dba4、b0d59cd，round_001 verifier 违规产生）仍不可作为来源或证据；本轮未依赖，建议编排器后续可清理（非本轮职责）。
+- **缺口**: 无。原始任务两项要求（找到改动 + 合并进 master）均已满足并经独立证据验证。
+- **下一步建议**: 原始任务可判定完成。若编排器要求绝对干净工作区（连未跟踪 `.cua_harness/` 也不允许），需用户/harness 侧处理该目录——但它非本轮或用户改动，不应作为本轮阻断项。

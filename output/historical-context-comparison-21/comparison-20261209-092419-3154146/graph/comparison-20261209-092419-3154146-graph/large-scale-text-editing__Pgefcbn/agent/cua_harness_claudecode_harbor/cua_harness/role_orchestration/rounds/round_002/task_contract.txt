@@ -1,0 +1,31 @@
+任务契约:
+- 目标解释校准: 原始任务要求用“按键高效”的 Vim 宏把 /app/input.csv (约 100 万行) 精确转换成 /app/expected.csv。交付物是脚本 /app/apply_macros.vim,其内容只能由三类命令构成: (1) 每行一条的 `call setreg('a'|'b'|'c', "keystrokes")` 宏定义; (2) 宏执行 `:%normal! @a` / `:%normal! @b` / `:%normal! @c`; (3) 退出 `:wq` 或 `:x`。脚本必须能被 `vim -Nu NONE -n -Es /app/input.csv -S /app/apply_macros.vim` 无头运行,运行后 Vim 退出 0,且 input.csv 与 expected.csv 逐字节一致。宏内容允许基本 Vim 编辑按键与必要的 Ex 命令 (如 `:s/`),但禁止 Vimscript 函数、shell 逃逸、脚本语言。
+- 已验证环境事实 (均来自 round_001):
+  - /app/input.csv 与 /app/expected.csv 存在、可读,行数约 100 万。
+  - 转换语义: 每行 `a,b,c` (3 字段) → `C;B;A;OK` (字段逆序 + 第 3 字段转大写 + 追加 `;OK`)。
+  - 单条 `:%s/^\s*\(\S\+\)\s*,\s*\(\S\+\)\s*,\s*\(\S\+\)\s*$/\U\3;\2;\1\E;OK/ge` 在 100 行样本上精确匹配 expected。
+  - vim 支持 `-Nu NONE -n -Es ... -S ...` 无头运行。
+  - 宏内 `:s/` 在 `-Es` 模式必须带 `e` flag,否则退出码为 1。
+  - 权威输入哈希: input=`eeb4ec7a...`、expected=`3c532968...` (round_001 未篡改)。
+- 待验证假设:
+  - 全量 1M 行上该 `:s/` 正则 100% 匹配 (无异常行/空行/尾部换行差异导致不匹配)。
+  - 3 宏方案 (a=完整 :s/ 69 键,b、c 为任意不同无害按键,总计 < 200) 能在全量运行后达到逐字节一致且退出 0。
+  - 交付物 /app/apply_macros.vim 编写后满足 C1–C8。
+- 最终成功状态: /app/apply_macros.vim 存在且只含允许命令;无头运行后 Vim 退出 0;运行后 /app/input.csv 与 /app/expected.csv 逐字节一致 (byte-for-byte)。
+- 验收约束:
+  - C1 [blocking] 交付物存在且路径精确: 原题依据="Save your script as /app/apply_macros.vim"; 必须成立=/app/apply_macros.vim 文件存在; 验证方式=CLI 检查该路径存在且可读; 阻断条件=文件缺失或路径不符。
+  - C2 [blocking] 只含允许命令: 原题依据="must contain ONLY the following allowed commands"; 必须成立=文件每行只能是 `call setreg('a'/'b'/'c', "...")`、`:%normal! @a/@b/@c`、`:wq`/`:x` 之一,无其他任何行 (无注释、无空行以外的杂项、无 Vimscript 函数、无 shell 逃逸); 验证方式=CLI 逐行比对允许模式; 阻断条件=出现任何不允许的行或字符。
+  - C3 [blocking] 三个非空互异宏: 原题依据="Create three distinct, non-empty macros in registers a, b, c"; 必须成立=a、b、c 三个寄存器均被 setreg 赋非空内容,且三者互不相同 (distinct); 验证方式=CLI 解析 setreg 行确认三个非空且内容两两不同; 阻断条件=任一为空或内容重复。
+  - C4 [blocking] 总按键 < 200: 原题依据="< 200 total keystrokes"; 必须成立=三个宏字符串长度之和 < 200; 验证方式=CLI 统计 setreg 引号内字符总长; 阻断条件=总长 ≥ 200。
+  - C5 [blocking] 宏执行命令: 原题依据=":%normal! @a, :%normal! @b, :%normal! @c"; 必须成立=脚本包含对 a/b/c 的执行 (形式为 `:%normal! @x`); 验证方式=CLI 检查执行行存在; 阻断条件=缺少执行或形式不符。
+  - C6 [blocking] 无头运行退出 0: 原题依据="Vim exits 0 after running the script"; 必须成立=`vim -Nu NONE -n -Es /app/input.csv -S /app/apply_macros.vim` 返回退出码 0; 验证方式=CLI 运行并捕获 exit code; 阻断条件=非 0 退出或运行报错/挂起。注: 宏内 `:s/` 必须带 `e` flag (round_001 验证),否则退出 1。
+  - C7 [blocking] 逐字节一致: 原题依据="input.csv matches expected.csv byte-for-byte"; 必须成立=运行后 /app/input.csv 与 /app/expected.csv 的字节序列完全相同; 验证方式=CLI `cmp`/`diff`/哈希比对; 阻断条件=存在任何字节差异 (含尾部换行、编码、CRLF)。
+  - C8 [blocking] 禁止捷径: 原题依据="NO Vimscript functions, shell escapes, or scripting languages"; 必须成立=宏内与脚本内不使用 `system()`、`:!`、`execute()`、Python/Perl 等; 验证方式=CLI 扫描禁用 token; 阻断条件=出现任一禁用构造。
+  - C9 [blocking] 权威输入不可篡改: 原题依据=转换目标为精确匹配 expected.csv; 必须成立=只能修改 input.csv (通过 Vim 编辑),不得改动 expected.csv 或伪造比对; 验证方式=CLI 校验 expected.csv 在运行前后哈希不变 (round_001 基线 expected=`3c532968...`)、比对基于真实两文件; 阻断条件=expected.csv 被修改或比对被绕过。
+- 状态载体: 最终状态载体为 /app/apply_macros.vim (脚本) 与运行后被编辑的 /app/input.csv (数据)。权威参照为 /app/expected.csv。
+- 权威输入闭包: /app/input.csv (源数据)、/app/expected.csv (目标参照)、vim 无头运行环境。三者共同决定脚本内容;转换语义已由 round_001 从真实文件差异推出。
+- 状态产生流程: 探查环境 (round_001 完成) → 推导转换语义 (round_001 完成) → 编写仅含允许命令的 apply_macros.vim (本轮) → 无头运行 → 校验退出码与逐字节一致 (后续轮)。
+- 提交/持久化边界: 只允许创建/写入 /app/apply_macros.vim 与通过 Vim 编辑 /app/input.csv;不得改动 /app/expected.csv 或其他无关文件;不得用 shell 直接覆写 input.csv 来“达成”匹配 (必须经 Vim 宏)。
+- 候选选择与污染边界: 本轮唯一主目标是创建 /app/apply_macros.vim 并使其静态合规 (C1–C5, C8);不执行全量无头运行,不修改 input.csv;脚本内容必须基于 round_001 已验证的转换语义与 `e` flag 约束,不得凭空假设。
+- 可接受证据: CLI 产出的脚本存在性、逐行允许命令比对、setreg 解析 (三非空互异、总长 < 200)、禁用 token 扫描结果;以及 (后续轮) 无头运行退出码与 cmp/哈希比对。
+- 不可接受捷径: 直接用 sed/awk/shell 覆写 input.csv;修改 expected.csv;在脚本中塞入 Vimscript 函数或 shell 逃逸;用超过 3 个宏或 ≥ 200 按键;宏内 `:s/` 漏掉 `e` flag;跳过逐字节校验仅凭肉眼/行数判断一致。

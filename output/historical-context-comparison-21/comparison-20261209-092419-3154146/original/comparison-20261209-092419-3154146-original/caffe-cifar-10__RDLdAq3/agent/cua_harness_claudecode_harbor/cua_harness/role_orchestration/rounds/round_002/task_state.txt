@@ -1,0 +1,6 @@
+当前任务状态:
+- 已完成:
+  - 环境可行性探查子任务已执行完毕（round_001 只读检查），其单一目标（判断环境能否支撑克隆/构建/训练）已达成。
+  - 关键环境事实（round_001 独立命令输出确认）: `/app/caffe` 不存在；`g++`/`pkg-config`/`build-essential`/BLAS/LAPACK/protobuf/OpenCV/hdf5/boost/glog/gflags/`liblmdb-dev` 等构建依赖**全部缺失**（18 个 dpkg 包 MISSING，系统目录头文件/so 扫描为空）→ 当前**不具备构建条件**；Caffe 官方版本 tag 实为 **`1.0`**（commit `eeebdab16155d34ff8f5f42137da7df4d1c7eab0`），**不存在 `v1.0.0` tag**（已 `git ls-remote --tags` 确认）；CIFAR-10 数据准备脚本路径确认为 `data/cifar10/get_cifar10.sh`（下载 `cifar-10-binary.tar.gz`→`cifar-10-batches-bin`）+ `examples/cifar10/create_cifar10.sh`（`convert_cifar_data.bin` 转 **LMDB**，DBTYPE=lmdb）；`examples/cifar10/get_cifar10.sh` 为 404。
+- 未完成（全部待验证）: 克隆 BVLC Caffe 到 /app/caffe 并检出 tag `1.0`；CPU-only 构建出可运行 caffe 二进制；准备 CIFAR-10 LMDB 数据；以 max_iter=500 跑满训练；生成 /app/caffe/training_output.txt；产出 examples/cifar10/cifar10_quick_iter_500.caffemodel；test(100 iters) 精度满足 >45% 且 >= train-5%。
+- 不可信/不可复用: 无（round_001 为只读探查，无 task agent 自述需甄别）。

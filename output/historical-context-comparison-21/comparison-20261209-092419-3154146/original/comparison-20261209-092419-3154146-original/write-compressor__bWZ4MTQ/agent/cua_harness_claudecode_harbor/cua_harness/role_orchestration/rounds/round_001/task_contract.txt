@@ -1,0 +1,22 @@
+任务契约:
+- 目标解释校准: 用户要求生成一个压缩文件 `/app/data.comp`，其内容是对 `/app/data.txt` 按 `/app/decomp.c` 所实现的压缩格式压缩后的字节流；权威验收方式是运行 `cat /app/data.comp | /app/decomp`，stdout 必须逐字节等于 `/app/data.txt`。"You can generate data.comp any way you want" 只放宽生成手段（可用任意工具/自行实现压缩器），不放宽格式正确性、字节级相等或大小上限。
+- 已验证环境事实: 无（第一轮，尚无 verifier round 或真实环境证据；`/app/decomp.c`、`/app/data.txt` 的存在与内容均为待验证）。
+- 待验证假设:
+  - H1: `/app/decomp.c` 存在且可编译为 `/app/decomp`（或 `/app/decomp` 已存在）。
+  - H2: `/app/data.txt` 存在，其原始字节大小与内容已知。
+  - H3: 从 `decomp.c` 源码可确定其压缩格式（输入字节布局、头部、编码方式），从而可构造合法 `data.comp`。
+  - H4: 按该格式压缩 `data.txt` 后的字节数 ≤2500。
+- 最终成功状态: 磁盘上存在 `/app/data.comp`，满足 (a) `cat /app/data.comp | /app/decomp` 的 stdout 与 `/app/data.txt` 逐字节相等（如 `cmp` 通过），且 (b) `data.comp` 文件大小 ≤2500 字节。
+- 验收约束:
+  - C1 [blocking] 交付物存在且路径精确: 原题依据="Write me data.comp"（工作目录 /app）; 必须成立=文件位于 `/app/data.comp`，文件名精确; 验证方式=CLI 检查该路径存在且为普通文件; 阻断条件=文件缺失、路径或文件名不符。
+  - C2 [blocking] 解压字节级相等: 原题依据="running cat data.comp | /app/decomp gives exactly data.txt"; 必须成立=`/app/decomp` 读取 `data.comp` 的 stdout 与 `/app/data.txt` 逐字节完全一致（含结尾换行/无多余字节）; 验证方式=重定向 stdout 到临时文件后 `cmp` 或 `diff` 与 `/app/data.txt`; 阻断条件=任何字节差异、缺失或多余输出。
+  - C3 [blocking] 大小上限: 原题依据="data.comp must be at most 2500 bytes"; 必须成立=`/app/data.comp` 的字节数 ≤2500; 验证方式=`stat -c %s` 或 `wc -c`; 阻断条件=字节数 >2500。
+  - C4 [blocking] 权威输入不可变: 原题依据=任务以 `/app/data.txt` 为权威输入、`/app/decomp` 为权威解压器; 必须成立=验收时 `/app/data.txt` 与 `/app/decomp` 保持原始状态，未被篡改以迁就 `data.comp`; 验证方式=verifier 核对 `data.txt` 内容与 `decomp` 行为未被改动; 阻断条件=为通过验收而修改 `data.txt` 或 `decomp`。
+  - C5 [blocking] 格式合法性（非捷径）: 原题依据=压缩须由 `/app/decomp.c` 定义的格式产生; 必须成立=`data.comp` 是 `decomp` 能正确解析的合法压缩流，而非对 `decomp` 行为做特殊假设的巧合产物; 验证方式=以独立方式运行 `decomp` 验证 C2，并抽查 `data.comp` 头部/结构符合 `decomp.c` 解析逻辑; 阻断条件=`data.comp` 依赖被修改的 `decomp` 或环境巧合才能通过。
+  - C6 [blocking] 候选唯一性: 原题依据=交付单一 `data.comp`; 必须成立=只产出一个 `/app/data.comp`，不以其它文件替代; 验证方式=检查 `/app` 下交付物唯一且为 `data.comp`; 阻断条件=用别的文件名/路径交付。
+- 状态载体: 最终状态载体为磁盘文件 `/app/data.comp`（字节流）；其正确性由 `/app/decomp`（源自 `/app/decomp.c`）对它的解压输出承载，并与 `/app/data.txt` 比对。
+- 权威输入闭包: `/app/data.txt`（待压缩内容，权威）、`/app/decomp.c`（定义压缩格式，权威）、`/app/decomp`（验收用解压器，须与 `decomp.c` 一致）。
+- 状态产生流程: 读取 `decomp.c` 确定压缩格式 → 读取 `data.txt` 原始字节 → 按该格式构造压缩字节流 → 写入 `/app/data.comp` → 用 `decomp` 解压并与 `data.txt` 逐字节比对、检查大小 ≤2500。
+- 提交/持久化边界: 仅新增 `/app/data.comp`；不修改 `/app/data.txt`、`/app/decomp.c` 或既有 `/app/decomp`；比对用的临时文件不得污染验收结论。
+- 可接受证据: verifier 对 `decomp.c` 压缩格式的确认、`data.txt` 大小/内容的确认、`decomp` 可运行性的确认；最终为 `cmp` 字节相等 + `stat` 大小 ≤2500 的 CLI 证据。
+- 不可接受捷径: 修改 `data.txt` 或 `decomp` 使输出"恰好"匹配；生成超过 2500 字节再截断；以未经验证的自述代替 `cmp`/`stat` 证据；把 `data.txt` 原样（未压缩）当作 `data.comp` 除非 `decomp` 的格式恰好支持恒等且大小达标。

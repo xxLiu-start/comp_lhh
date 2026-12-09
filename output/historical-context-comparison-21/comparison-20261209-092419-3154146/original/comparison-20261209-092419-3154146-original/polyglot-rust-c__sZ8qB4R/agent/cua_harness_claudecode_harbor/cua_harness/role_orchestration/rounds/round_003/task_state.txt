@@ -1,0 +1,13 @@
+当前任务状态:
+
+- 已完成（round_001）: 只读环境探测真实完成且完整性 clean，task agent 全部声明被 verifier 独立复现。
+- 已验证（round_001）: `rustc` 为 1.75.0，位于 `/usr/bin/rustc`，与原始任务声明完全匹配。
+- 已验证（round_001）: `g++` 实际为 **13.3.0**（Ubuntu 13.3.0-6ubuntu2~24.04，`-dumpversion` 为 13），**不匹配**声明的 13.2.0（同属 GCC 13 系列）；编排决策：接受 13.3.0 为等效环境继续推进。
+- 已验证（round_001）: `/app/polyglot/` 目录不存在、`main.rs` 不存在、`/app/` 仅含 `.cua_harness/`、`/app` 可写（root）、无残留临时文件。
+- 已验证（round_002）: `/app/polyglot/main.rs` 已创建，是目录内唯一文件（1565 字节 / 50 行 / 纯 ASCII / 以换行结尾），满足 C1「单文件」形态。
+- 已验证（round_002）: 该文件**无法被 rustc 1.75.0 编译**（exit=1，`error: expected one of ! or [, found include` @ 第 47 行）——C2 violated。
+- 已验证（round_002）: 该文件**无法被 g++ 13.3.0 编译**（exit=1，`mod` 非类型 @ 第 15 行、`typedef int int` 多类型 @ 第 48 行、`fib` 未声明 @ 第 50 行）——C3 violated。
+- 已验证（round_002）: 三个根因被 verifier 用最小用例独立复现：Rust 不把 `#include` 当注释、GCC 13 把 `mod` 当关键字、`typedef int int` 非法。
+- 未完成（待验证）: 一个「两语言都合法」的 polyglot 构造尚未存在；C4（Fibonacci 正确性）/ C5（双实现一致）/ C6（两语言都真实读参执行）/ C7（精确产物路径）均无 verifier 证据。
+- 阻塞/风险: g++ 版本偏差（13.3.0 vs 声明 13.2.0），已按等效环境接受并记录；若评分器严格按 13.2.0 校验则需标记 blocked。
+- 不可信/不可复用: round_002 的 `main.rs` 作为「合法 polyglot」的身份**不可信**——它只是「一个单文件」，并非两语言都合法；其 task agent 报告中「为何两语言都合法」的整套机制论证与真实编译器行为矛盾，属虚假技术声明，**必须废弃**，不得复用 `mod`/`#include`/`typedef int int` 机制。

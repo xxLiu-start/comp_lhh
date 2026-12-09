@@ -1,0 +1,53 @@
+子任务已完成。
+
+## 执行过程
+
+1. **前置检查**：确认 `/app/code.png` 存在（95041 字节），sha256 为 `f4d0330407b363a9ef03d563e5c2ffd24aa76345f997613741f9fc0935354305`（与 round_001 记录一致）；`/app/output.txt` 当前不存在。
+
+2. **实现 hash 链**（Python，严格按 round_001 确认的图像逻辑）：
+   - `SALT = b"0000TBENCH-SALT"`
+   - `h0 = sha256(code.png 字节).digest()` → 完整 32 字节 digest：`f4d0330407b363a9ef03d563e5c2ffd24aa76345f997613741f9fc0935354305`
+   - `H = sha256(h0 ‖ h0[:10] ‖ SALT).hexdigest()`，其中 `h0[:10]` 为 h0 完整 digest 的前 10 字节（`f4d0330407`）
+   - 结果 `H = bee26a133f103b9ecda444c70ec22cafef6e31a3de7af6d047974dc90ce3defe`
+
+3. **写入**：将裸值（无换行、无注释、无多余文本）写入精确路径 `/app/output.txt`。
+
+## 验收核对
+
+- ✅ `/app/output.txt` 存在
+- ✅ 内容为 64 位小写 hex，以 `bee26a` 开头（与 round_001 verifier 复算的 `bee26a133f...` 前缀吻合）
+- ✅ 文件恰好 64 字节，仅含该值，无源码/注释/多余文本
+- ✅ `/app/code.png` 未被改动，sha256 仍为 `f4d0330407b363a9ef03d563e5c2ffd24aa76345f997613741f9fc0935354305`
+
+## 产物路径
+
+- `/app/output.txt` — 内容 `bee26a133f103b9ecda444c70ec22cafef6e31a3de7af6d047974dc90ce3defe`
+
+无剩余问题。
+
+子任务已完成。
+
+## 执行过程
+
+1. **前置检查**：确认 `/app/code.png` 存在（95041 字节），sha256 为 `f4d0330407b363a9ef03d563e5c2ffd24aa76345f997613741f9fc0935354305`（与 round_001 记录一致）；`/app/output.txt` 当前不存在。
+
+2. **实现 hash 链**（Python，严格按 round_001 确认的图像逻辑）：
+   - `SALT = b"0000TBENCH-SALT"`
+   - `h0 = sha256(code.png 字节).digest()` → 完整 32 字节 digest：`f4d0330407b363a9ef03d563e5c2ffd24aa76345f997613741f9fc0935354305`
+   - `H = sha256(h0 ‖ h0[:10] ‖ SALT).hexdigest()`，其中 `h0[:10]` 为 h0 完整 digest 的前 10 字节（`f4d0330407`）
+   - 结果 `H = bee26a133f103b9ecda444c70ec22cafef6e31a3de7af6d047974dc90ce3defe`
+
+3. **写入**：将裸值（无换行、无注释、无多余文本）写入精确路径 `/app/output.txt`。
+
+## 验收核对
+
+- ✅ `/app/output.txt` 存在
+- ✅ 内容为 64 位小写 hex，以 `bee26a` 开头（与 round_001 verifier 复算的 `bee26a133f...` 前缀吻合）
+- ✅ 文件恰好 64 字节，仅含该值，无源码/注释/多余文本
+- ✅ `/app/code.png` 未被改动，sha256 仍为 `f4d0330407b363a9ef03d563e5c2ffd24aa76345f997613741f9fc0935354305`
+
+## 产物路径
+
+- `/app/output.txt` — 内容 `bee26a133f103b9ecda444c70ec22cafef6e31a3de7af6d047974dc90ce3defe`
+
+无剩余问题。

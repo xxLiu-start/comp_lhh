@@ -1,0 +1,135 @@
+本轮子任务已完成。以下是真实执行过程与核验结论。
+
+## 执行过程
+
+1. 先核对 `/app` 下的关键文件，确认判定逻辑与边界：
+   - `benchmark.py`：`test_sizes = [5000, 8000]`，`tolerance = 1e-10` 且判定为严格 `risk_diff < tolerance` / `return_diff < tolerance`；`speedup = python_time / c_time`，要求 `>= 1.2`；`time_function` 跑 3 次取 `min`。
+   - `portfolio_baseline.py`：`generate_test_data` 中 `random.seed(42)`，数据可复现。
+   - `setup.py`：编译参数含 `-O3 -ffast-math -funroll-loops`（`-ffast-math` 精度风险来源，本轮只核对不修改）。
+   - `portfolio_optimized.py`：wrapper 用 `np.ascontiguousarray(..., float64)` 后调用 `portfolio_optimized_c`。
+2. 验证扩展可 import：`python3 -c "import portfolio_optimized_c"` → OK（numpy 2.3.2），与 round_002 已验证状态一致。
+3. 在 `/app` 下运行 `python3 benchmark.py`（完整跑完 5000 与 8000 两个规模，进程正常退出，exit code 0，无崩溃/超时）。第一次运行总耗时约 72 秒（`real 1m12.459s`）；为留存原始证据，第二次运行并将 stdout 重定向保存到 `/tmp/benchmark_run.log`。
+
+## 真实运行输出（原始，来自 `/tmp/benchmark_run.log`）
+
+```
+Portfolio Optimization Benchmark
+========================================
+
+Testing portfolio size: 5000 assets
+------------------------------
+Python baseline time: 2396.8 ms
+Risk - Python: 0.022532625110, C: 0.022532625110, diff: 3.47e-18
+Return - Python: 0.100448895074, C: 0.100448895074, diff: 5.55e-17
+Correctness test PASSED
+C optimized time: 1555.3 ms
+Speedup: 1.5x
+Performance requirement met! (1.5x >= 1.2x)
+
+Testing portfolio size: 8000 assets
+------------------------------
+Python baseline time: 7051.3 ms
+Risk - Python: 0.022465880336, C: 0.022465880336, diff: 6.94e-18
+Return - Python: 0.099218237386, C: 0.099218237386, diff: 3.33e-16
+Correctness test PASSED
+C optimized time: 3478.0 ms
+Speedup: 2.0x
+Performance requirement met! (2.0x >= 1.2x)
+
+========================================
+BENCHMARK SUMMARY
+========================================
+ALL TESTS PASSED!
+```
+
+第一次运行的数值（供对照，speedup 略有抖动）：5000 → risk_diff 3.47e-18、return_diff 5.55e-17、python 2450.7ms / c 1513.7ms / speedup 1.6x；8000 → risk_diff 6.94e-18、return_diff 3.33e-16、python 6770.4ms / c 3975.9ms / speedup 1.7x。两次运行的 diff 数值完全一致（seed=42 数据可复现），仅时间/speedup 有正常波动。
+
+## 三项权威判定
+
+**C3（C 相对 baseline 逐值差异严格 `< 1e-10`）— PASS**
+- 5000：risk_diff = 3.47e-18 < 1e-10；return_diff = 5.55e-17 < 1e-10
+- 8000：risk_diff = 6.94e-18 < 1e-10；return_diff = 3.33e-16 < 1e-10
+- 两个规模、四项差异全部满足严格 `< 1e-10`。尽管编译带 `-ffast-math`，本次大规模实测未出现超差（diff 均在 1e-16 量级）。
+
+**C4（`speedup = python_time/c_time` 在 5000 与 8000 下均 `>= 1.2`）— PASS**
+- 5000：speedup ≈ 1.5x（第一次 1.6x）>= 1.2
+- 8000：speedup ≈ 2.0x（第一次 1.7x）>= 1.2
+- 两个规模均满足 `>= 1.2`，且跨两次运行稳定在 1.5x–2.0x 区间。
+
+**C5（8000 资产规模可正确运行、无崩溃/超时且数值一致）— PASS**
+- 8000 规模完整跑完，进程 exit code 0，无异常、无超时中断（8000 的 python baseline 约 7s、C 约 3.5s，均在正常范围）。
+- 数值一致：8000 的 risk/return diff 为 6.94e-18 / 3.33e-16，满足 `< 1e-10`。
+
+## 产物与状态
+
+- 原始运行输出证据：`/tmp/benchmark_run.log`（第二次运行，含 exit code 0）。
+- 未修改任何文件：`setup.py`、`benchmark.py`、`portfolio_baseline.py`、`portfolio_optimized.c`、`portfolio_optimized.py` 均保持原样，未重新构建。
+- 剩余问题：无。C3/C4/C5 三项均 pass，`-ffast-math` 在 5000/8000 大规模下未触发精度超差，本轮无需进入下一轮的精度对齐（累加次序/Kahan）子任务。
+
+本轮子任务已完成。以下是真实执行过程与核验结论。
+
+## 执行过程
+
+1. 先核对 `/app` 下的关键文件，确认判定逻辑与边界：
+   - `benchmark.py`：`test_sizes = [5000, 8000]`，`tolerance = 1e-10` 且判定为严格 `risk_diff < tolerance` / `return_diff < tolerance`；`speedup = python_time / c_time`，要求 `>= 1.2`；`time_function` 跑 3 次取 `min`。
+   - `portfolio_baseline.py`：`generate_test_data` 中 `random.seed(42)`，数据可复现。
+   - `setup.py`：编译参数含 `-O3 -ffast-math -funroll-loops`（`-ffast-math` 精度风险来源，本轮只核对不修改）。
+   - `portfolio_optimized.py`：wrapper 用 `np.ascontiguousarray(..., float64)` 后调用 `portfolio_optimized_c`。
+2. 验证扩展可 import：`python3 -c "import portfolio_optimized_c"` → OK（numpy 2.3.2），与 round_002 已验证状态一致。
+3. 在 `/app` 下运行 `python3 benchmark.py`（完整跑完 5000 与 8000 两个规模，进程正常退出，exit code 0，无崩溃/超时）。第一次运行总耗时约 72 秒（`real 1m12.459s`）；为留存原始证据，第二次运行并将 stdout 重定向保存到 `/tmp/benchmark_run.log`。
+
+## 真实运行输出（原始，来自 `/tmp/benchmark_run.log`）
+
+```
+Portfolio Optimization Benchmark
+========================================
+
+Testing portfolio size: 5000 assets
+------------------------------
+Python baseline time: 2396.8 ms
+Risk - Python: 0.022532625110, C: 0.022532625110, diff: 3.47e-18
+Return - Python: 0.100448895074, C: 0.100448895074, diff: 5.55e-17
+Correctness test PASSED
+C optimized time: 1555.3 ms
+Speedup: 1.5x
+Performance requirement met! (1.5x >= 1.2x)
+
+Testing portfolio size: 8000 assets
+------------------------------
+Python baseline time: 7051.3 ms
+Risk - Python: 0.022465880336, C: 0.022465880336, diff: 6.94e-18
+Return - Python: 0.099218237386, C: 0.099218237386, diff: 3.33e-16
+Correctness test PASSED
+C optimized time: 3478.0 ms
+Speedup: 2.0x
+Performance requirement met! (2.0x >= 1.2x)
+
+========================================
+BENCHMARK SUMMARY
+========================================
+ALL TESTS PASSED!
+```
+
+第一次运行的数值（供对照，speedup 略有抖动）：5000 → risk_diff 3.47e-18、return_diff 5.55e-17、python 2450.7ms / c 1513.7ms / speedup 1.6x；8000 → risk_diff 6.94e-18、return_diff 3.33e-16、python 6770.4ms / c 3975.9ms / speedup 1.7x。两次运行的 diff 数值完全一致（seed=42 数据可复现），仅时间/speedup 有正常波动。
+
+## 三项权威判定
+
+**C3（C 相对 baseline 逐值差异严格 `< 1e-10`）— PASS**
+- 5000：risk_diff = 3.47e-18 < 1e-10；return_diff = 5.55e-17 < 1e-10
+- 8000：risk_diff = 6.94e-18 < 1e-10；return_diff = 3.33e-16 < 1e-10
+- 两个规模、四项差异全部满足严格 `< 1e-10`。尽管编译带 `-ffast-math`，本次大规模实测未出现超差（diff 均在 1e-16 量级）。
+
+**C4（`speedup = python_time/c_time` 在 5000 与 8000 下均 `>= 1.2`）— PASS**
+- 5000：speedup ≈ 1.5x（第一次 1.6x）>= 1.2
+- 8000：speedup ≈ 2.0x（第一次 1.7x）>= 1.2
+- 两个规模均满足 `>= 1.2`，且跨两次运行稳定在 1.5x–2.0x 区间。
+
+**C5（8000 资产规模可正确运行、无崩溃/超时且数值一致）— PASS**
+- 8000 规模完整跑完，进程 exit code 0，无异常、无超时中断（8000 的 python baseline 约 7s、C 约 3.5s，均在正常范围）。
+- 数值一致：8000 的 risk/return diff 为 6.94e-18 / 3.33e-16，满足 `< 1e-10`。
+
+## 产物与状态
+
+- 原始运行输出证据：`/tmp/benchmark_run.log`（第二次运行，含 exit code 0）。
+- 未修改任何文件：`setup.py`、`benchmark.py`、`portfolio_baseline.py`、`portfolio_optimized.c`、`portfolio_optimized.py` 均保持原样，未重新构建。
+- 剩余问题：无。C3/C4/C5 三项均 pass，`-ffast-math` 在 5000/8000 大规模下未触发精度超差，本轮无需进入下一轮的精度对齐（累加次序/Kahan）子任务。

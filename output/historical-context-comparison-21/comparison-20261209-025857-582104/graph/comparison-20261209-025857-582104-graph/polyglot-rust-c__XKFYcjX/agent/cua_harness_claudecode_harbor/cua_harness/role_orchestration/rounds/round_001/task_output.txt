@@ -1,0 +1,61 @@
+环境基线探查完成。以下为四项事实的真实证据：
+
+## 1. `/app/polyglot` 目录存在性
+**不存在。**
+- 命令：`ls -la /app/polyglot`
+- 输出：`ls: cannot access '/app/polyglot': No such file or directory`（exit code 2）
+- 佐证：`ls -la /app/` 显示 `/app` 下仅有一个 `.cua_harness` 目录，没有 `polyglot`。
+
+## 2. `main.rs` 存在性与内容
+**不适用（N/A）。** 由于 `/app/polyglot` 目录本身不存在，其中的 `main.rs` 自然也不存在，无内容可报告。
+
+## 3. `rustc` 版本
+**rustc 1.75.0**
+- 命令：`rustc --version`（exit code 0）
+- 输出：`rustc 1.75.0 (82e1608df 2023-12-21) (built from a source tarball)`
+
+## 4. `g++` 版本
+**g++ 13.3.0**
+- 命令：`g++ --version`（exit code 0）
+- 输出：`g++ (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0`（Free Software Foundation, 2023）
+
+---
+
+## 执行过程与边界遵守说明
+- 本轮仅执行了只读查询：`ls`（目录检查）与两个 `--version`（编译器版本查询）。
+- **未创建、未修改、未删除任何文件**；**未运行任何编译命令**；未编写 `main.rs`。
+- 无产物路径（本轮为纯探查，不生成文件）。
+
+## 剩余问题 / 需编排器注意
+- 基线显示 `/app/polyglot` 尚不存在。若后续轮次需要在该目录下交付 `main.rs`，届时才涉及创建目录与文件——这属于后续交付轮，不在本轮边界内。本轮已如实报告"目录不存在"这一事实，未越界代为创建。
+
+环境基线探查完成。以下为四项事实的真实证据：
+
+## 1. `/app/polyglot` 目录存在性
+**不存在。**
+- 命令：`ls -la /app/polyglot`
+- 输出：`ls: cannot access '/app/polyglot': No such file or directory`（exit code 2）
+- 佐证：`ls -la /app/` 显示 `/app` 下仅有一个 `.cua_harness` 目录，没有 `polyglot`。
+
+## 2. `main.rs` 存在性与内容
+**不适用（N/A）。** 由于 `/app/polyglot` 目录本身不存在，其中的 `main.rs` 自然也不存在，无内容可报告。
+
+## 3. `rustc` 版本
+**rustc 1.75.0**
+- 命令：`rustc --version`（exit code 0）
+- 输出：`rustc 1.75.0 (82e1608df 2023-12-21) (built from a source tarball)`
+
+## 4. `g++` 版本
+**g++ 13.3.0**
+- 命令：`g++ --version`（exit code 0）
+- 输出：`g++ (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0`（Free Software Foundation, 2023）
+
+---
+
+## 执行过程与边界遵守说明
+- 本轮仅执行了只读查询：`ls`（目录检查）与两个 `--version`（编译器版本查询）。
+- **未创建、未修改、未删除任何文件**；**未运行任何编译命令**；未编写 `main.rs`。
+- 无产物路径（本轮为纯探查，不生成文件）。
+
+## 剩余问题 / 需编排器注意
+- 基线显示 `/app/polyglot` 尚不存在。若后续轮次需要在该目录下交付 `main.rs`，届时才涉及创建目录与文件——这属于后续交付轮，不在本轮边界内。本轮已如实报告"目录不存在"这一事实，未越界代为创建。

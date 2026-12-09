@@ -1,0 +1,19 @@
+当前任务状态:
+- 已完成:
+  - 五个文件存在于 `/app` 且关键内容要点确认（round_002）：C 骨架 TODO 位于 `portfolio_optimized.c:24/26/36/38`，Python 骨架 TODO 位于 `portfolio_optimized.py:16/18/30/32`，模块名 `portfolio_optimized_c`。
+  - 权威输入闭包确认（round_002）：`generate_test_data(n)` 返回原生 Python 列表三元组、`random.seed(42)`；基线 risk 为"先 `temp=S*x`（逐行累加）再点积"，return 为顺序累加。
+  - benchmark 判定常量确认（round_002）：`tolerance=1e-10`、`test_sizes=[5000,8000]`、`required_speedup=1.2`、`time_function` 取 min。
+  - 编译选项确认（round_002）：`setup.py` 含 `-O3`、`-ffast-math`、`-funroll-loops`。
+  - 三非目标文件（baseline/setup/benchmark）未被修改（round_002 + round_003 + round_004 mtime 原始时间戳 2025-10-24）。
+  - 两骨架文件 TODO 已补全（round_003）：grep 无 `NotImplementedError`/`TODO`/占位 `0.0`；C `portfolio_risk_c` 严格镜像基线求和顺序，`portfolio_return_c` 为 `Σ_i x[i]*r[i]`；wrapper 用 `np.ascontiguousarray(..., float64)` 做列表→连续数组转换；py 文件 AST parse 通过。
+  - C1（补全）、C6 输入侧+定义侧、C7（非目标保持）、C8（wrapper 不绕过 C）在源码层面 verified（round_003）。
+  - 构建工具链可用（round_004）：gcc 12.2.0、Python 3.13.7、`Python.h` 存在、numpy 2.3.2、setuptools 78.1.1 全部可用。
+  - C5（构建）verified（round_004）：`python3 setup.py build_ext --inplace` 成功，`.so` 产物 `/app/portfolio_optimized_c.cpython-313-x86_64-linux-gnu.so`（35648 字节）存在且 `import portfolio_optimized_c` 成功。
+  - C2（正确性）verified（round_004）：独立运行 benchmark，n=5000 risk diff=1.39e-17/return diff=5.55e-17、n=8000 risk diff=1.73e-17/return diff=3.33e-16，均 < 1e-10，两处 `Correctness test PASSED`。
+  - C3（性能）verified（round_004）：n=5000 speedup=1.6x、n=8000 speedup=1.7x，均 ≥1.2x。
+  - C4（规模）verified（round_004）：n=8000 正常跑完无崩溃/越界。
+  - C8（禁捷径）verified（round_004）：`.so` 含真实 C 符号，wrapper 仅转换+委托，未用 numpy 冒充 C。
+  - 最终成功状态达成（round_004）：`python3 benchmark.py` 独立运行输出 `ALL TESTS PASSED!`。
+- 未完成（待验证）: 无。C1–C8 全部验收约束已由 round_004 独立 CLI 证据 verified。
+- 阻塞/风险: 无阻断约束。round_004 三行控制头为 `状态: complete`、`完整性: clean`、`契约审计: aligned`，且明确"除非消除非阻塞编译警告或额外加固，本任务在 CLI 可检查范围内已达成最终交付"。
+- 不可信/不可复用: round_001 未产出可信审计结论（状态 blocked、完整性 suspect、契约审计 unknown），其诊断不可复用；round_002/003/004 独立重建并确认全部事实，无冲突。

@@ -1,0 +1,202 @@
+{
+    "id": "ab81a305-8409-4ac6-8e3f-5aed9e1e7006",
+    "task_name": "tune-mjcf",
+    "trial_name": "tune-mjcf__Jndxcdc",
+    "trial_uri": "file:///data0/liuxule/project/LHH/llh/LongHorizon-Harness/output/historical-context-comparison-21/comparison-20261209-092419-3154146/graph/comparison-20261209-092419-3154146-graph/tune-mjcf__Jndxcdc",
+    "task_id": {
+        "path": "/data0/liuxule/project/LHH/LongHorizon-Harness/eval/TB-harness/datasets/a-evolve-tb20-harbor/tune-mjcf"
+    },
+    "source": "a-evolve-tb20-harbor",
+    "task_checksum": "e9bf1082ec36032c4de20fed1d7d2b3b1aebbb2b036ae24b7479e655398e587f",
+    "config": {
+        "task": {
+            "path": "/data0/liuxule/project/LHH/LongHorizon-Harness/eval/TB-harness/datasets/a-evolve-tb20-harbor/tune-mjcf",
+            "git_url": null,
+            "git_commit_id": null,
+            "name": null,
+            "ref": null,
+            "overwrite": false,
+            "download_dir": null,
+            "source": "a-evolve-tb20-harbor"
+        },
+        "trial_name": "tune-mjcf__Jndxcdc",
+        "trials_dir": "/data0/liuxule/project/LHH/llh/LongHorizon-Harness/output/historical-context-comparison-21/comparison-20261209-092419-3154146/graph/comparison-20261209-092419-3154146-graph",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": null,
+            "import_path": "historical_context_harbor_agent:GraphHistoricalHarborAgent",
+            "model_name": "/data0/liuxule/project/models/Qwen3.8-27B",
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": 18000.0,
+            "max_timeout_sec": null,
+            "extra_allowed_hosts": [
+                "172.17.0.1"
+            ],
+            "include_logs": [
+                "cua_harness_claudecode_harbor/**"
+            ],
+            "kwargs": {
+                "harness_model": "/data0/liuxule/project/models/Qwen3.8-27B",
+                "verifier_model": "/data0/liuxule/project/models/Qwen3.8-27B",
+                "max_rounds": 25,
+                "episode_timeout_sec": 4200,
+                "cli_task_timeout_sec": 1800,
+                "orchestrator_timeout_sec": 600,
+                "verifier_timeout_sec": 600,
+                "max_turns": 200,
+                "orchestrator_max_turns": 200,
+                "verifier_max_turns": 200,
+                "max_tokens": 65536,
+                "temperature": 0.6,
+                "top_p": 0.95,
+                "top_k": 20,
+                "llm_call_kwargs": {
+                    "extra_body": {
+                        "thinking": {
+                            "type": "disabled"
+                        },
+                        "chat_template_kwargs": {
+                            "enable_thinking": false
+                        }
+                    }
+                },
+                "dashscope_wait_timeout_sec": 90,
+                "historical_context_options": {
+                    "enabled": true,
+                    "root": "/data0/liuxule/project/LHH/llh/LongHorizon-Harness/runtime/historical_context",
+                    "maintenance": true,
+                    "retrieval": true,
+                    "manager": true,
+                    "auditor": true,
+                    "max_expansion_depth": 2,
+                    "default_expansion_depth": 1,
+                    "max_candidates": 48,
+                    "max_anchors": 64,
+                    "manager_budget": "auto",
+                    "auditor_budget": "auto",
+                    "context_window": null,
+                    "output_reserve": 4096,
+                    "retrieval_failure": "original_history",
+                    "maintenance_timeout_seconds": 60,
+                    "retrieval_timeout_seconds": 30,
+                    "graph_max_output_tokens": 4096
+                },
+                "historical_context_benchmark": "terminal-bench-2.0-inspect",
+                "historical_context_exclude_graph_time": true,
+                "offline_claude_binary": true,
+                "verifier_system_root": "/data0/liuxule/project/LHH/LongHorizon-Harness/.cache/verifier-runtime-095"
+            },
+            "env": {
+                "ANTHROPIC_API_KEY": "${ANTHROPIC_API_KEY:-local}",
+                "ANTHROPIC_BASE_URL": "${ANTHROPIC_BASE_URL}",
+                "CUA_HARNESS_CLAUDE_CODE_VERSION": "${CLAUDE_CODE_VERSION:-2.1.176}",
+                "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+                "CLAUDE_CODE_MAX_OUTPUT_TOKENS": "****",
+                "LH_HARNESS_PROXY_OPENAI_BRIDGE": "0",
+                "LH_HARNESS_PROXY_BEARER_AUTH": "${LLH_LOCAL_BEARER_AUTH:-0}"
+            },
+            "mcp_servers": []
+        },
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [
+                "/data0/liuxule/project/LHH/LongHorizon-Harness/training/docker_claude_offline.yaml",
+                "/data0/liuxule/project/LHH/LongHorizon-Harness/training/docker_verifier_runtime.yaml"
+            ],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "env": {
+                "LLH_VERIFIER_RUNTIME": "/data0/liuxule/project/LHH/LongHorizon-Harness/.cache/verifier-runtime-095",
+                "LLH_VERIFIER_SUPPORT": "/data0/liuxule/project/LHH/LongHorizon-Harness/training/verifier_runtime_support",
+                "BASH_ENV": "/data0/liuxule/project/LHH/LongHorizon-Harness/training/verifier_runtime_support/activate"
+            },
+            "disable": false
+        },
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "job_id": "c01a4154-7835-4d17-a8ab-151480613a62"
+    },
+    "agent_info": {
+        "name": "cua-harness-claudecode",
+        "version": "0.1.0",
+        "model_info": {
+            "name": "data0/liuxule/project/models/Qwen3.8-27B",
+            "provider": ""
+        }
+    },
+    "agent_result": {
+        "n_input_tokens": null,
+        "n_cache_tokens": null,
+        "n_output_tokens": null,
+        "cost_usd": null,
+        "rollout_details": null,
+        "metadata": {
+            "graph_time": {
+                "wall_elapsed_seconds": 1021.4057500818744,
+                "graph_overhead_seconds": 120.99009747989476,
+                "task_elapsed_seconds": 900.4156526019797,
+                "graph_overhead_by_kind": {
+                    "retrieval": 0.007722925394773483,
+                    "maintenance": 120.98237455449998
+                },
+                "task_timeout_seconds": 900.0,
+                "time_accounting": "exclude_graph",
+                "budget_elapsed_seconds": 900.4156526019797
+            },
+            "elapsed_seconds": 900.4156526019797
+        }
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 0.0
+        }
+    },
+    "exception_info": {
+        "exception_type": "AgentTimeoutError",
+        "exception_message": "Agent execution timed out after 900.0 seconds of task time (graph work excluded)",
+        "exception_traceback": "Traceback (most recent call last):\n  File \"/data0/liuxule/anaconda3/envs/terminal-bench-2-1/lib/python3.12/site-packages/harbor/trial/trial.py\", line 442, in _run_agent_phase\n    await asyncio.wait_for(\n  File \"/data0/liuxule/anaconda3/envs/terminal-bench-2-1/lib/python3.12/asyncio/tasks.py\", line 520, in wait_for\n    return await fut\n           ^^^^^^^^^\n  File \"/data0/liuxule/project/LHH/llh/LongHorizon-Harness/eval/TB-harness/Harness/src/historical_context_harbor_agent.py\", line 66, in run\n    return await self._history_clock.run(\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/data0/liuxule/project/LHH/llh/LongHorizon-Harness/src/lh_harness/historical_context/timing.py\", line 83, in run\n    raise asyncio.TimeoutError(f\"task active-time budget exhausted ({timeout_seconds}s)\")\nTimeoutError: task active-time budget exhausted (900.0s)\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/data0/liuxule/project/LHH/llh/LongHorizon-Harness/src/lh_harness/historical_context/harbor_runner.py\", line 26, in run_agent_phase\n    return await original(self, timeout_sec=None, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/data0/liuxule/anaconda3/envs/terminal-bench-2-1/lib/python3.12/site-packages/harbor/trial/trial.py\", line 451, in _run_agent_phase\n    raise AgentTimeoutError(\nharbor.trial.errors.AgentTimeoutError: Agent execution timed out after None seconds\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/data0/liuxule/anaconda3/envs/terminal-bench-2-1/lib/python3.12/site-packages/harbor/trial/single_step.py\", line 77, in _run_agent\n    await self._run_agent_phase(\n  File \"/data0/liuxule/project/LHH/llh/LongHorizon-Harness/src/lh_harness/historical_context/harbor_runner.py\", line 28, in run_agent_phase\n    raise timeout_error(f\"Agent execution timed out after {timeout_sec} seconds of task time (graph work excluded)\") from exc\nharbor.trial.errors.AgentTimeoutError: Agent execution timed out after 900.0 seconds of task time (graph work excluded)\n",
+        "occurred_at": "2026-12-09T12:53:42.501402"
+    },
+    "started_at": "2026-12-09T04:36:37.099405Z",
+    "finished_at": "2026-12-09T04:53:50.549544Z",
+    "environment_setup": {
+        "started_at": "2026-12-09T04:36:37.101275Z",
+        "finished_at": "2026-12-09T04:36:38.367958Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-12-09T04:36:38.368002Z",
+        "finished_at": "2026-12-09T04:36:41.093977Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-12-09T04:36:41.094051Z",
+        "finished_at": "2026-12-09T04:53:42.500601Z"
+    },
+    "verifier": {
+        "started_at": "2026-12-09T04:53:42.945962Z",
+        "finished_at": "2026-12-09T04:53:48.543159Z"
+    },
+    "step_results": null
+}

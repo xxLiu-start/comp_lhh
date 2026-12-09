@@ -1,0 +1,5 @@
+当前任务状态:
+- 已完成: 无（round_001 verifier 超时，未产生可信审计，不能作为已完成事实）。
+- 未完成: 待验证——/app/feal.c、/app/decrypt.c、/app/pairs.txt、/app/ciphertexts.txt 是否存在及内容（round_001 未确认）；待验证——FEAL 结构（块大小、轮数、F/G 函数、20 位种子→4 轮密钥调度、解密顺序）（round_001 未确认）；待验证——pairs.txt 与 ciphertexts.txt 的格式与条数（round_001 未确认）；待验证——/app/plaintexts.txt 是否已存在（round_001 未确认）；待验证——四个权威输入文件的内容哈希基线（round_001 未确认）。
+- 阻塞/风险: round_001 verifier 在 660s 超时（`状态: blocked`、`完整性: suspect`、`契约审计: unknown`），说明上一轮侦察子任务范围过大、验证成本过高；本轮必须把侦察拆小、限定为快速只读操作，避免再次超时。
+- 不可信/不可复用: round_001 未产生任何可信中间产物，不可引用、不可复用。

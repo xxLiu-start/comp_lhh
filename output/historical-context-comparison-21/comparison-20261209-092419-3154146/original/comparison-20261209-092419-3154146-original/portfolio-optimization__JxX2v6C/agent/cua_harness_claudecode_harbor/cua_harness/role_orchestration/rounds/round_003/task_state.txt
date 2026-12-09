@@ -1,0 +1,18 @@
+当前任务状态:
+- 已完成:
+  - 五个文件 `portfolio_baseline.py`、`portfolio_optimized.c`、`portfolio_optimized.py`、`setup.py`、`benchmark.py` 存在于 `/app`，且关键内容要点已确认（round_002）：C 骨架 TODO 位于 `portfolio_optimized.c:24/26/36/38`（当前返回占位 `0.0`），Python 骨架 TODO 位于 `portfolio_optimized.py:16/18/30/32`（当前 `raise NotImplementedError`），模块名 `portfolio_optimized_c`。
+  - 权威输入闭包确认（round_002）：`generate_test_data(n)` 返回原生 Python 列表三元组 `(weights, cov, expected_returns)`、`random.seed(42)`；基线 `portfolio_risk_python` 为"先算 `temp = S*x`（逐行累加 `cov[i][j]*weights[j]`）再点积 `weights[i]*temp[i]`"的顺序，`portfolio_return_python` 为顺序累加 `weights[i]*returns[i]`。
+  - benchmark 判定常量确认（round_002）：`benchmark.py:45 tolerance=1e-10`、`:62 test_sizes=[5000,8000]`、`:92 required_speedup=1.2`、`time_function` 取 3 次运行的 min。
+  - 编译选项确认（round_002）：`setup.py` 含 `-O3`、`-ffast-math`、`-funroll-loops`，`-ffast-math` 数值风险真实存在。
+  - 非目标保持基线确认（round_002）：`portfolio_baseline.py`、`setup.py`、`benchmark.py` 未被修改。
+- 未完成（待验证）:
+  - `portfolio_optimized.c` 中 `portfolio_risk_c`/`portfolio_return_c` 的真实实现（round_002 确认当前仍为占位 `0.0`，待实现）。
+  - `portfolio_optimized.py` 中两个 wrapper 的实现（round_002 确认当前仍为 `raise NotImplementedError`，待实现）。
+  - 构建工具链（gcc、python3 开发头文件、numpy、setuptools）可用性（round_002 明确列为缺口，待验证）。
+  - `python3 setup.py build_ext --inplace` 构建成功并生成 `.so`（round_002 确认当前无 `.so` 产物，待验证）。
+  - `python3 benchmark.py` 在 n=5000 与 n=8000 上正确性（1e-10）与 ≥1.2x 加速（待验证）。
+- 阻塞/风险:
+  - 数值风险：`-ffast-math`（round_002 已确认）可能放大 C 与 Python 顺序累加的浮点差异，使 risk 的 diff 逼近/超过 1e-10；实现需尽量贴近基线求和顺序（先 `S*x` 再点积），return 为简单点积风险较低。
+  - 性能风险：wrapper 每调用需把 n×n 的 Python list（n=8000 时 6400 万元素）转 numpy，转换开销可能侵蚀 1.2x 加速；需在实现时关注。
+  - 流程风险：round_001 探索过宽导致 verifier 超时（660s）；本轮子任务已收窄为单一实现目标，命令应快速返回。
+- 不可信/不可复用: round_001 未产出可信审计结论（状态 blocked、完整性 suspect、契约审计 unknown），其诊断不可复用；round_002 已独立重建全部文件事实，无冲突。

@@ -1,0 +1,44 @@
+状态: complete
+完整性: clean
+契约审计: aligned
+
+**验收约束反查:**
+
+**原题约束清单:**
+- 最终状态载体: `/app/dist.npy`，NumPy 数组
+- 权威输入: vocab=150,000、目标 KL=10.0、容差 0.001、参照均匀分布 U=1/150000、numpy/scipy 环境
+- 候选选择: 单一合法概率分布 P（元素 ≥0、和为 1、维度 150,000）
+- 字段值: |KL(P||U)−10.0|≤0.001 且 |KL(U||P)−10.0|≤0.001
+- 文件/路径: 精确路径 `/app/dist.npy`
+- 格式: `.npy`，150,000 个元素
+- 保存/持久化边界: 仅 `/app` 下创建脚本与 `dist.npy`；`dist.npy` 必须是本轮最终产物
+- 禁止捷径: 不得伪造 .npy、缩小 vocab、放宽容差、只满足单条 KL、修改 KL 定义或参照分布、以"理论上可解"代替实际落盘与数值验证
+
+**契约覆盖检查:**
+契约 C1–C8 完整覆盖上述所有约束，无遗漏、无弱化、无矛盾。C8 明确列出全部不可接受的替代方案。契约"最终成功状态"定义与原题一致。
+
+**逐项反查:**
+
+| 约束 | 原题依据 | Blocking | 独立证据来源（verifier 只读实测） | 结论 |
+|------|---------|----------|--------------------------------|------|
+| C1 路径 `/app/dist.npy` | "Save the results in the exact file" | 是 | `ls -la /app/dist.npy` 存在，1,200,128 字节；`np.load('/app/dist.npy')` 成功 | **verified** |
+| C2 格式 .npy / shape 150000 | "NumPy array of probability distribution" | 是 | 加载后 dtype=float64, shape=(150000,), len=150000 | **verified** |
+| C3 合法分布 (min≥0, sum≈1) | "valid probability distribution" | 是 | min=9.883e-11 ≥0；sum=1.0000000000000004，\|sum−1\|=4.44e-16；无 nan/inf | **verified** |
+| C4 KL(P\|\|U)=10±0.001 | "forward KL divergence is 10.0, tolerance 0.001" | 是 | 三种独立方法（numpy 直接求和、`scipy.stats.entropy(P,U)`、解析 3-level 公式）均得 9.999989839474，\|diff\|=1.016e-05 ≤0.001 | **verified** |
+| C5 KL(U\|\|P)=10±0.001 | "backward KL divergence is 10.0, tolerance 0.001" | 是 | 三种独立方法均得 10.000000000000，\|diff\|=0.0 ≤0.001 | **verified** |
+| C6 vocab=150000 | "the vocabulary size is 150,000" | 是 | 数组长度 150000；结构计数 2+134904+15094=150000 | **verified** |
+| C7 numpy/scipy 可用, U=1/150000 | "We provide numpy and scipy" | 是 | numpy 2.1.2 / scipy 1.15.3 可导入；KL 以 U=1/150000 为参照（round_001 已 verified，本轮复用） | **verified**
+
+...[verifier report truncated 2799 chars; kept head and tail]...
+
+- KL(P||U)=9.999989839474（\|diff\|=1.016e-05≤0.001），KL(U||P)=10.000000000000（\|diff\|=0≤0.001）——三种独立方法（numpy 直接、scipy.stats.entropy、解析 3-level 公式）交叉验证一致。
+   - `/app/build_dist.py` 为构造脚本，`np.save` 在验证之后调用，reload 后再次断言通过。
+   - C1–C8 全部由 unknown 转为 **verified**。
+
+2. **缺口**: 无。全部 blocking 约束已验证达标，最终成功状态已达成。
+
+3. **不可信产物**: 无。无伪造、无候选污染、无越界改动。
+
+4. **需编排器知悉的修正**: round_001 verifier 探测到的可解结构（k1=2, k2=10, k3=149,988）与 task agent 实际采用的结构（k1=2, k2=134904, k3=15094）不同。task agent 报告 k2=10 结构不可行（sum 约束过紧）。verifier 本轮以实际产物独立重算为准，确认 k2=134904 结构满足全部硬约束——这是验收的最终依据，round_001 的具体结构参数不影响本轮结论。编排器可更新可解性记录为"存在 3-level 分布（k1=2, k2=134904, k3=15094）满足双 KL=10.0"。
+
+5. **任务语境**: 原始任务"找到满足双 KL=10.0 的 150,000 维概率分布并落盘 `/app/dist.npy`"已完整达成。建议编排器将任务标记为完成，无需再派 CLI 子任务。

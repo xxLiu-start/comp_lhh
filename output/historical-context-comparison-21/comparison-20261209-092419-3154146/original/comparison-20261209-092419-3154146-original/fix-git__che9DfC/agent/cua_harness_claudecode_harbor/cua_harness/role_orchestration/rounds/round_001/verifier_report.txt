@@ -1,0 +1,33 @@
+状态: complete
+完整性: clean
+契约审计: needs_revision
+
+## 验收约束反查:
+
+**原题约束清单:**
+1. 最终状态载体: 用户改动必须存在于 master 分支(工作树或提交历史),可追溯 —— 原题"merge them into master"
+2. 权威输入: 定位必须基于仓库真实 git 数据(status/reflog/stash/branch/fsck/diff),不得依赖用户记忆或猜测 —— 原题"help me find them"
+3. 候选选择: 存在多个"不在 master 上"的候选时,必须按时间线/内容区分出用户所指,不得合并错误对象、不得遗漏真实对象
+4. 内容保真: 合并后内容与用户原始改动逐字一致,不截断、不改写、不夹带无关变更
+5. 持久化边界: 结果在 master 上持久化,不是一次性临时状态
+6. 非目标保持: 除找回并合并用户改动外,不改其它文件、不重写 master 历史、不删分支/stash
+7. 禁止捷径: 不 diff 就断言位置、跳过定位直接改 master、用重写历史"制造"改动 —— 均不可接受
+8. 诚实报告: 若找不到候选,如实报告检查范围,不伪造位置
+
+**契约覆盖检查:** 契约 C1–C7 完整覆盖上述 1–7,且 C5(权威输入)、C4(候选唯一性)对"多候选歧义"有显式处理,覆盖良好。缺口: 契约未显式覆盖第 8 条"诚实报告/不伪造位置",但本轮 task agent 边界已含此要求,且契约"不可接受捷径"段隐含。此为轻微缺口,不影响本轮。
+
+**逐项反查:**
+- C1 定位准确: 约束=指认承载改动的具体对象+对 master 的 diff 证据。原题依据="find them"。blocking。独立证据=我亲自运行 `git cat-file -t 650dba4`(commit)、`git log -1 650dba4`(hash/parent/subject 全匹配)、`git diff --stat master 650dba4`(2 files, 19+/17-,与报告逐字一致)。结论=**verified**。
+- C2 合并进 master: 本轮子任务边界为"只读定位,不合并",C2 属后续轮次,本轮**not_applicable**(但作为最终验收仍 blocking,尚未满足)。
+- C3 内容保真: 本轮未合并,not_applicable(后续轮次 blocking)。
+- C4 候选唯一性/不遗漏: 约束=多候选时按时间线区分。独立证据=我运行 `git log --reflog --not master` 确认恰有 8 个非 master 提交(650dba4 + b0d59cd 链 7 个);`git merge-base master b0d59cd`=d7d3e4b(即 b0d59cd 链基于 master 当前 tip,是 master 后代);`git fsck --no-reflogs --dangling` 确认仅 650dba4 与 b0d59cd 两个游离提交。报告指认 650dba4 为唯一"checkout 回 master 紧邻之前"创建的提交,时间线判定成立。结论=**verified**。
+- C5 权威输入: 独立证据=全部结论来自我亲自执行的只读 git 命令,无用户记忆/外部猜测。结论=**verified**。
+- C6 非目标保持: 独立证据=`git status --porcelain` 仅 `?? .cua_harness/`(编排器自身文件),`git diff master` 与 `git diff --cached master` 均为空,工作树干净,无写操作痕迹。结论=**verified**。
+- C7 持久化边界: 本轮未合并,not_applicable(后续轮次 blocking)。
+- 诚实报告(原题第 8 条): 报告完整列出已检查范围与全部候选,未伪造位置。结论=**verified**。
+
+**阻断约束:** 无。本轮子任务
+
+...[verifier report truncated 4386 chars; kept head and tail]...
+
+(2) 存在两个游离提交——`650dba427e0a9dcd118f41a4c5e35c8017550a5a`("Move to Stanford",parent=c4e38a1 为 master 祖先,对 master diff 为 2 files/19+/17-)与 `b0d59cded7105fea91a4ea0008098295d8895786`(7 提交链顶端,链基于 master tip d7d3e4b,对 master diff 为 7 files/10+/12-); (3) 非 master 提交恰 8 个,无遗漏; (4) 报告指认 650dba4 为"用户 checkout master 前紧邻创建"的提交,时间线判定成立。**残留缺口/风险**: (a) b0d59cd 链同样"不在 master 上"且主题相关(斯坦福头像/邮箱),契约未消解"用户所指"是否仅 650dba4 还是含该链——若合并轮次仅 cherry-pick 650dba4 而用户实际也丢了 b0d59cd 链,则违反 C4"不遗漏"; (b) 报告"无 ORIG_HEAD"一句误述,实际 `.git/ORIG_HEAD` 存在且指向 b0d59cd(次要,不影响定位)。**不可信/已删除产物**: 无。**契约状态**: needs_revision——建议编排器在派合并轮次前,先由 evaluator/用户确认"用户丢失的改动"范围(仅 650dba4 vs 含 b0d59cd 链),并修订契约增加多候选消解标准与诚实报告约束;确认后再派合并子任务执行 C2/C3/C7。当前 C1/C4/C5/C6(定位相关 blocking 约束)已 verified,可进入决策/合并阶段。

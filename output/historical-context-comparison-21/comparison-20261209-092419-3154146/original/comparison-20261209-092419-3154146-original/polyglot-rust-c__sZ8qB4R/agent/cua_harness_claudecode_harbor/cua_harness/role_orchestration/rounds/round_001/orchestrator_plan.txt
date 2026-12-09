@@ -1,0 +1,103 @@
+当前任务状态:
+
+- 待验证: `/app/polyglot/` 目录是否存在、`main.rs` 是否已存在及其内容。
+- 待验证: 环境中 `rustc` 版本是否为 1.75.0、`g++` 版本是否为 13.2.0，以及两者是否可用。
+- 未完成: 原始任务要求的单一多语言文件 `/app/polyglot/main.rs` 尚未创建（无 verifier 证据）。
+- 未完成: 双编译路径（`rustc` 与 `g++ -x c++`）下的第 N 个 Fibonacci 输出正确性尚未验证（无 verifier 证据）。
+- 阻塞/风险: 无。
+- 不可信/不可复用: 无。
+
+任务契约:
+
+目标解释校准:
+- 交付物是单个文件 `/app/polyglot/main.rs`，它必须同时是合法的 Rust 源文件和合法的 C++ 源文件（polyglot）。
+- 该文件必须能分别通过 `rustc /app/polyglot/main.rs` 和 `g++ -x c++ /app/polyglot/main.rs -o /app/polyglot/cmain` 编译。
+- 两个可执行文件在给定整数参数 N 时，都必须向 stdout 打印第 k 个 Fibonacci 数，序列定义为 f(0)=1, f(1)=1, f(2)=2, f(3)=3, f(4)=5, ...（即 1,1,2,3,5,...）。
+- 编译环境约束：rustc 1.75.0、g++ 13.2.0。
+
+已验证环境事实:
+- 无（第一轮，尚无 verifier 报告或环境证据）。
+
+待验证假设:
+- `/app/polyglot/` 目录存在或可创建。
+- `rustc` 与 `g++` 在 PATH 中可用且版本匹配。
+- 输出格式为单个十进制整数加换行（原题未明确是否允许额外文本，保守解释为仅打印数值）。
+
+最终成功状态:
+- `/app/polyglot/main.rs` 存在且为单一文件。
+- `rustc /app/polyglot/main.rs` 成功生成可执行文件，运行 `/app/polyglot/main N` 打印正确的 f(N)。
+- `g++ -x c++ /app/polyglot/main.rs -o /app/polyglot/cmain` 成功生成 `/app/polyglot/cmain`，运行 `/app/polyglot/cmain N` 打印相同的正确 f(N)。
+- 对多个测试值（如 N=0,1,2,3,4,10）两种实现输出一致且正确。
+
+验收约束:
+- C1 [blocking] 单一文件交付: 原题依据="Write me a single file in /app/polyglot/main.rs"; 必须成立=所有代码都在 `/app/polyglot/main.rs` 一个文件中，不依赖额外源文件; 验证方式=检查目录内容与编译命令仅引用该文件; 阻断条件=需要多个源文件才能编译。
+- C2 [blocking] Rust 可编译: 原题依据="rustc /app/polyglot/main.rs"; 必须成立=rustc 1.75.0 能成功编译该文件; 验证方式=执行编译命令检查退出码; 阻断条件=编译失败或产生不可运行产物。
+- C3 [blocking] C++ 可编译: 原题依据="g++ -x c++ /app/polyglot/main.rs -o /app/polyglot/cmain"; 必须成立=g++ 13.2.0 能将该文件作为 C++ 编译; 验证方式=执行编译命令检查退出码与产物 `/app/polyglot/cmain` 存在; 阻断条件=编译失败。
+- C4 [blocking] Fibonacci 正确性: 原题依据="print to stdout the kth Fibonacci number, f(0) = 1, f(1) = 1, f(2) = 2"; 必须成立=对输入 N，stdout 打印 f(N)，序列 1,1,2,3,5,8,...; 验证方式=用多个 N 值运行两个可执行文件并比对期望值; 阻断条件=任一 N 输出错误。
+- C5 [blocking] 双实现输出一致: 原题依据=两条命令都应打印同一 kth Fibonacci; 必须成立=Rust 与 C++ 可执行文件对相同 N 输出相同数值; 验证方式=交叉比对输出; 阻断条件=输出不一致。
+- C6 [blocking] 参数读取: 原题依据=命令均带 `N` 参数; 必须成立=程序从命令行参数读取 N 而非硬编码; 验证方式=传入不同 N 观察输出变化; 阻断条件=输出不随 N 变化。
+- C7 [blocking] 精确路径: 原题依据="/app/polyglot/main.rs" 与 "/app/polyglot/cmain"; 必须成立=文件与产物位于指定路径; 验证方式=检查路径存在; 阻断条件=路径不符。
+
+状态载体:
+- 源文件: `/app/polyglot/main.rs`。
+- Rust 可执行产物: `rustc` 默认在当前目录生成的 `main`。
+- C++ 可执行产物: `/app/polyglot/cmain`。
+
+权威输入闭包:
+- 命令行整数参数 N（非负整数）。
+- 无外部数据文件、网络或配置依赖。
+
+状态产生流程:
+- 编写 polyglot 源文件 → 分别用 rustc 与 g++ 编译 → 运行两个可执行文件传入 N → 比对 stdout 与期望 Fibonacci 值。
+
+提交/持久化边界:
+- 仅写入 `/app/polyglot/` 目录；不修改该目录之外的文件。
+- 编译产物（`main`、`cmain`）位于 `/app/polyglot/`。
+
+候选选择与污染边界:
+- polyglot 机制必须对两种语言都合法，不能依赖某一编译器忽略错误的宽松行为。
+- 不允许通过条件编译宏、预处理技巧使某一语言实际不执行逻辑。
+- 输出不得包含调试信息、额外文本或错误消息。
+
+可接受证据:
+- 两条编译命令的退出码为 0。
+- 两个可执行文件对同一组 N 的 stdout 输出与期望 Fibonacci 值一致。
+- 文件内容与路径检查。
+
+不可接受捷径:
+- 不允许拆成两个文件。
+- 不允许硬编码输出而不读取 N。
+- 不允许只满足一种语言的编译而另一种靠猜测。
+- 不允许修改 `/app/polyglot/` 之外的系统文件。
+
+依赖判断:
+
+目标状态: 确认编译环境可用（`rustc` 与 `g++` 在 PATH 中且版本为 1.75.0 / 13.2.0），并确认 `/app/polyglot/` 目录是否存在、`main.rs` 是否已存在。这是编写 polyglot 文件前的关键前置，因为 polyglot 技巧（如利用 `#include` 与 Rust 属性、或预处理指令的差异）高度依赖具体编译器版本的行为。
+
+状态创建者: CLI
+
+已满足前置: 无（第一轮，无 verifier 证据）。
+
+未满足前置:
+- 编译器可用性与版本未确认。
+- 目标目录与文件现状未确认。
+
+本轮路由理由: 在编写最终交付文件之前，必须先确认环境事实（编译器版本、目录状态），否则 polyglot 实现可能基于错误的版本假设而失败。这是最关键的未知项，且可通过 CLI 直接检查。
+
+下一步: CLI任务
+
+任务: 检查编译环境与目标目录现状。具体：(1) 运行 `rustc --version` 和 `g++ --version` 确认两者可用并记录版本；(2) 检查 `/app/polyglot/` 目录是否存在，若存在则列出其内容并读取 `main.rs`（若存在）的内容；(3) 确认当前工作目录与 `/app` 可写。将结果如实报告，不要创建或修改任何文件。
+
+验收标准:
+- 报告 `rustc` 与 `g++` 的精确版本号。
+- 报告 `/app/polyglot/` 是否存在、是否含 `main.rs`、以及 `main.rs` 当前内容（若存在）。
+- 报告 `/app` 是否可写。
+
+相关验证报告: 无（第一轮，无历史 round）。
+
+相关已验证状态: 无。
+
+边界:
+- 本轮只做只读检查与环境探测，不创建、不修改、不删除任何文件。
+- 证据来源为实际命令输出（`rustc --version`、`g++ --version`、`ls`、`cat`），不得推测。
+- 特别避免：不要在本轮尝试编写 polyglot 文件；不要假设目录一定存在或一定为空。

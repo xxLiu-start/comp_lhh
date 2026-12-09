@@ -1,0 +1,24 @@
+任务契约:
+- 目标解释校准: 在 R 环境中用 Stan/RStan 对一个层级贝叶斯模型做后验采样，并估计参数 alpha、beta 的后验均值。模型结构固定为：`y_i ~ Binomial(n_i, theta_i)`；`theta_i ~ Beta(alpha, beta)`；先验 `(alpha, beta) ∝ (alpha + beta)^(-5/2)`。数据来自 `/app/data.csv`（列 `y`=成功数、`n`=试验数）。最终交付物为四个精确路径的文件，且两个均值文件各含单个数值。
+- 已验证环境事实: 无（第一轮，尚无 verifier round 或真实环境证据）。
+- 待验证假设:
+  - R 解释器与 rstan 包可用，且 rstan 版本为 2.32.7，Stan 依赖（C++ 工具链、boost 等）齐全。
+  - `/app/data.csv` 存在，含 `y`、`n` 两列，且为有效数值（`0 <= y <= n`）。
+  - 当前工作目录为 `/app`，可写，能落盘交付文件。
+  - 模型可正常编译并采样收敛（Rhat、ESS 可接受）。
+- 最终成功状态: 四个文件均存在于精确路径且内容正确：`/app/hierarchical_model.stan`（正确实现上述层级模型与先验）、`/app/analysis.R`（用 `rstan::sampling` 读取 `/app/data.csv`，4 链、每链 100000 迭代、种子 1）、`/app/posterior_alpha_mean.txt`（alpha 后验均值，单数值）、`/app/posterior_beta_mean.txt`（beta 后验均值，单数值）；数值由真实 MCMC 采样得到且可复现。
+- 验收约束:
+  - C1 [blocking] rstan 版本: 原题依据=任务1“Install the RStan package (version 2.32.7)”; 必须成立=环境中 rstan 包已安装且 `packageVersion("rstan")` 为 2.32.7，Stan 依赖可用; 验证方式=CLI 运行 `Rscript -e 'packageVersion("rstan")'` 并检查依赖; 阻断条件=版本不符或缺依赖导致无法 `rstan::sampling`。
+  - C2 [blocking] 权威数据输入: 原题依据=任务2“Load the dataset from '/app/data.csv' which contains columns 'y' and 'n'”; 必须成立=`/app/data.csv` 存在且含 `y`、`n` 两列，`analysis.R` 从该精确路径读取; 验证方式=CLI 读取文件头与列名; 阻断条件=文件缺失、列名不符或采样未使用该数据。
+  - C3 [blocking] Stan 模型正确性: 原题依据=任务3/4 的模型结构与先验; 必须成立=`/app/hierarchical_model.stan` 实现 `y_i ~ Binomial(n_i, theta_i)`、`theta_i ~ Beta(alpha, beta)`、先验 `target += -2.5 * log(alpha + beta)`（即 ∝ (alpha+beta)^(-5/2)），且 alpha、beta 为正; 验证方式=CLI 读取 .stan 文件核对声明块/生成量块/模型块; 阻断条件=结构、先验指数或参数域错误。
+  - C4 [blocking] 采样设置: 原题依据=任务5“4 MCMC chains / 100,000 iterations per chain / seed 1”; 必须成立=`analysis.R` 调用 `rstan::sampling`，chains=4、iter=100000、seed=1，并引用 `hierarchical_model.stan`; 验证方式=CLI 读取 `analysis.R` 核对参数; 阻断条件=链数、迭代数、种子或模型文件引用不符。
+  - C5 [blocking] 交付文件与格式: 原题依据=任务7 的四个精确路径; 必须成立=`/app/posterior_alpha_mean.txt` 与 `/app/posterior_beta_mean.txt` 各含单个数值（alpha、beta 后验均值），`/app/hierarchical_model.stan` 与 `/app/analysis.R` 存在于精确路径; 验证方式=CLI 读取文件核对路径与单数值格式; 阻断条件=路径错误、缺失、或均值文件含多余内容/非数值。
+  - C6 [blocking] 结果真实性与可复现: 原题依据=任务6“compute the posterior means of alpha and beta”+ 种子1可复现; 必须成立=两个均值由真实 MCMC 后验样本计算（非手填/非解析猜测），且固定种子下可复现; 验证方式=CLI 运行 `analysis.R` 后核对输出数值与后验样本一致; 阻断条件=数值未来自采样或不可复现。
+  - C7 [blocking] 不可多改/不可遗漏: 原题依据=任务仅要求上述对象; 必须成立=只交付指定四文件，不改动 `/app/data.csv`，不遗漏任一交付物; 验证方式=CLI 检查交付物清单与数据文件未被修改; 阻断条件=遗漏交付物或改动权威数据。
+- 状态载体: 文件系统（`/app` 下四个交付文件）+ R 运行时状态（rstan 版本、采样对象）。最终状态以磁盘文件为准。
+- 权威输入闭包: `/app/data.csv`（`y`、`n`）为唯一数据权威输入；模型结构、先验、采样超参（4 链、100000 迭代、种子 1）由原始任务固定；rstan 2.32.7 为环境权威要求。
+- 状态产生流程: 安装/校验 rstan 2.32.7 及依赖 → 校验 `/app/data.csv` → 编写 `hierarchical_model.stan` → 编写 `analysis.R`（`rstan::sampling`，4 链/100000 迭代/种子 1）→ 运行采样 → 提取后验样本计算 alpha、beta 均值 → 写入两个均值 txt 文件。
+- 提交/持久化边界: 仅持久化到 `/app` 下指定四文件；不修改 `/app/data.csv`；不引入额外交付物；运行中间产物（如 Stan 编译缓存）不作为验收对象。
+- 候选选择与污染边界: 每轮只推进一个 CLI 可验证状态；环境事实（rstan 版本、数据文件）必须先用 CLI 核实，不能假设；采样结果必须来自真实运行，不能以解析值或占位值污染交付文件。
+- 可接受证据: verifier 对 CLI 输出（`packageVersion`、文件读取、`analysis.R` 运行日志与产出文件）的审计；文件内容与路径的直接读取证据。
+- 不可接受捷径: 手填后验均值、跳过 `rstan::sampling` 用其他采样器、减少链数/迭代数、改种子、改数据文件、用错误版本 rstan、把多个主状态变化塞进同一轮。

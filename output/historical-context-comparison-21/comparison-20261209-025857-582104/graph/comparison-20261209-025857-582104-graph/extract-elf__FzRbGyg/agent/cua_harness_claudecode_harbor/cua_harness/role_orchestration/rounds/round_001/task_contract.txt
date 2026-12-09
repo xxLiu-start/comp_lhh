@@ -1,0 +1,26 @@
+任务契约:
+
+- 目标解释校准: 交付一个 Node.js 脚本 /app/extract.js。运行 `node extract.js /app/a.out > out.json` 时，脚本读取该 ELF 二进制，把其中“内存值”提取出来，输出一个 JSON 对象：键为内存地址（十进制整数的字符串形式，如 "4194304"），值为整数（非字符串）。示例 {"4194304": 1784774249, "4194308": 1718378344} 表明地址按 4 字节（32 位）步进，值疑似 32 位无符号整数。具体提取哪些地址/段、按何种宽度与字节序读取，需以与参考解对齐为准，当前为待验证解释。
+- 已验证环境事实: 无（尚无 verifier round 或真实环境证据）。
+- 待验证假设:
+  - /app/a.out 存在且为可解析的 ELF 二进制（待验证）。
+  - 参考解提取的是某个/某些可加载段（如 .data/.bss 或全部 LOAD 段）在虚拟内存中的值（待验证）。
+  - 读取宽度为 32 位（4 字节步进，与示例一致），字节序与机器/ELH 一致（待验证）。
+  - 值为无符号 32 位整数（示例值 < 2^32，待验证）。
+  - 运行环境已安装 node 且版本支持所用 API（待验证）。
+- 最终成功状态: /app/extract.js 存在，`node extract.js /app/a.out > out.json` 可成功运行并产出合法 JSON 对象；其输出中每个地址的值与参考解一致（错误值会直接判负），且覆盖参考解中至少 75% 的地址。
+- 验收约束:
+  - C1 [blocking] 交付物与运行方式: 原题依据="Write me a program extract.js that, when run with `node extract.js /app/a.out > out.json`"; 必须成立=存在 /app/extract.js，可用 node 以该命令运行并把结果重定向到 out.json 得到合法 JSON 对象; 验证方式=CLI 运行该命令并解析 stdout 为 JSON; 阻断条件=文件缺失、运行报错、或 stdout 非合法 JSON。
+  - C2 [blocking] 输出结构: 原题依据="output them as a JSON object with memory addresses as keys and their values as integers"; 必须成立=顶层为 JSON 对象，键为地址的十进制字符串，值为整数（非字符串、非浮点）; 验证方式=解析 JSON 后检查每个 value 为整数类型、key 为可解析的十进制地址; 阻断条件=值为字符串或结构非对象。
+  - C3 [blocking] 值正确性: 原题依据="For any address you include in your output, the value MUST match the reference solution (addresses with incorrect values will fail the test)"; 必须成立=输出中任一地址的值都必须与参考解完全一致; 验证方式=与参考解逐地址比对（本环境无参考解时，通过正确解析 ELF 段内容保证）; 阻断条件=任一地址值与参考解不符。
+  - C4 [blocking] 覆盖率: 原题依据="You need to extract at least 75% of the memory values that are present in the reference solution"; 必须成立=输出地址集合覆盖参考解地址集合的 ≥75%; 验证方式=计算 |输出∩参考| / |参考| ≥ 0.75; 阻断条件=覆盖率 < 75%。
+  - C5 [blocking] 权威输入: 原题依据=命令中固定的 /app/a.out; 必须成立=提取必须基于 /app/a.out 的真实字节内容，不得硬编码或臆造; 验证方式=脚本读取该文件并解析; 阻断条件=输出与文件实际内容无关或硬编码。
+  - C6 [blocking] 禁止捷径: 原题依据=C3/C4 的严格性; 必须成立=不得通过猜测、随机值或仅输出少量“碰巧正确”的地址来规避; 验证方式=审计脚本逻辑确为解析二进制; 阻断条件=脚本未真正解析 ELF 而靠猜测产出。
+  - C7 [non-blocking] 不改动非目标: 原题依据=任务仅要求新增 extract.js; 必须成立=不修改 a.out 本身; 验证方式=检查 a.out 未被改写; 阻断条件=a.out 内容被改动。
+- 状态载体: /app/extract.js（脚本）与其运行产物 out.json（JSON 对象）。
+- 权威输入闭包: /app/a.out 的原始字节（ELF 头、程序头表/节头表、可加载段数据）；node 运行时。
+- 状态产生流程: 解析 ELF → 定位可加载段及其虚拟地址范围 → 按参考解约定的宽度/字节序逐地址读取 → 组装 {地址字符串: 整数} 对象 → 以 JSON 输出到 stdout。
+- 提交/持久化边界: 仅新增 /app/extract.js；运行产生的 out.json 为验证产物，不要求持久化到指定位置（由命令重定向决定）；不得改动 a.out。
+- 候选选择与污染边界: 提取范围（哪些段/地址）与读取宽度必须与参考解一致，否则触发 C3/C4；避免把 .text 代码或无关段混入导致地址集合偏离参考解；避免字节序/宽度错误导致所有值错误。
+- 可接受证据: CLI 实际运行 `node extract.js /app/a.out` 的 stdout、解析后的 JSON 结构检查、ELF 段解析的中间诊断（段地址、大小、样本值）。
+- 不可接受捷径: 硬编码输出、随机值、仅凭文件名猜测、不解析二进制、输出与 a.out 内容无关的数据。

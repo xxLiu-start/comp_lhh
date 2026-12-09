@@ -1,0 +1,19 @@
+当前任务状态:
+
+已完成:
+- 无。round_001 的 verifier 未产出可信审计报告（`状态: blocked`、`完整性: suspect`、`契约审计: unknown`，episode 超时），因此没有任何工程事实被 verifier 确认；首轮采集任务中"文件是否存在、TODO 位置、benchmark 档位、扩展名、编译器/依赖可用性"等结论均不可采信。
+
+未完成:
+- 待验证: `/app` 下 `portfolio_baseline.py`、`portfolio_optimized.c`、`portfolio_optimized.py`、`setup.py`、`benchmark.py` 是否存在且可读（round_001 未确认，标为待验证）。
+- 待验证: `portfolio_optimized.c` / `portfolio_optimized.py` 中 TODO 标记位置与需填充接口（待验证）。
+- 待验证: `benchmark.py` 的资产规模档位（是否覆盖 ≥5000 与 8000）、计时方式与结果比对逻辑（待验证）。
+- 待验证: `setup.py` 的扩展名与构建入口（待验证）。
+- 待验证: 环境是否具备 C 编译器与 Python C 扩展构建依赖（待验证）。
+- 待验证: 构建命令 `python3 setup.py build_ext --inplace` 能否成功（待验证）。
+- 待验证: 基线在 ≥5000 资产下的耗时作为 1.2x 参照（待验证）。
+
+阻塞/风险:
+- round_001 的 verifier episode 超时（660s），未产出可信报告；该轮采集任务本身是否完成不可知。风险: 若再次派大范围采集任务，可能重复超时。本轮需把采集范围收窄、限定快速命令，避免再次超时。
+
+不可信/不可复用:
+- round_001 的全部中间结论（文件存在性、TODO 位置、benchmark 逻辑、编译器可用性等）不可复用，须重新以真实命令输出取证。

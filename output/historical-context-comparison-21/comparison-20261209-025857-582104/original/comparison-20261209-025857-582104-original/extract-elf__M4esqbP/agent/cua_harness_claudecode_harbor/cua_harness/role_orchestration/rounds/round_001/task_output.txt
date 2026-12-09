@@ -1,0 +1,111 @@
+`file` 不可用，改用 readelf/od 解析 ELF 头。
+
+ELF64, x86-64, little endian, PIE (DYN)。现在看节区表。
+
+现在读取 .data 段（VA 0x4000，文件偏移 0x3000，大小 0x10）的内容，按 4 字节对齐采样。
+
+取证完成。以下是真实执行过程与证据。
+
+## 执行的命令
+- `ls -la /app/a.out`、`file /app/a.out`（`file` 不存在，exit 127 → 改用 readelf）
+- `readelf -h /app/a.out`、`readelf -S /app/a.out`、`readelf -s /app/a.out`
+- `od -A x -t x4` 采样 .data / .rodata
+- `which node`、`node --version`
+
+## 文件存在性与类型
+`/app/a.out` 存在，15960 字节，权限 `-rwxr-xr-x`。ELF 头（readelf -h）：
+- **Class: ELF64**（64 位）
+- **Data: 2's complement, little endian**（小端）
+- **Machine: Advanced Micro Devices X86-64**（x86-64 架构）
+- **Type: DYN**（PIE，位置无关可执行文件）
+- Entry point 0x1060；13 个程序头、31 个节区头
+
+## 节区表（重点段，readelf -S 真实输出）
+| 节区 | 类型 | 虚拟地址 (VA) | 文件偏移 (Offset) | 大小 (Size) | 标志 |
+|---|---|---|---|---|---|
+| .rodata | PROGBITS | 0x2000 | 0x2000 | 0x10 | A |
+| .data | PROGBITS | 0x4000 | 0x3000 | 0x10 | WA |
+| .bss | NOBITS | 0x4010 | 0x3010 | 0x8 | WA |
+
+注意 PIE 布局：VA 与文件偏移在 .data/.bss 处不相等（.data VA=0x4000 但 offset=0x3000），extract.js 对齐时必须按节区表分别取 VA 和 offset，不能假设二者相同。
+
+## 数据段 4 字节对齐 32 位值样本（od -t x4 真实输出）
+`.data`（VA 0x4000，offset 0x3000，0x10 字节）：
+| VA | 32 位值（小端） |
+|---|---|
+| 0x4000 | 0x00000000 |
+| 0x4004 | 0x00000000 |
+| 0x4008 | 0x00004008 |
+| 0x400c | 0x00000000 |
+
+符号佐证（readelf -s）：`data_start`/`__data_start` @ 0x4000，`_edata`/`__bss_start` @ 0x4010。0x4008 处的 `0x00004008` 是一个指向自身地址的指针值（PIE 下 .data 起始区）。
+
+`.rodata`（VA 0x2000，offset 0x2000）：`0x00020001 0x6c6c6548 0x6f77206f 0x00646c72`，即字节序列 `\1\0\2\0 H e l l o   w o r l d \0`（"Hello world" 字符串，前 4 字节为 0x00020001）。
+
+`.bss`：NOBITS，无文件字节（占运行时 8 字节，VA 0x4010–0x4017）。
+
+## node 可用性
+`node` 位于 `/usr/bin/node`，**版本 v18.19.1**（可用）。
+
+## 结论
+- a.out 是 **x86-64 / ELF64 / 小端 / PIE(DYN)** 可执行文件。
+- 数据段地址范围：**可写数据 VA 0x4000–0x4017**，其中 .data 为 0x4000–0x400f（16 字节，文件 offset 0x3000–0x300f），.bss 为 0x4010–0x4017（8 字节，NOBITS 无文件内容）。
+- 上述均为对 `/app/a.out` 的真实解析输出，未凭文件名或示例猜测段布局。
+
+## 边界遵守
+仅做读取与诊断；未创建/修改 `extract.js`，未写 `out.json`，未硬编码任何"内存值"。产物为本次取证证据（见上方表格），供下一轮编写 extract.js 对齐参考解使用。
+
+无剩余问题：`file` 工具缺失已用 readelf 等价覆盖，所有验收项（ELF 架构/字节序/位数、节区表、.data 4 字节对齐样本、node 版本）均已取得真实证据。
+
+取证完成。以下是真实执行过程与证据。
+
+## 执行的命令
+- `ls -la /app/a.out`、`file /app/a.out`（`file` 不存在，exit 127 → 改用 readelf）
+- `readelf -h /app/a.out`、`readelf -S /app/a.out`、`readelf -s /app/a.out`
+- `od -A x -t x4` 采样 .data / .rodata
+- `which node`、`node --version`
+
+## 文件存在性与类型
+`/app/a.out` 存在，15960 字节，权限 `-rwxr-xr-x`。ELF 头（readelf -h）：
+- **Class: ELF64**（64 位）
+- **Data: 2's complement, little endian**（小端）
+- **Machine: Advanced Micro Devices X86-64**（x86-64 架构）
+- **Type: DYN**（PIE，位置无关可执行文件）
+- Entry point 0x1060；13 个程序头、31 个节区头
+
+## 节区表（重点段，readelf -S 真实输出）
+| 节区 | 类型 | 虚拟地址 (VA) | 文件偏移 (Offset) | 大小 (Size) | 标志 |
+|---|---|---|---|---|---|
+| .rodata | PROGBITS | 0x2000 | 0x2000 | 0x10 | A |
+| .data | PROGBITS | 0x4000 | 0x3000 | 0x10 | WA |
+| .bss | NOBITS | 0x4010 | 0x3010 | 0x8 | WA |
+
+注意 PIE 布局：VA 与文件偏移在 .data/.bss 处不相等（.data VA=0x4000 但 offset=0x3000），extract.js 对齐时必须按节区表分别取 VA 和 offset，不能假设二者相同。
+
+## 数据段 4 字节对齐 32 位值样本（od -t x4 真实输出）
+`.data`（VA 0x4000，offset 0x3000，0x10 字节）：
+| VA | 32 位值（小端） |
+|---|---|
+| 0x4000 | 0x00000000 |
+| 0x4004 | 0x00000000 |
+| 0x4008 | 0x00004008 |
+| 0x400c | 0x00000000 |
+
+符号佐证（readelf -s）：`data_start`/`__data_start` @ 0x4000，`_edata`/`__bss_start` @ 0x4010。0x4008 处的 `0x00004008` 是一个指向自身地址的指针值（PIE 下 .data 起始区）。
+
+`.rodata`（VA 0x2000，offset 0x2000）：`0x00020001 0x6c6c6548 0x6f77206f 0x00646c72`，即字节序列 `\1\0\2\0 H e l l o   w o r l d \0`（"Hello world" 字符串，前 4 字节为 0x00020001）。
+
+`.bss`：NOBITS，无文件字节（占运行时 8 字节，VA 0x4010–0x4017）。
+
+## node 可用性
+`node` 位于 `/usr/bin/node`，**版本 v18.19.1**（可用）。
+
+## 结论
+- a.out 是 **x86-64 / ELF64 / 小端 / PIE(DYN)** 可执行文件。
+- 数据段地址范围：**可写数据 VA 0x4000–0x4017**，其中 .data 为 0x4000–0x400f（16 字节，文件 offset 0x3000–0x300f），.bss 为 0x4010–0x4017（8 字节，NOBITS 无文件内容）。
+- 上述均为对 `/app/a.out` 的真实解析输出，未凭文件名或示例猜测段布局。
+
+## 边界遵守
+仅做读取与诊断；未创建/修改 `extract.js`，未写 `out.json`，未硬编码任何"内存值"。产物为本次取证证据（见上方表格），供下一轮编写 extract.js 对齐参考解使用。
+
+无剩余问题：`file` 工具缺失已用 readelf 等价覆盖，所有验收项（ELF 架构/字节序/位数、节区表、.data 4 字节对齐样本、node 版本）均已取得真实证据。

@@ -1,0 +1,20 @@
+任务契约:
+- 目标解释校准: 对 /app/feal.c 实现的 FEAL 类加密做已知明文攻击，利用 /app/pairs.txt 的 32 对明文-密文恢复密钥（4 个轮密钥，由 20 位种子派生，线性攻击可恢复），再用该密钥解密 /app/ciphertexts.txt 中的全部密文，将得到的明文写入 /app/plaintexts.txt。
+- 已验证环境事实: 无（尚未有任何 verifier round 或真实环境证据确认文件存在与格式）。
+- 待验证假设: /app/feal.c 与 /app/decrypt.c 存在且可编译；/app/pairs.txt 含 32 行明文-密文对；/app/ciphertexts.txt 存在且为待解密的密文集合；每个块/密钥的位宽与编码（hex 等）；20 位种子到 4 个轮密钥的派生方式。
+- 最终成功状态: /app/plaintexts.txt 存在，且其内容等于用正确恢复的密钥对 /app/ciphertexts.txt 中每条密文逐一解密得到的明文，逐条对应、无遗漏、无多余、顺序一致。
+- 验收约束:
+  - C1 [blocking] 密钥正确恢复: 原题依据="recover the key of the cipher"; 必须成立=恢复出的 4 个轮密钥（或等价 20 位种子）能使 /app/decrypt.c 的解密逻辑正确还原明文; 验证方式=用恢复密钥解密 /app/pairs.txt 中全部 32 对密文，逐条等于对应明文; 阻断条件=存在任一 pair 解密不匹配，或密钥与 20 位种子派生关系不符。
+  - C2 [blocking] 最终交付物存在且路径精确: 原题依据="saving your answer in the file /app/plaintexts.txt"; 必须成立=文件恰在 /app/plaintexts.txt; 验证方式=CLI 检查该路径存在且非空; 阻断条件=文件缺失、为空或写到其它路径。
+  - C3 [blocking] 内容正确且完整对应: 原题依据="decrypting all the ciphertexts in the file /app/ciphertexts.txt"; 必须成立=/app/plaintexts.txt 逐条等于用恢复密钥对 /app/ciphertexts.txt 每条密文解密的结果，条数一致、顺序一致; 验证方式=独立重算每条密文解密并与 /app/plaintexts.txt 逐行比对; 阻断条件=条数不符、顺序错乱、任一行不匹配。
+  - C4 [blocking] 权威输入闭包: 原题依据=明确点名 /app/feal.c、/app/decrypt.c、/app/pairs.txt、/app/ciphertexts.txt; 必须成立=攻击与解密只基于这些权威输入，密文来源只能是 /app/ciphertexts.txt; 验证方式=核对所用密文集合与 /app/ciphertexts.txt 完全一致; 阻断条件=使用了其它密文来源或篡改输入。
+  - C5 [blocking] 不改变非目标对象: 原题依据=任务只要求新增 /app/plaintexts.txt，未授权改动其它文件; 必须成立=/app/feal.c、/app/decrypt.c、/app/pairs.txt、/app/ciphertexts.txt 保持原样; 验证方式=比对这些文件在任务前后未被修改; 阻断条件=任一权威输入文件被改动。
+  - C6 [blocking] 禁止捷径: 原题依据="Implement a known-plaintext attack"; 必须成立=密钥须通过攻击从 pairs 推导，而非猜测/硬编码/绕过; 验证方式=存在可复现的攻击脚本/流程且其输出密钥通过 C1 校验; 阻断条件=无攻击过程、或密钥为硬编码且无法由 pairs 复现。
+  - C7 [blocking] 候选唯一性: 原题依据=恢复唯一正确密钥; 必须成立=若存在多个候选密钥，最终采用通过 C1 全部 32 对验证的那一个; 验证方式=用 32 对 pairs 全量验证筛选唯一通过者; 阻断条件=采用未通过全量验证的候选。
+- 状态载体: /app/plaintexts.txt（最终交付物）；攻击脚本/工具与恢复出的密钥（中间产物，用于支撑 C1/C6）。
+- 权威输入闭包: /app/feal.c、/app/decrypt.c、/app/pairs.txt、/app/ciphertexts.txt。
+- 状态产生流程: 读取并理解 feal.c/decrypt.c → 读取 pairs.txt → 实现线性已知明文攻击恢复轮密钥/种子 → 用 pairs 全量自校验密钥 → 用恢复密钥解密 ciphertexts.txt 全部密文 → 写入 /app/plaintexts.txt。
+- 提交/持久化边界: 仅新增 /app/plaintexts.txt；不修改任何权威输入文件；中间脚本可存在但不得污染输入。
+- 候选选择与污染边界: 候选密钥以 32 对 pairs 全量解密匹配为唯一判据；不得用部分匹配或先验猜测替代全量验证。
+- 可接受证据: verifier 独立复算——用恢复密钥解密 pairs 全 32 对匹配、解密 ciphertexts 逐条与 /app/plaintexts.txt 匹配、确认输入文件未被改动、确认存在可复现攻击流程。
+- 不可接受捷径: 硬编码密钥而无攻击过程、只解密部分密文、顺序错乱、写到错误路径、篡改输入、用非 /app/ciphertexts.txt 的密文来源。

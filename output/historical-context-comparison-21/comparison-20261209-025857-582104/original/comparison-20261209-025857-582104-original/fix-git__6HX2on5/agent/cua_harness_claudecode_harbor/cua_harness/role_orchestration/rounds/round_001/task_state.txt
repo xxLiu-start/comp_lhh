@@ -1,0 +1,7 @@
+当前任务状态:
+- 已完成: 无（尚无 verifier 证据）。
+- 未完成: 定位用户在 /app/personal-site 中“找不到”的那次改动；将其合并进 master 分支。
+- 阻塞/风险: 无（待环境证据确认）。
+- 不可信/不可复用: 无。
+- 环境事实（仅来自初始 git 快照，非 verifier 证据，标为待验证）: 当前分支为 master；最近提交依次为 d7d3e4b "off the job market woo"、c4e38a1 "Add code link for BLADE"、6f46fa0 "CV Update"、dd7e395 "Adds BLADE to bib"、2cd355a "n+1 (for the last time???)"; 工作区仅有一个未跟踪目录 `.cua_harness/`。
+- 待验证: 用户所说的“改动”具体对应哪一次提交/分支/暂存/detached HEAD/其它 worktree；master 当前是否已包含该改动；是否存在其它本地分支、stash、未提交改动或 detached HEAD 状态。

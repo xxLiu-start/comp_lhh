@@ -1,0 +1,115 @@
+I'll update the task state with round_001's verified environment facts, revise the contract accordingly, and route the next single CLI subtask.
+
+I've reviewed the harness records. The `/app` directory is not a software codebase — it contains only `.cua_harness/orchestration/rounds/` (per-round input/plan/output/verifier files plus a `round.json` manifest). There's no source code, build system, tests, or README to document, and no Cursor/Copilot rules.
+
+One important note: I'm operating in a **read-only** harness here (the Write tool is disabled), so I can't actually create the CLAUDE.md file. Below is the complete, ready-to-save content you can drop into `/app/CLAUDE.md`.
+
+```markdown
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this directory is
+
+`/app` is **not a software project** — it has no source code, build system, tests, or README. It is the on-disk state directory for **CUA-Harness**, a multi-agent orchestration experiment. The only content is `.cua_harness/orchestration/`, which records one folder per orchestration round.
+
+## Round state layout
+
+Each round lives in `.cua_harness/orchestration/rounds/round_NNN/` (zero-padded index) and holds a fixed set of text files plus one JSON manifest:
+
+- `orchestrator_input.txt` — the full prompt given to the orchestrator agent for that round: its system rules, the original user task, the current stable task contract, the previous round's task state, and the verbatim text of all prior verifier reports.
+- `task_state.txt` — the "当前任务状态" (current task state) the orchestrator maintained.
+- `task_contract.txt` — the "任务契约" (task contract) the orchestrator maintained.
+- `orchestrator_plan.txt` — the orchestrator's full round output (state + contract + dependency judgment + next-step routing).
+- `task_prompt.txt` / `task_output.txt` — the subtask contract sent to the CLI task agent, and that agent's raw output.
+- `verifier_input.txt` / `verifier_report.txt` — what the verifier agent received, and its audit report.
+- `round.json` — the machine-readable manifest tying the round together.
+
+## round.json schema
+
+`round.json` is the authoritative per-round record. Key fields:
+
+- `round_index` — 1-based round number.
+- `next_step` — the routing the orchestrator chose (`"cli"` for a CLI subtask; the orchestrator can also route to completion or blocked).
+- `plan_text` — the orchestrator's complete round output as a single string.
+- `task_output`, `verifier_report`, `task_state`, `task_contract` — the same content as the corresponding `.txt` files.
+- `related_report_refs` — array of prior `round_NNN` ids the orchestrator flagged as relevant to this round.
+- `task_status` / `verifier_status` — per-agent run results: `status` (`"done"`/error), `error`, `duration_ms`, `agent_done`, `steps_capped`, `exit_code`, `runtime_signals`.
+
+## Orchestration protocol (how a round flows)
+
+The pipeline is **orchestrator → task agent → verifier agent**, repeated per round:
+
+1. The **orchestrator** maintains two cross-round semantic anchors — the *task contract* (the stable, verifiable target state derived from the original task) and the *task state* — and routes exactly **one** subtask per round. It never does the work itself.
+2. The **CLI task agent** executes the single subtask (shell/files/code/tests/services) and reports output.
+3. The **verifier agent** independently audits the result. Its report opens with a three-line control header: `状态` (status: `complete`/…), `完整性` (completeness: `clean`/`suspect`/`violation`), and `契约审计` (contract audit: `aligned`/`unknown`/`needs_revision`/`invalid`).
+
+The orchestrator treats **verifier reports as the only trusted source of intermediate state** — task-agent self-reports are never counted as done facts. A round can only be declared complete when a verifier report is `complete` + `clean` + `aligned` **and** its prose confirms every original requirement.
+
+## Conventions when working with these records
+
+- **Language:** agent outputs (plans, contracts, task states, verifier reports) are written in Chinese with fixed section headers (`当前任务状态:`, `任务契约:`, `依赖判断:`, `下一步:`, `任务:`, `边界:`, etc.). Preserve these headers and the Chinese when editing or generating round content.
+- **Round ids** are `round_NNN` (zero-padded). Cross-round references use these ids.
+- **Truncation markers:** long fields in `round.json` and in the "历史 verifier 报告" section of `orchestrator_input.txt` may be elided with `...[truncated N chars; kept head and tail]...`. The head and tail are preserved; the middle is not.
+- **Redaction:** sensitive tokens in reports appear as `***REDACTED***` (e.g. `localhost` → `***REDACTED***host`, `$time_local` → `$time_***REDACTED***`). This is intentional masking, not corruption.
+- **Read-only by default:** the harness runs agents in read-only mode; round files are produced by the harness, not hand-edited.
+```
+
+If you'd like, I can also trim this down (it's fairly detailed given how small the directory is) or add a short "current experiment" note describing the specific Nginx task these rounds are orchestrating.
+
+I've reviewed the harness records. The `/app` directory is not a software codebase — it contains only `.cua_harness/orchestration/rounds/` (per-round input/plan/output/verifier files plus a `round.json` manifest). There's no source code, build system, tests, or README to document, and no Cursor/Copilot rules.
+
+One important note: I'm operating in a **read-only** harness here (the Write tool is disabled), so I can't actually create the CLAUDE.md file. Below is the complete, ready-to-save content you can drop into `/app/CLAUDE.md`.
+
+```markdown
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this directory is
+
+`/app` is **not a software project** — it has no source code, build system, tests, or README. It is the on-disk state directory for **CUA-Harness**, a multi-agent orchestration experiment. The only content is `.cua_harness/orchestration/`, which records one folder per orchestration round.
+
+## Round state layout
+
+Each round lives in `.cua_harness/orchestration/rounds/round_NNN/` (zero-padded index) and holds a fixed set of text files plus one JSON manifest:
+
+- `orchestrator_input.txt` — the full prompt given to the orchestrator agent for that round: its system rules, the original user task, the current stable task contract, the previous round's task state, and the verbatim text of all prior verifier reports.
+- `task_state.txt` — the "当前任务状态" (current task state) the orchestrator maintained.
+- `task_contract.txt` — the "任务契约" (task contract) the orchestrator maintained.
+- `orchestrator_plan.txt` — the orchestrator's full round output (state + contract + dependency judgment + next-step routing).
+- `task_prompt.txt` / `task_output.txt` — the subtask contract sent to the CLI task agent, and that agent's raw output.
+- `verifier_input.txt` / `verifier_report.txt` — what the verifier agent received, and its audit report.
+- `round.json` — the machine-readable manifest tying the round together.
+
+## round.json schema
+
+`round.json` is the authoritative per-round record. Key fields:
+
+- `round_index` — 1-based round number.
+- `next_step` — the routing the orchestrator chose (`"cli"` for a CLI subtask; the orchestrator can also route to completion or blocked).
+- `plan_text` — the orchestrator's complete round output as a single string.
+- `task_output`, `verifier_report`, `task_state`, `task_contract` — the same content as the corresponding `.txt` files.
+- `related_report_refs` — array of prior `round_NNN` ids the orchestrator flagged as relevant to this round.
+- `task_status` / `verifier_status` — per-agent run results: `status` (`"done"`/error), `error`, `duration_ms`, `agent_done`, `steps_capped`, `exit_code`, `runtime_signals`.
+
+## Orchestration protocol (how a round flows)
+
+The pipeline is **orchestrator → task agent → verifier agent**, repeated per round:
+
+1. The **orchestrator** maintains two cross-round semantic anchors — the *task contract* (the stable, verifiable target state derived from the original task) and the *task state* — and routes exactly **one** subtask per round. It never does the work itself.
+2. The **CLI task agent** executes the single subtask (shell/files/code/tests/services) and reports output.
+3. The **verifier agent** independently audits the result. Its report opens with a three-line control header: `状态` (status: `complete`/…), `完整性` (completeness: `clean`/`suspect`/`violation`), and `契约审计` (contract audit: `aligned`/`unknown`/`needs_revision`/`invalid`).
+
+The orchestrator treats **verifier reports as the only trusted source of intermediate state** — task-agent self-reports are never counted as done facts. A round can only be declared complete when a verifier report is `complete` + `clean` + `aligned` **and** its prose confirms every original requirement.
+
+## Conventions when working with these records
+
+- **Language:** agent outputs (plans, contracts, task states, verifier reports) are written in Chinese with fixed section headers (`当前任务状态:`, `任务契约:`, `依赖判断:`, `下一步:`, `任务:`, `边界:`, etc.). Preserve these headers and the Chinese when editing or generating round content.
+- **Round ids** are `round_NNN` (zero-padded). Cross-round references use these ids.
+- **Truncation markers:** long fields in `round.json` and in the "历史 verifier 报告" section of `orchestrator_input.txt` may be elided with `...[truncated N chars; kept head and tail]...`. The head and tail are preserved; the middle is not.
+- **Redaction:** sensitive tokens in reports appear as `***REDACTED***` (e.g. `localhost` → `***REDACTED***host`, `$time_local` → `$time_***REDACTED***`). This is intentional masking, not corruption.
+- **Read-only by default:** the harness runs agents in read-only mode; round files are produced by the harness, not hand-edited.
+```
+
+If you'd like, I can also trim this down (it's fairly detailed given how small the directory is) or add a short "current experiment" note describing the specific Nginx task these rounds are orchestrating.

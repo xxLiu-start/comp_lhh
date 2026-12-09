@@ -1,0 +1,23 @@
+# Historical 21-task training/retest order; see start.md.
+# Includes portfolio-optimization; subsequent evaluation on it is in_situ.
+portfolio-optimization
+code-from-image
+kv-store-grpc
+largest-eigenval
+tune-mjcf
+large-scale-text-editing
+gcode-to-text
+fix-git
+mcmc-sampling-stan
+pytorch-model-cli
+distribution-search
+torch-tensor-parallelism
+extract-elf
+feal-linear-cryptanalysis
+path-tracing
+make-mips-interpreter
+write-compressor
+caffe-cifar-10
+nginx-request-logging
+polyglot-rust-c
+llm-inference-batching-scheduler

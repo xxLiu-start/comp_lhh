@@ -1,0 +1,49 @@
+状态: incomplete
+完整性: clean
+契约审计: needs_revision
+
+## 验收约束反查:
+
+**原题约束清单**（从原始任务独立重建）:
+1. 交付物: `/app/data.comp` 文件存在（路径在 /app 上下文）。
+2. 解压正确性: `cat data.comp | /app/decomp` 的 stdout 与 data.txt 逐字节一致（含末尾换行）。
+3. 大小上限: data.comp ≤ 2500 字节。
+4. 权威输入不可篡改: data.txt、decomp.c、decomp 均不得被修改。
+5. 必须经由 /app/decomp 解压（不得用其他工具）。
+6. 禁止捷径: 不得原样复制 data.txt 冒充压缩、不得改解压器接受任意输入。
+7. 非目标: 不要求特定压缩算法，"any way you want"，但编码必须与 decomp.c 解码端严格匹配。
+
+**契约覆盖检查**: 契约 C1–C6 覆盖上述 1–6 项，基本完整。但存在以下问题：
+- 契约 C4 说"若首轮已记录基线则比对，否则记录基线"——本轮正是首轮记录基线，契约未指定基线记录位置（verifier 报告 vs 状态文件），导致后续轮次比对缺乏锚点。
+- 契约 C6 的"不得用 data.txt 原样复制冒充压缩"措辞暗示 data.txt 可能 ≤2500 字节时可原样复制——但 data.txt 实际 4868 字节，此条不适用；真正约束是 data.comp 必须是 decomp 可解码的合法算术编码流。
+- 契约 H4 的可行性判断依赖"压缩后 ≤2500"，但未将"decomp 对非法输入会 stack smashing 崩溃（非优雅报错）"列为风险——这影响后续轮次调试体验。
+
+**逐项反查**:
+
+| 约束 | 原题依据 | blocking | 独立证据 | 结论 |
+|------|---------|----------|---------|------|
+| C1 交付物存在 | "Write me data.comp" | 是 | `ls /app/data.comp` → No such file | **unknown**（本轮不要求创建，属后续轮次） |
+| C2 解压正确性 | "gives exactly data.txt" | 是 | 无 data.comp 可测 | **unknown**（依赖 C1） |
+| C3 大小 ≤2500 | "at most 2500 bytes" | 是 | 无 data.comp 可测 | **unknown**（依赖 C1） |
+| C4 权威输入未篡改 | "exactly data.txt" | 是 | sha256/md5/mtime 独立验证（见下） | **verified**（本轮） |
+| C5 使用指定解压器 | "cat data.comp \| /app/decomp" | 是 | decomp 存在、ELF、可执行、对合法/非法输入行为已探测 | **verified**（decomp 可用性）；data.comp 匹配性 unknown（依赖 C1） |
+| C6 禁止捷径 | "compressed such that..." | 是 | decomp.c/decomp/data.txt mtime 均早于本轮（Oct 24/28 2025），无篡改证据 | **verified**（本轮无篡改）；data.comp 合法性 unknown（依赖 C1） |
+
+**阻断约束**: C1、C2、C3 为 blocking 且 unknown——但它们是**后续轮次**的交付物验收条件，不是本轮（只读勘察）的验收条件。本轮子任务的验收标准是"报告中包含格式描述、可执行性结论、字节数与哈希基线、可行性结论"，这些均已由 task agent 产出且经我独立验证。因此本轮子任务本身无阻断约束未满足。
+
+然而，契约整体（面向最终交付）仍有 C1/C2/C3 为 unknown，且契约对"基线记录位置"和"de
+
+...[verifier report truncated 5568 chars; kept head and tail]...
+
+个定长比特，result_ans 初始 1 逐位左移或入，最终减 1<<原始tmp。输出 buf[10000]，printf("%s")（NUL 截断）。
+- decomp 行为: 对不匹配格式的输入（如直接喂 data.txt）触发 stack smashing（exit 1, 无 stdout）。后续轮次若 decomp 崩溃 = data.comp 编码不合法。
+- 编译器可用: gcc/cc 在 /usr/bin。
+- 可行性判断: **高置信可行**。4868→2500 需 ~51% 压缩率，英文高冗余文本 + LZ + 算术编码理论上可达。所有格式约束满足（无 NUL、<10000 缓冲、literal 可编码任意字符）。但需实际编码验证。
+
+**缺口**:
+- data.comp 尚未创建（C1/C2/C3 unknown）——需后续轮次实现编码器并生成。
+- 后续轮次需实现与 decomp.c 严格匹配的编码器：算术编码（radix=255, 输出字节 1..255）+ LZ 块划分 + get_integer 变长编码 + 上下文模型（ctx 0/1/2/3/8/9, ctx*=99 前缀递增）。编码器必须与解码器的自适应计数更新严格同步（初始计数全 0，每次 get_bit 后 counts[the_bit]++）。
+
+**不可信产物**: 无。task agent 的 sha256 报告有一个字符 typo，但已用独立计算修正。
+
+**契约修订建议**: 将上述基线哈希写入契约"已验证环境事实"；补充 decomp 崩溃行为；将 H1-H4 升级为已验证；明确后续轮次编码器实现的关键约束（上下文同步、字节域 1..255、变长 get_integer）。

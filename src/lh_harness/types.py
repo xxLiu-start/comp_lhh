@@ -3,7 +3,10 @@ from __future__ import annotations
 import os
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .historical_context.config import HistoricalContextConfig
 
 
 def _launch_directory() -> str:
@@ -126,6 +129,10 @@ class HarnessConfig:
     prompt_language: PromptLanguage = "en"
     # None preserves the historical manager-derived 60-180 second reply budget.
     final_response_budget: EpisodeBudget | None = None
+    historical_context: HistoricalContextConfig | None = None
+    benchmark_name: str = "standalone"
+    benchmark_task_id: str | None = None
+    run_id: str | None = None
 
 
 def audit_report_to_dict(report: AuditReport) -> dict[str, Any]:

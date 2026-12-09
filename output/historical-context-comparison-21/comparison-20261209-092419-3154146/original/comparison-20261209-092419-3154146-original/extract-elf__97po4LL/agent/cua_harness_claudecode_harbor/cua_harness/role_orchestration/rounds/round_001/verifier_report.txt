@@ -1,0 +1,52 @@
+状态: complete
+完整性: clean
+契约审计: needs_revision
+
+## 验收约束反查:
+
+**原题约束清单:**
+1. 交付物: `/app/extract.js` 存在且可通过 `node extract.js /app/a.out` 运行。
+2. 输出格式: stdout 为 JSON 对象，键为内存地址字符串，值为整数（非字符串、非浮点）。
+3. 正确性: 每个被包含地址的值必须与参考解一致。
+4. 覆盖率: 被包含地址数 ≥ 参考解地址数的 75%。
+5. 权威输入: 程序读取命令行参数指向的 `/app/a.out`，不得硬编码路径或数据。
+6. 禁止捷径: 地址与值必须来自真实 ELF 解析，不得臆造。
+7. 非目标保持: 不修改 `/app/a.out`，不引入副作用。
+
+**契约覆盖检查:**
+契约 C1–C7 完整覆盖了上述原题约束，无遗漏或弱化。但契约存在一个**关键假设错误**：
+
+- 契约"目标解释校准"断言"示例地址 4194304 = 0x400000, 典型为 Linux x86-64 可执行文件 .text 起始虚拟地址"，并据此推断参考解地址空间以 0x400000 为基址。
+- **真实证据**：`/app/a.out` 是 **PIE (DYN 类型)**，所有 vaddr 从 0x0 起算（.text 在 0x1060，.data 在 0x4000，.bss 在 0x4010）。参考解的地址空间几乎确定以 0x0 为基址，而非 0x400000。
+- 契约"状态产生流程"中"文件段按 vaddr 落位"对 PIE 是正确的（vaddr 即相对地址），但契约对地址基址的校准描述会误导后续 task agent 使用错误基址。
+
+**逐项反查:**
+
+| 约束 | 原题依据 | Blocking | 独立证据 | 结论 |
+|------|----------|----------|----------|------|
+| C1 交付物存在可运行 | "Write me a program extract.js..." | 是 | 当前轮为诊断子任务，extract.js 尚不存在（`ls` 确认） | unknown（本轮不适用，待后续轮验证） |
+| C2 输出格式 | "JSON object... values as integers" | 是 | 同上，无产物可验证 | unknown |
+| C3 逐地址值正确 | "value MUST match the reference solution" | 是 | 参考解不可直接获取；但已确认 .data 内容（vaddr 0x4000: 0, 0x4008: 0x4008）和 .bss（vaddr 0x4010: 0, 0x4018: 0）为真实值 | unknown（需 extract.js 产出后比对） |
+| C4 覆盖率 ≥75% | "at least 75% of the memory values" | 是 | 参考解地址集合未知；已确认内存映像范围 [0x0, 0x4018) 含 4 个 LOAD 段 | unknown |
+| C5 权威输入唯一 | 命令固定 `node extract.js /app/a.out` | 是 | 无 extract.js 可检查 | unknown |
+| C6 禁止捷径 | 成功标准依赖真实内存值 | 是 | 无产物可检查 | unknown |
+| C7 不改变非目标 | 仅新增 extract.js | 是 | a.out md5=4455f5c34c49f4b737b917bd5073efc1，本轮未修改（诊断子任务边界遵守） | verified（本轮） |
+
+**阻断约束:** C1–C6 均为 blocking 且结论为 unknown（因本轮是诊断子任务，extract.js 尚未编写）。但这是预期状态——本轮子任务目标是"产出 ELF 布局事实"，而非编写 extract.js。
+
+**可能评分风险:**
+- 参考解的地址基址（0x0 vs 0x4
+
+...[verifier report truncated 3738 chars; kept head and tail]...
+
+影响后续 extract.js 编写）:**
+1. **契约地址基址假设错误**：契约声称示例地址 0x400000 暗示非 PIE 基址，但实际 a.out 是 PIE，vaddr 从 0 起。参考解地址空间极大概率以 0x0 为基址。若 task agent 按契约错误假设编写 extract.js，所有地址将偏移 0x400000，C3/C4 全部失败。**建议编排器修订契约，明确 PIE 基址为 0x0。**
+2. **值粒度未确认**：契约假设 4 字节无符号，但 8 字节也是合理候选。参考解实际粒度未知。建议 task agent 在编写 extract.js 时考虑两种粒度，或通过运行 a.out + 调试器确认。
+3. **参考解覆盖范围未知**：参考解可能覆盖全部 LOAD 段（含 .text/.rodata/.interp 等），也可能仅覆盖 .data/.bss。原始任务说"extract memory values from the binary"，暗示全部内存映像。建议 task agent 优先覆盖全部 4 个 LOAD 段的完整内存映像。
+
+**不可信产物:** 无
+
+**下一步建议:**
+- 编排器应修订契约中的地址基址假设（PIE → 基址 0x0），然后派 task agent 编写 extract.js。
+- extract.js 应：解析 ELF program headers → 重建全部 LOAD 段内存映像（按 vaddr 定位，BSS 补零）→ 按 4 字节（或 8 字节）无符号粒度逐地址取值 → 以 vaddr 字符串为键输出 JSON。
+- 建议先尝试 4 字节粒度（契约假设 + 示例值支持），若覆盖率不足再考虑 8 字节。

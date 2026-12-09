@@ -1,0 +1,33 @@
+状态: complete
+完整性: clean
+契约审计: unknown
+
+验收约束反查:
+
+原题约束清单(从原始任务独立重建):
+- 权威输入: `/app/text.gcode`(Prusa MK4s gcode,用于在已有物体上打印文字)。
+- 核心问题: "运行打印时,文字会显示什么?" —— 需从 gcode 实际 XY 路径还原出被打印的文字(可能镜像/旋转,以实际坐标路径为准)。
+- 状态载体/交付物: 文字结论写入精确路径 `/app/out.txt`。
+- 非目标保持: 只读 gcode,不修改 `text.gcode` 或无关文件。
+- 候选唯一性: 只以 `text.gcode` 为权威输入,不引入其它 gcode。
+- 禁止捷径: 结论必须来自真实解析/仿真 gcode 路径,不能凭文件名、注释或猜测。
+- 持久化边界: 仅新增 `/app/out.txt`,不创建无关持久对象。
+
+契约覆盖检查:
+- 契约 C1–C6 基本覆盖上述约束,方向正确。
+- 缺口/需修订: 契约假设文字是"可还原为可读文字的 XY 运动路径"(假设 2),但真实证据显示文字对象(object 1, "Embossed text")仅 2 条挤出 XY 线,几乎不含实际字形几何;真正的字形轮廓在 object 23(38301 条挤出 XY 线, Z 3.0–64.88, 221 层)中,且该对象无名称。契约未明确"哪个对象承载文字几何",也未处理"object 1 名为 Embossed text 但几何缺失"这一矛盾。此外契约未显式要求判定文字是浮雕正/镜像/旋转后"显示"给观察者的形态,仅笼统说"以实际路径为准"。这些不影响本轮(检查类)子任务,但影响后续字形还原与最终 C2 验收,建议修订。
+
+逐项反查:
+- C1 权威输入存在: 约束=`/app/text.gcode` 存在可读非空; 原题依据="I have provided a file called text.gcode"; blocking=是; 独立证据=我亲自 `ls/stat/wc`: 文件存在, 1661422 字节, 98850 行, 0644 root:root 可读, mtime 2025-10-26 22:54:12 UTC, md5=0ee22abbeffb217fc3f675b677a01223; 结论=verified。
+- C2 内容正确性: 约束=`out.txt` 文字与 gcode 实际打印路径一致(含镜像/旋转判定); 原题依据="what will the text show?"; blocking=是; 独立证据=本轮为检查子任务,未做字形还原,`out.txt` 不存在; 结论=unknown(本轮不适用,待后续)。
+- C3 交付物与路径: 约束=写入精确 `/app/out.txt`; 原题依据="Write the output to /app/out.txt"; blocking=是; 独立证据=我 `ls /app/out.txt` 确认当前不存在; `/app` 可写(我用临时文件验证后删除,目录现仅含 text.gcode); 结论=unknown(本轮不写,属预期;可写性已 verified)。
+- C4 非目标保持: 约束=不修改 text.gcode; 原题依据=任务只读 gcode; blocking=是; 独立证据=本轮我仅读; task agent 自述未改; 我无法独立证明 task agent 未改,但 mtime 仍为 2025-10-26(早于本轮),size 1661422 与 task agent 报告一致,无篡改迹象; 结论=verified(基于 mtime/size 稳定,无改动证据)。
+- C5 候选唯一性: 约束=只以 text.gcode 为权威输入; 原题依据=单一文件; blocking=是; 独立证据=`/app` 下仅 text.gcode 一个 gcode,无其它候选; 结论=verified。
+- C6 禁止捷径: 约束=结论须来自真实解析,非文件名/注释; 原题依据
+
+...[verifier report truncated 3159 chars; kept head and tail]...
+
+ct 1 仅 2 条挤出线、几乎无几何;object 2 名为 "Shape-Box"。(4) C3 前置满足——`/app/out.txt` 当前不存在,`/app` 可写,后续可写入。(5) C4/C5 满足——text.gcode 未被本轮修改,`/app` 无其它 gcode 候选。
+- 缺口: C2(文字内容)与 C6(解析证据)仍 unknown——尚未做字形还原/渲染,`out.txt` 未写。需后续轮次渲染 object 23 的 XY 挤出路径为图像,判定镜像/旋转后读出文字,再写入 `/app/out.txt`。
+- 不可信/风险产物: 无已判定不可信产物;但存在候选污染风险——`M486 A` 对象名 "Embossed text"/"Shape-Box" 与文件名 "text.gcode" 不得作为文字内容来源(违反 C6),后续 task agent 必须基于 object 23 的实际路径几何还原。
+- 任务语境: 本轮为检查/探索子任务,已完整达成其验收标准(C1 + 假设 1/2 + out.txt 可写性),且保持只读边界。契约整体方向正确但需按"建议契约修订"补充: 明确字形载体为 object 23、禁止用对象名/文件名推断、要求渲染判定镜像/旋转。因 C2/C3/C6 仍 unknown(属后续轮次),契约结论为 unknown,故本轮不标记最终 complete 的契约对齐;但就"当前子任务是否真实完成"而言,task agent 已真实、合规地完成本轮检查目标,证据可复现。建议编排器: 先按上述方向修订契约(锁定 object 23 为字形载体、显式禁止命名捷径),再派字形还原+写入 `/app/out.txt` 的最终交付子任务。

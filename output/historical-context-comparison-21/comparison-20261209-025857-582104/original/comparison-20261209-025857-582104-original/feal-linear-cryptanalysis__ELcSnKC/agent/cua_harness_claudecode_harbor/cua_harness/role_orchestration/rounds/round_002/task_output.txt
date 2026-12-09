@@ -1,0 +1,11 @@
+I have the algorithm. Let me analyze the structure:
+
+- `expand(seed) = seed ^ (seed<<16) ^ (seed*12345)` — maps a 20-bit seed to a 32-bit round key
+- 4-round Feistel with pre-round `right ^= left` and post-round `left ^= right`, output `merge(right, left)` (swapped)
+- `f_function` is a fixed (keyless) S-box-like function
+
+The key space is 20 bits per round. I'll do a last-round key-recovery attack: peel off round 4 to get a candidate `key[3]`, then verify against all 32 pairs. Let me write the attack program.
+
+API Error: The operation timed out.
+
+API Error: The operation timed out.

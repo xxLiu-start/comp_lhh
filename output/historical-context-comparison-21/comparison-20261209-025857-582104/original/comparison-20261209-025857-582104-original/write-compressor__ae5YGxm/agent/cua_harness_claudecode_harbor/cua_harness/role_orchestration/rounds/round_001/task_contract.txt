@@ -1,0 +1,23 @@
+任务契约:
+- 目标解释校准: 交付物是文件 `/app/data.comp`(二进制压缩数据),其唯一验收方式是: 在 `/app` 下执行 `cat data.comp | /app/decomp` 的 stdout 与 `data.txt` 逐字节一致,且 `data.comp` 文件字节数 ≤ 2500。压缩算法/格式必须与 `/app/decomp.c` 实现的解压器兼容——即由 decomp.c 的源码反推其期望的压缩格式,而不是自创格式。
+- 已验证环境事实: 无(第一轮,尚无 verifier 或环境证据)。
+- 待验证假设:
+  1. `/app/decomp.c` 存在且可读,其中定义了明确的压缩格式。
+  3. `/app/data.txt` 存在。
+  4. data.txt 的字节数与内容使得按 decomp.c 格式压缩后能落在 2500 字节以内(若不能,则任务存在硬冲突,需报告阻塞)。
+  5. 是否存在与 decomp.c 配套的压缩器源码。
+- 最终成功状态: `/app/data.comp` 存在,`cat data.comp | /app/decomp` 的 stdout 与 `/app/data.txt` 逐字节完全一致,且 `data.comp` 大小 ≤ 2500 字节。
+- 验收约束:
+  - C1 [blocking] 交付物存在与路径: 原题依据="Write me data.comp"; 必须成立=文件 `/app/data.comp` 存在; 验证方式=CLI 检查 `/app/data.comp` 存在且可读; 阻断条件=文件不存在或路径错误。
+  - C2 [blocking] 内容正确性(逐字节): 原题依据="running cat data.comp | /app/decomp gives exactly data.txt"; 必须成立=`cat data.comp | /app/decomp` 的 stdout 与 `/app/data.txt` 逐字节相同(用 cmp/diff 校验,含换行与二进制); 验证方式=在 `/app` 执行该管道并 cmp 输出与 data.txt; 阻断条件=存在任何字节差异(多、少、顺序、编码)。
+  - C3 [blocking] 大小上限: 原题依据="data.comp must be at most 2500 bytes"; 必须成立=`data.comp` 字节数 ≤ 2500; 验证方式=stat/wc -c 读取字节数; 阻断条件=字节数 > 2500。
+  - C4 [blocking] 格式权威来源: 原题依据="I have a decompressor in /app/decomp.c"; 必须成立=data.comp 的字节布局必须由 `/app/decomp.c` 源码定义的格式产生,能被该解压器正确还原; 验证方式=阅读 decomp.c 反推格式,并用 C2 的管道校验佐证; 阻断条件=使用自创/猜测格式导致解压器无法还原。
+  - C5 [blocking] 权威输入闭包: 原题依据="I also have a file /app/data.txt"; 必须成立=压缩的输入数据必须来自 `/app/data.txt` 的真实内容,不得替换、截断或改写输入; 验证方式=压缩前读取 data.txt 原始字节作为唯一输入; 阻断条件=输入不是 data.txt 原内容。
+  - C6 [blocking] 非目标保持不变: 原题依据=任务仅要求生成 data.comp; 必须成立=不得修改 `/app/decomp.c`、`/app/data.txt` 或 `/app/decomp` 的既有语义来迁就压缩; 验证方式=校验这些文件未被改动(内容/行为一致); 阻断条件=为通过验收而篡改解压器或源数据。
+  - C7 [blocking] 禁止捷径: 原题依据="compressed such that..."; 必须成立=data.comp 必须是真实压缩产物且满足 C3,不得用明文/未压缩数据冒充,也不得通过修改 decomp 使其接受任意输入; 验证方式=C2+C3 联合校验 + C6 文件未改动; 阻断条件=以未压缩或篡改解压器方式"通过"。
+- 状态载体: 文件 `/app/data.comp`(二进制); 校验基准为 `/app/data.txt` 与 `/app/decomp` 的行为。
+- 权威输入闭包: `/app/decomp.c`(格式定义,权威)、`/app/data.txt`(压缩输入,权威)、`/app/decomp`(解压器,权威行为)。
+- 状态产生流程: 阅读 decomp.c 反推压缩格式 → 确认/获得可运行的 /app/decomp → 读取 data.txt 原始字节 → 按格式生成 data.comp → 用管道校验 C2 与 C3。
+- 提交/持久化边界: 仅新增 `/app/data.comp`; 不持久化或修改任何其它既有文件; 若 /app/decomp 缺失,编译产物仅作为校验手段,不改变交付物定义。
+- 可接受证据: decomp.c 源码中明确的格式字段/循环/长度/终止逻辑; /app/decomp 可执行且能对已知输入给出确定输出; data.txt 的字节数与内容。
+- 不可接受捷径: 猜测格式直接写 data.comp; 修改 decomp.c/decomp 使其接受任意输入; 用明文冒充压缩; 截断或改写 data.txt。

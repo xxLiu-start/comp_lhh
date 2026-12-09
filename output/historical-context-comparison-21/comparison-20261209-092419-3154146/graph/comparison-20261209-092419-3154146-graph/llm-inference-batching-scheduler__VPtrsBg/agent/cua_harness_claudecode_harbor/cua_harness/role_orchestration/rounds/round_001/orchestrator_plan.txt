@@ -1,0 +1,46 @@
+当前任务状态:
+- 已完成: 无（尚无 verifier 证据）。
+- 未完成: 全部原始要求待推进——(1) 理解输入数据与 cost_model.py 的指标计算口径；(2) 生成 plan_b1.jsonl；(3) 生成 plan_b2.jsonl；(4) 用 cost_model.py 验证两个 plan 满足全部阈值与约束。均待验证。
+- 阻塞/风险: 无已知阻塞；风险是阈值（尤其 b1 cost 3.0e11 与 p95 2.1e6 相对 baseline 差距大）能否在 ≤8 个唯一 shape 下同时达成，需先量化。
+- 不可信/不可复用: 无（task agent 尚无自述）。
+
+任务契约:
+- 目标解释校准: 为静态图 LLM 推理系统实现 shape-aware 批处理调度：读取两个 bucket 的请求，产出两个 plan 文件，把每个请求恰好分配到一个 batch 并给定具体 tensor shape（seq_align 为 64 的倍数且 ≥ ceil(prompt_len/64)*64，heads_align=32，hidden_align=4096），使 cost_model.py 评估出的 cost、pad_ratio、p95 延迟、sequential timecost 全部低于阈值，且两 bucket 合计唯一 shape 数 ≤8。
+- 已验证环境事实: 无（第一轮，所有文件/脚本/数据状态均为待验证假设，尚无 verifier round 支撑）。
+- 待验证假设:
+  - /app/task_file/input_data/requests_bucket_1.jsonl 与 requests_bucket_2.jsonl 存在，且每行含 request_id/prompt_len/gen_len。
+  - /app/task_file/scripts/cost_model.py 与 baseline_packer.py 存在且可运行，cost_model 提供评估 plan 的入口与指标口径（cost、pad_ratio、p95、sequential timecost、唯一 shape 数）。
+  - /app/task_file/output_data/ 目录存在或可创建。
+  - 阈值在 ≤8 唯一 shape 约束下可达（需量化验证）。
+- 最终成功状态: 两个 plan 文件存在于指定路径，格式正确，覆盖全部请求，满足全部硬约束，且 cost_model.py 评估指标全部低于对应阈值；input_data 未被修改。
+- 验收约束:
+  - C1 [blocking] 交付物存在与路径精确: 原题依据=“Deliverables: 1) /app/task_file/output_data/plan_b1.jsonl 2) /app/task_file/output_data/plan_b2.jsonl”；必须成立=两个文件存在于该精确路径；验证方式=CLI 检查文件存在与路径；阻断条件=文件缺失或路径不符。
+  - C2 [blocking] 请求全覆盖且唯一: 原题依据=“All input requests are included exactly once (no missing/duplicate request_ids)”“One record per request_id”；必须成立=plan_b1 的 request_id 集合 == bucket_1 的 request_id 集合（无缺无重），plan_b2 同理；验证方式=CLI 比对集合；阻断条件=有缺失/重复/多余 request_id。
+  - C3 [blocking] shape 合法性: 原题依据=“Each batch uses shape (seq_align, heads_align=32, hidden_align=4096) where seq_align >= ceil(prompt_len/64)*64. I.e., seq_align is a multiple of 64”；必须成立=每条记录 seq_align 为 64 倍数且 ≥ ceil(prompt_len/64)*64，heads_align=32，hidden_align=4096；验证方式=CLI 逐条校验；阻断条件=任一条违反。
+  - C4 [blocking] 同 batch 同 shape: 原题依据=“identical shapes within each batch_id”；必须成立=同一 batch_id 下所有记录 shape 完全一致；验证方式=CLI 按 batch_id 分组校验；阻断条件=同 batch 出现不同 shape。
+  - C5 [blocking] 唯一 shape 上限: 原题依据=“Max 8 unique shapes (seq_align, heads_align, hidden_align) across both buckets (MAX_SHAPES=8)”；必须成立=plan_b1 与 plan_b2 合并后唯一 (seq_align,heads_align,hidden_align) 元组数 ≤8；验证方式=CLI 去重计数；阻断条件=超过 8。
+  - C6 [blocking] 输出格式: 原题依据=示例 JSON 含 request_id/batch_id/shape{seq_align,heads_align,hidden_align}；必须成立=每行为一个 JSON 对象且字段与示例一致；验证方式=CLI 解析每行 JSON 并校验字段；阻断条件=格式不符。
+  - C7 [blocking] 性能阈值 b1: 原题依据=阈值表 requests_bucket_1.jsonl: Cost<3.0e11, Pad Ratio<0.055, P95<2.1e6, Seq<2.7e8；必须成立=cost_model.py 评估 plan_b1 四项指标全部低于阈值；验证方式=CLI 运行 cost_model.py；阻断条件=任一项 ≥ 阈值。
+  - C8 [blocking] 性能阈值 b2: 原题依据=阈值表 requests_bucket_2.jsonl: Cost<4.8e10, Pad Ratio<0.15, P95<2.1e5, Seq<3.2e7；必须成立=cost_model.py 评估 plan_b2 四项指标全部低于阈值；验证方式=CLI 运行 cost_model.py；阻断条件=任一项 ≥ 阈值。
+  - C9 [blocking] 输入不可变: 原题依据=“you should also keep the input_data files unchanged”；必须成立=两个 requests_bucket_*.jsonl 内容未被修改；验证方式=CLI 校验内容/哈希与初始一致；阻断条件=输入文件被改动。
+- 状态载体: /app/task_file/output_data/plan_b1.jsonl 与 /app/task_file/output_data/plan_b2.jsonl（最终状态载体）；中间状态为对输入分布与 cost_model 口径的量化理解。
+- 权威输入闭包: 两个 requests_bucket_*.jsonl（请求权威来源）、cost_model.py（指标权威口径）、baseline_packer.py（仅参考，非权威）、阈值表（原始任务内联）。
+- 状态产生流程: 先量化输入分布与 cost_model 口径 → 设计 packing 策略（在 ≤8 唯一 shape 下最小化 padding 与编译开销）→ 生成两个 plan → 用 cost_model.py 验证 → 迭代至全部阈值满足。
+- 提交/持久化边界: 仅写入 output_data 下两个 plan 文件；不得修改 input_data、scripts 或任何非交付物文件。
+- 候选选择与污染边界: 唯一 shape 池在两个 bucket 间共享计数（合计 ≤8）；不得通过修改 cost_model.py、输入文件或阈值来“达标”；不得遗漏或重复 request。
+- 可接受证据: verifier 用 cost_model.py 对两个 plan 的实测指标输出、CLI 对 C2/C3/C4/C5/C6 的逐条校验结果、输入文件未变的校验。
+- 不可接受捷径: 改 cost_model.py 或输入数据；手工伪造指标；用 >8 唯一 shape；把多个 request 塞进一条记录或漏掉 request；修改非交付物文件。
+
+依赖判断:
+- 目标状态: 建立对权威输入与指标口径的可信量化基线——确认两个 requests_bucket_*.jsonl 与 cost_model.py/baseline_packer.py 均存在可读，理解 cost_model.py 的评估入口与四项指标（cost、pad_ratio、p95、sequential timecost）及唯一 shape 计数的确切计算方式，并量化每个 bucket 的 prompt_len/gen_len 分布（数量、min/max/分位数、按 64 对齐后的 seq 直方图），以判断在 ≤8 唯一 shape 下阈值是否可达。
+- 状态创建者: CLI。
+- 已满足前置: 无（尚无 verifier 确认任何环境事实）。
+- 未满足前置: (a) 输入文件与脚本存在性/可读性未验证；(b) cost_model.py 指标口径与评估调用方式未确认；(c) 输入分布未量化；(d) 阈值可达性未判断。
+- 本轮路由理由: 最终交付（生成并验证 plan）依赖对输入分布与 cost_model 口径的准确理解；在无任何 verifier 证据前直接派生成任务属于押注解释，违反“未满足前置非空时不得派最终交付任务”。本轮先补最关键前置——读取并量化输入与 cost_model 口径，为后续 packing 策略与 shape 池设计提供依据。
+
+下一步: CLI任务
+任务: 通过 CLI 只读地勘察环境并量化输入与指标口径：确认 /app/task_file/input_data/requests_bucket_1.jsonl、requests_bucket_2.jsonl、/app/task_file/scripts/cost_model.py、baseline_packer.py 是否存在且可读；读取 cost_model.py 源码，说明其评估一个 plan 的调用入口（函数/命令行）以及 cost、pad_ratio、p95 延迟、sequential timecost、唯一 shape 数这五项的确切计算方式（尤其 prefill/decode/overhead/compile 各项如何依赖 seq_align 与 G_max，pad_ratio 的 padded/real 定义）；统计每个 bucket 的请求条数、prompt_len 与 gen_len 的 min/max/均值/分位数，以及按 64 对齐（ceil(prompt_len/64)*64）后的 seq 取值分布（唯一对齐值数量与频次）；据此给出在“两 bucket 合计 ≤8 唯一 shape”约束下，C7/C8 各阈值是否可达的初步判断。产出为一份量化勘察结论，不生成任何 plan 文件。
+验收标准: 能明确回答——四个文件是否存在可读；cost_model.py 的评估入口与五项指标计算公式；两个 bucket 的条数与 prompt_len/gen_len 分布及对齐后 seq 直方图；≤8 唯一 shape 下阈值可达性的初步结论。
+相关验证报告: 无（第一轮，尚无 verifier round 可引用）。
+相关已验证状态: 无（全部待验证）。
+边界: 本轮主目标仅为只读勘察与量化，不得生成或修改 plan_b1/plan_b2，不得改动 input_data、scripts 或任何文件；证据来源仅限对上述文件的实际读取与 cost_model.py 源码，不得凭任务描述臆测指标口径；特别避免把 baseline 的指标当作达标依据，也避免在未确认 cost_model 调用方式前假设其接口。

@@ -165,8 +165,13 @@ def build_role_orchestrator_prompt(
     task_contract: str = "",
     max_history_chars: int = 36_000,
     prompt_variant: str = "claude-code",
+    historical_context: str | None = None,
+    latest_audit_gate: str = "",
 ) -> str:
-    verifier_reports = format_verified_intermediate_context(rounds, max_chars=max_history_chars)
+    verifier_reports = (format_verified_intermediate_context(rounds, max_chars=max_history_chars)
+                        if historical_context is None else historical_context)
+    if latest_audit_gate:
+        verifier_reports = latest_audit_gate + ("\n\n" + verifier_reports if verifier_reports else "")
     harness_feedback = format_harness_feedback_context(rounds, max_chars=max_history_chars)
     del prompt_variant
     orchestrator_instructions = CUA_HARNESS_ORCHESTRATOR_INSTRUCTIONS

@@ -50,13 +50,17 @@ def build_role_manager_prompt(
     round_budget: int | None = None,
     language: str = "en",
     max_history_chars: int = 36_000,
+    historical_context: str | None = None,
+    latest_audit_gate: str = "",
 ) -> str:
     lang = normalize_prompt_language(language)
     configured_budget = max(round_index, int(round_budget or round_index))
     remaining_rounds = max(1, configured_budget - round_index + 1)
     auditor_reports = format_verified_intermediate_context(
         rounds, max_chars=max_history_chars, language=lang
-    )
+    ) if historical_context is None else historical_context
+    if latest_audit_gate:
+        auditor_reports = latest_audit_gate + ("\n\n" + auditor_reports if auditor_reports else "")
     harness_feedback = format_harness_feedback_context(rounds, max_chars=max_history_chars)
     if lang == "en":
         return f"""\
