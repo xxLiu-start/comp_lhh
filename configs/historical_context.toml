@@ -1,6 +1,6 @@
 [historical_context]
 enabled = false
-version = "v2"
+version = "v3"
 storage_backend = "filesystem"
 
 [historical_context.storage]
@@ -17,7 +17,7 @@ default_expansion_depth = 1
 
 [historical_context.maintenance]
 enabled = true
-timeout_seconds = 60
+timeout_seconds = 900
 max_output_tokens = 4096
 llm_extraction = true
 llm_summarization = true
@@ -26,7 +26,7 @@ incremental_update = true
 
 [historical_context.retrieval]
 enabled = true
-timeout_seconds = 30
+timeout_seconds = 900
 llm_query_generation = true
 llm_selection = true
 adaptive_detail_retrieval = true
@@ -59,7 +59,7 @@ require_exact_tokens = true
 
 [historical_context.fallback]
 maintenance_failure = "preserve_raw_and_continue"
-retrieval_failure = "original_history"
+retrieval_failure = "mandatory_only"
 
 [historical_context.construction]
 enabled = true
@@ -85,3 +85,10 @@ auditor = true
 
 [historical_context.cache]
 enabled = false
+
+[historical_context.context_graph]
+chunk_lines = 80
+chunk_chars = 6000
+chunk_batch_size = 4
+candidate_limit = 10
+neighbor_limit = 8
