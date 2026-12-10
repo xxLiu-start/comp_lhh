@@ -61,7 +61,7 @@ class TBHistoricalContextBridge:
     async def manager_prompt(self, *, original, task, rounds, round_index, task_state, task_contract, config, env, budget):
         if not self.graph.role_enabled("manager"):
             return original
-        arguments = dict(task=task, rounds=rounds, round_index=round_index, task_state=task_state,
+        arguments = dict(task=task, rounds=[] if self.graph.config.version == 'v3' else rounds, round_index=round_index, task_state=task_state,
             task_contract=task_contract, max_history_chars=config.role_history_chars, prompt_variant=config.role_prompt_variant)
         latest = next((r for r in reversed(rounds) if r.verifier_report.strip()), None)
         gate = ""
