@@ -182,7 +182,7 @@ class HistoricalContextGraph:
             return "" if self.config.version == 'v3' or self.config.retrieval_failure == "mandatory_only" else None
 
     def role_enabled(self, role):
-        return self.config.enabled and self.config.retrieval and (self.config.version in {'v1','v3'} or self.config.active_retrieval) and getattr(self.config, role, False)
+        return self.config.enabled and getattr(self.config, role, False) and (self.config.version == 'v3' or self.config.retrieval and (self.config.version == 'v1' or self.config.active_retrieval))
 
     def coverage(self, rounds, *, current_round_id=None):
         state = self.store.snapshot()
