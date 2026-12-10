@@ -104,7 +104,7 @@ class RawArchive:
         return asdict(RawReference(raw_file, fragment_file, f"{node_id}_source", start, end, digest(fragment), digest(raw)))
 
     def resolve(self, ref: dict, level: str = "raw") -> str:
-        if not re.fullmatch(r"raw/round_\d{3,}/[a-z_]+\.(md|jsonl)", ref["raw_file"]) or not re.fullmatch(r"fragments/[AETPRV]\d{3,}\.[0-9a-f]{16}\.md", ref["fragment_file"]):
+        if not re.fullmatch(r"raw/round_\d{3,}/[a-z_]+\.(md|jsonl)", ref["raw_file"]) or not re.fullmatch(r"fragments/[AETPRVC]\d{3,}\.[0-9a-f]{16}\.md", ref["fragment_file"]):
             raise ValueError("unsafe archive reference")
         raw = read_text(scoped_path(self.root, ref["raw_file"]))
         if digest(raw) != ref["raw_hash"]:
