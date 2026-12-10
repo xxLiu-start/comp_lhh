@@ -19,6 +19,7 @@ from .storage import FileStore, digest, estimate_tokens
 from .timing import GraphExecutionClock, graph_work, graph_bookkeeping
 from .experience_construction import ExperienceGraphMaintainer
 from .active_retrieval import ActiveGraphRetriever
+from .context_graph_v3 import ContextGraphV3Store, ContextGraphV3Maintainer, ContextGraphV3Retriever
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +33,9 @@ def path_component(value: str) -> str:
 class HistoricalContextGraph:
     def __init__(self, *, config: HistoricalContextConfig, benchmark: str, task_id: str, run_id: str, llm=None):
         self.config = config
-        self.store = FileStore(Path(config.root).expanduser().absolute() / path_component(benchmark) / path_component(task_id) / path_component(run_id))
+        self.graph_root = Path(config.root).expanduser().absolute() / path_component(benchmark) / path_component(task_id) / path_component(run_id)
+        self.store = FileStore(self.graph_root)
+        self.v3_store = ContextGraphV3Store(self.graph_root) if config.version == 'v3' else None
         self.metrics = Metrics(self.store.root / "metrics.json")
         self.llm = llm
         self._failed_sources: set[str] = set()
@@ -43,7 +46,7 @@ class HistoricalContextGraph:
         self._assembled_prompts={}
 
     def bind(self, agent, env, budget):
-        if self.config.version == 'v2' and self.config.tokenizer_path is None:
+        if self.config.version in {'v2','v3'} and self.config.tokenizer_path is None:
             leaf, seen = agent, set()
             while hasattr(leaf,'original') and id(leaf) not in seen:
                 seen.add(id(leaf)); leaf=leaf.original
@@ -54,8 +57,8 @@ class HistoricalContextGraph:
             maintenance_timeout_seconds=self.config.maintenance_timeout_seconds,
             retrieval_timeout_seconds=self.config.retrieval_timeout_seconds,
             maintenance_max_output_tokens=self.config.graph_max_output_tokens,
-            retrieval_max_output_tokens=self.config.active_max_output_tokens if self.config.version == 'v2' else self.config.graph_max_output_tokens,
-            json_repair_attempts=1 if self.config.version=='v2' else 0)
+            retrieval_max_output_tokens=self.config.active_max_output_tokens if self.config.version in {'v2','v3'} else self.config.graph_max_output_tokens,
+            json_repair_attempts=1 if self.config.version in {'v2','v3'} else 0)
 
     @graph_bookkeeping
     def record_episode(self, role, prompt, result):
@@ -142,6 +145,11 @@ class HistoricalContextGraph:
                 return None
             if self.config.version == 'v1' and not self.complete(role, rounds):
                 raise ValueError("history graph is incomplete; preserving original history")
+            if self.config.version == 'v3':
+                selector = ContextGraphV3Retriever(self.v3_store, self.bind(agent, env, budget), self.config, self.metrics)
+                selected = await selector.select(role, mandatory, original, round_id, query_context=query_context, render_prompt=render_prompt)
+                self.last_selections[role] = selector.last_session
+                return selected
             if self.config.version == 'v2':
                 await self.retry_missing(agent, env, budget)
                 coverage = self.coverage(rounds,current_round_id=round_id)
@@ -164,14 +172,14 @@ class HistoricalContextGraph:
         except Exception as exc:
             logger.warning("historical context retrieval failed: %s", exc)
             try:
-                self.metrics.add("retrieval_failure", role=role, round_id=round_id, error=str(exc), fallback=self.config.retrieval_failure,
-                    original_history_tokens=estimate_tokens(original), injected_history_tokens=estimate_tokens(original) if self.config.retrieval_failure == "original_history" else 0)
+                self.metrics.add("retrieval_failure", role=role, round_id=round_id, error=str(exc), fallback="empty_history" if self.config.version == 'v3' else self.config.retrieval_failure,
+                    original_history_tokens=estimate_tokens(original), injected_history_tokens=0 if self.config.version == 'v3' or self.config.retrieval_failure == "mandatory_only" else estimate_tokens(original))
             except Exception:
                 logger.warning("could not persist retrieval failure metric", exc_info=True)
-            return None if self.config.retrieval_failure == "original_history" else ""
+            return "" if self.config.version == 'v3' or self.config.retrieval_failure == "mandatory_only" else None
 
     def role_enabled(self, role):
-        return self.config.enabled and self.config.retrieval and (self.config.version == 'v1' or self.config.active_retrieval) and getattr(self.config, role, False)
+        return self.config.enabled and self.config.retrieval and (self.config.version in {'v1','v3'} or self.config.active_retrieval) and getattr(self.config, role, False)
 
     def coverage(self, rounds, *, current_round_id=None):
         state = self.store.snapshot()
