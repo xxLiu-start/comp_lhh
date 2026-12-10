@@ -59,7 +59,7 @@ class TBHistoricalContextBridge:
 
     @graph_work('retrieval')
     async def manager_prompt(self, *, original, task, rounds, round_index, task_state, task_contract, config, env, budget):
-        if not self.graph.role_enabled("manager"):
+        if not self.graph.role_enabled("manager") and self.graph.config.version != "v3":
             return original
         arguments = dict(task=task, rounds=[] if self.graph.config.version == 'v3' else rounds, round_index=round_index, task_state=task_state,
             task_contract=task_contract, max_history_chars=config.role_history_chars, prompt_variant=config.role_prompt_variant)
@@ -93,7 +93,7 @@ class TBHistoricalContextBridge:
             task_state=task_state, task_contract=task_contract, prompt_variant=config.role_prompt_variant,
             max_task_output_chars=config.verifier_task_output_chars)
         original = build_role_verifier_prompt(**arguments, related_verifier_reports=related_verifier_reports)
-        if not self.graph.role_enabled("auditor"):
+        if not self.graph.role_enabled("auditor") and self.graph.config.version != "v3":
             return original
         mandatory = build_role_verifier_prompt(**arguments, related_verifier_reports="")
         query_context = json.dumps({**{k:arguments[k] for k in ('task','plan_text','task_state','task_contract')},
