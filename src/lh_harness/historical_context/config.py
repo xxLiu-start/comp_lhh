@@ -57,7 +57,7 @@ class HistoricalContextConfig:
         if not isinstance(self.root, str) or not self.root.strip():
             raise ValueError("storage root must be a nonempty path string")
         if self.version not in {"v1", "v2", "v3"}:
-            raise ValueError("version must be v1 or v2")
+            raise ValueError("version must be v1, v2 or v3")
         if self.active_retrieval_strategy not in {'active', 'legacy'}:
             raise ValueError('unknown retrieval strategy')
         if type(self.max_operation_repairs) is not int or not 0 <= self.max_operation_repairs <= 3:
