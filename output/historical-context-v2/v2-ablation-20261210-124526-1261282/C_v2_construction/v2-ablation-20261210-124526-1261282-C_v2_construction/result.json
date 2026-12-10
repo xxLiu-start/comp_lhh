@@ -1,0 +1,66 @@
+{
+    "id": "46f94d6f-a041-4836-97ed-12598fa26446",
+    "started_at": "2026-12-10T18:36:36.649824",
+    "updated_at": "2026-12-10T13:05:26.603745Z",
+    "finished_at": null,
+    "n_total_trials": 21,
+    "stats": {
+        "n_completed_trials": 13,
+        "n_errored_trials": 10,
+        "n_running_trials": 3,
+        "n_pending_trials": 5,
+        "n_cancelled_trials": 0,
+        "n_retries": 0,
+        "evals": {
+            "cua-harness-claudecode__data0/liuxule/project/models/Qwen3.8-27B__a-evolve-tb20-harbor": {
+                "n_trials": 13,
+                "n_errors": 10,
+                "metrics": [
+                    {
+                        "mean": 0.3076923076923077
+                    }
+                ],
+                "pass_at_k": {},
+                "reward_stats": {
+                    "reward": {
+                        "1.0": [
+                            "code-from-image__8wpAGL8",
+                            "portfolio-optimization__3H9Hvfn",
+                            "fix-git__rmC8XPA",
+                            "distribution-search__2Tezpd2"
+                        ],
+                        "0.0": [
+                            "kv-store-grpc__B6UB4Bp",
+                            "tune-mjcf__9AoxxqJ",
+                            "largest-eigenval__ZCLjcgz",
+                            "gcode-to-text__ZCZdkxu",
+                            "large-scale-text-editing__fKqVpXt",
+                            "pytorch-model-cli__rPrA7A4",
+                            "mcmc-sampling-stan__iRTR4sm",
+                            "extract-elf__RCwLnDk",
+                            "torch-tensor-parallelism__eSCFCoU"
+                        ]
+                    }
+                },
+                "exception_stats": {
+                    "AgentTimeoutError": [
+                        "kv-store-grpc__B6UB4Bp",
+                        "tune-mjcf__9AoxxqJ",
+                        "largest-eigenval__ZCLjcgz",
+                        "gcode-to-text__ZCZdkxu",
+                        "large-scale-text-editing__fKqVpXt",
+                        "fix-git__rmC8XPA",
+                        "pytorch-model-cli__rPrA7A4",
+                        "mcmc-sampling-stan__iRTR4sm",
+                        "extract-elf__RCwLnDk",
+                        "torch-tensor-parallelism__eSCFCoU"
+                    ]
+                }
+            }
+        },
+        "n_input_tokens": 4150064,
+        "n_cache_tokens": 0,
+        "n_output_tokens": 143390,
+        "cost_usd": null
+    }
+}

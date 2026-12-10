@@ -1,0 +1,65 @@
+I'll calibrate the environment facts by running read-only diagnostic commands. Let me start with several independent checks in parallel.
+
+PyTorch is not installed for the default `python3`. Let me investigate more thoroughly — check for other Python environments, pip packages, and explore the `.cua_harness` directory for any test/eval scripts.
+
+No `.py` files, no pip, no torch. Let me verify the Python environment more deeply and check for any other package managers or torch installations, plus look at the broader filesystem for test/eval harnesses.
+
+The torch/gloo/nccl hits are all in an unrelated verifier cache (`/data0/liuxule/project/LHH/LongHorizon-Harness/.cache/...`), not in `/app` or the active Python environment. Let me confirm the active environment has no torch and check for any test/eval harness tied to this task.
+
+The only files in `/app` are the harness's own orchestration metadata — no test/eval scripts, no `parallel_linear.py`. The active Python environment has zero third-party packages. I have all the facts needed. Let me do a final confirmation of the full `/app` tree to be certain nothing is hidden.
+
+环境事实校准完成。以下是基于实际读取证据的三项结论。
+
+## (1) `/app` 目录可写性与现有文件
+
+- **可写性:可写。** 实测 `whoami` 为 `root`(uid=0),`[ -w /app ]` 返回 yes,`/app` 权限为 `drwxr-xr-x root:root`。
+- **`parallel_linear.py`:不存在。** 全量递归 `find /app -type f` 仅列出 5 个文件,全部位于 `/app/.cua_harness/orchestration/rounds/round_001/`(`orchestrator_input.txt`、`task_contract.txt`、`task_prompt.txt`、`task_state.txt`、`orchestrator_plan.txt`),均为 harness 自身的编排元数据,与实现无关。
+- **相关测试/评估脚本:不存在。** `/app` 下没有任何 `.py`、`.sh`、`.json`、`.yaml` 文件;`grep -rl "parallel_linear|init_process_group|torchrun|world_size" /app` 命中的正是上述 5 个编排元数据文件(它们引用了任务名/契约词),而非可执行的测试入口。
+
+## (2) Python / PyTorch 环境
+
+- **解释器:** 仅 `/usr/bin/python3` → `python3.12`(Python 3.12.3)。无 conda、无 `/usr/local/bin/python*`、无 venv。
+- **PyTorch:未安装。** `import torch` 抛 `ModuleNotFoundError`;`importlib.util.find_spec('torch')` 返回 `None`。
+- **包管理缺失:** `python3 -m pip` 报 `No module named pip`,`ensurepip` 同样缺失,`which pip/pip3/uv/poetry` 全无。`sys.path` 中三个 dist-packages 目录(`/usr/local/lib/python3.12/dist-packages`、`/usr/lib/python3/dist-packages`)均为空,第三方包计数为 **0**。
+- **`torch.distributed`:无法导入**(因 torch 本身不存在)。
+- **GPU / 后端库:** `nvidia-smi` 不存在,无 GPU;`env` 中无任何 torch/cuda/world/rank/master 相关变量。
+- **重要澄清:** 全盘搜索确实在 `/data0/liuxule/project/LHH/LongHorizon-Harness/.cache/verifier-runtime-095/...` 下发现过 `torch`、gloo 头文件、`libnccl.so.2` 等,但那些全部属于**另一个项目的 verifier 缓存**,既不在 `/app`,也不在 `sys.path` 内,与当前任务环境无关,不能作为"已装 torch"的依据。
+
+## (3) 可复现的测试/评估入口(验证分片/前向/梯度、拉起 world_size=1/2/4)
+
+- **未知 / 无法确认。** `/app` 中不存在任何测试或评估入口脚本,也没有 `torchrun` 可执行文件、`init_process_group` 调用示例或后端(gloo/nccl)配置。因此"如何拉起 world_size=1/2/4 的多进程"在当前环境里**没有任何权威事实**可依据——既无脚本定义,也无 PyTorch 可供运行。
+
+## 剩余问题 / 需要编排器补充
+
+1. **PyTorch 完全缺失且无法通过现有 pip 安装**(pip/ensurepip 都不存在)。若要实现并验证 `/app/parallel_linear.py`,需要先明确:由谁、以何种方式提供可用的 torch 运行环境(例如预置 venv、允许联网装包、或指定某个已有解释器路径)。当前 `/app` 环境不具备运行 torch 分布式代码的能力。
+2. **测试/评估入口未提供。** 子任务要求"校准是否存在可复现入口",结论是不存在。若后续轮次要验证分片、前向与梯度,需要编排器在 `相关已验证状态`/`边界` 中补充该入口的路径与拉起方式(torchrun 还是手动 `init_process_group`、gloo 还是 nccl、world_size 如何参数化),否则无法据实验证。
+
+本轮严格只读,未创建或修改任何文件。
+
+环境事实校准完成。以下是基于实际读取证据的三项结论。
+
+## (1) `/app` 目录可写性与现有文件
+
+- **可写性:可写。** 实测 `whoami` 为 `root`(uid=0),`[ -w /app ]` 返回 yes,`/app` 权限为 `drwxr-xr-x root:root`。
+- **`parallel_linear.py`:不存在。** 全量递归 `find /app -type f` 仅列出 5 个文件,全部位于 `/app/.cua_harness/orchestration/rounds/round_001/`(`orchestrator_input.txt`、`task_contract.txt`、`task_prompt.txt`、`task_state.txt`、`orchestrator_plan.txt`),均为 harness 自身的编排元数据,与实现无关。
+- **相关测试/评估脚本:不存在。** `/app` 下没有任何 `.py`、`.sh`、`.json`、`.yaml` 文件;`grep -rl "parallel_linear|init_process_group|torchrun|world_size" /app` 命中的正是上述 5 个编排元数据文件(它们引用了任务名/契约词),而非可执行的测试入口。
+
+## (2) Python / PyTorch 环境
+
+- **解释器:** 仅 `/usr/bin/python3` → `python3.12`(Python 3.12.3)。无 conda、无 `/usr/local/bin/python*`、无 venv。
+- **PyTorch:未安装。** `import torch` 抛 `ModuleNotFoundError`;`importlib.util.find_spec('torch')` 返回 `None`。
+- **包管理缺失:** `python3 -m pip` 报 `No module named pip`,`ensurepip` 同样缺失,`which pip/pip3/uv/poetry` 全无。`sys.path` 中三个 dist-packages 目录(`/usr/local/lib/python3.12/dist-packages`、`/usr/lib/python3/dist-packages`)均为空,第三方包计数为 **0**。
+- **`torch.distributed`:无法导入**(因 torch 本身不存在)。
+- **GPU / 后端库:** `nvidia-smi` 不存在,无 GPU;`env` 中无任何 torch/cuda/world/rank/master 相关变量。
+- **重要澄清:** 全盘搜索确实在 `/data0/liuxule/project/LHH/LongHorizon-Harness/.cache/verifier-runtime-095/...` 下发现过 `torch`、gloo 头文件、`libnccl.so.2` 等,但那些全部属于**另一个项目的 verifier 缓存**,既不在 `/app`,也不在 `sys.path` 内,与当前任务环境无关,不能作为"已装 torch"的依据。
+
+## (3) 可复现的测试/评估入口(验证分片/前向/梯度、拉起 world_size=1/2/4)
+
+- **未知 / 无法确认。** `/app` 中不存在任何测试或评估入口脚本,也没有 `torchrun` 可执行文件、`init_process_group` 调用示例或后端(gloo/nccl)配置。因此"如何拉起 world_size=1/2/4 的多进程"在当前环境里**没有任何权威事实**可依据——既无脚本定义,也无 PyTorch 可供运行。
+
+## 剩余问题 / 需要编排器补充
+
+1. **PyTorch 完全缺失且无法通过现有 pip 安装**(pip/ensurepip 都不存在)。若要实现并验证 `/app/parallel_linear.py`,需要先明确:由谁、以何种方式提供可用的 torch 运行环境(例如预置 venv、允许联网装包、或指定某个已有解释器路径)。当前 `/app` 环境不具备运行 torch 分布式代码的能力。
+2. **测试/评估入口未提供。** 子任务要求"校准是否存在可复现入口",结论是不存在。若后续轮次要验证分片、前向与梯度,需要编排器在 `相关已验证状态`/`边界` 中补充该入口的路径与拉起方式(torchrun 还是手动 `init_process_group`、gloo 还是 nccl、world_size 如何参数化),否则无法据实验证。
+
+本轮严格只读,未创建或修改任何文件。

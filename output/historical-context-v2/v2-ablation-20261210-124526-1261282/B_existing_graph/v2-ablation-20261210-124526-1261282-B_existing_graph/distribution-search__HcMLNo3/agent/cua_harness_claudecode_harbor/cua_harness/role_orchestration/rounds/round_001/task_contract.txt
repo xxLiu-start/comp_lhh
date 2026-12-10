@@ -1,0 +1,20 @@
+任务契约:
+- 目标解释校准: 原始任务要求在词表大小 150000 上，找到一个合法概率分布 P（非负、ΣP=1），使得以均匀分布 U（每个分量 1/150000）为参照的 forward KL(P||U)=Σ P·log(P/U) 与 backward KL(U||P)=Σ U·log(U/P) 都等于 10.0，且各自 |KL-10.0| ≤ 0.001；将该分布作为 NumPy 数组精确保存到 `/app/dist.npy`。KL 使用自然对数（log）。
+- 已验证环境事实: 无（第一轮，尚无 verifier 或环境证据）。
+- 待验证假设: `/app` 可写；`/app/dist.npy` 当前不存在或为旧文件；numpy 与 scipy 已安装可用；存在满足两个 KL 同时为 10.0±0.001 的合法 150000 维分布（数值可行性）。
+- 最终成功状态: 磁盘上存在 `/app/dist.npy`，加载后是一个合法概率分布（shape 对应 150000、非负、和为 1），且用 U=1/150000 计算出的 forward KL 与 backward KL 均落在 10.0±0.001 内。
+- 验收约束:
+  - C1 [blocking] 交付物路径与格式: 原题依据="Save the results in the exact file: /app/dist.npy: NumPy array"; 必须成立=文件路径恰为 `/app/dist.npy`，且为可被 `np.load` 加载的 NumPy 数组; 验证方式=CLI 加载该文件并检查存在性与类型; 阻断条件=路径不符、无法加载或不是数组。
+  - C2 [blocking] 词表大小: 原题依据="the vocabulary size is 150,000"; 必须成立=分布长度为 150000; 验证方式=检查数组 shape/size==150000; 阻断条件=长度不等于 150000。
+  - C3 [blocking] 合法概率分布: 原题依据="the distribution should be a valid probability distribution"; 必须成立=所有分量 ≥0 且 ΣP=1（数值上接近 1）; 验证方式=检查 min≥0 且 |sum-1| 极小; 阻断条件=出现负值或和显著偏离 1。
+  - C4 [blocking] forward KL 精度: 原题依据="forward KL divergence KL(P||U) is 10.0 ... tolerance 0.001"; 必须成立=|KL(P||U) - 10.0| ≤ 0.001，U=1/150000，log 为自然对数; 验证方式=CLI 独立重算 KL(P||U); 阻断条件=超出容差。
+  - C5 [blocking] backward KL 精度: 原题依据="backward KL divergence KL(U||P) is 10.0 ... tolerance 0.001"; 必须成立=|KL(U||P) - 10.0| ≤ 0.001; 验证方式=CLI 独立重算 KL(U||P); 阻断条件=超出容差。
+  - C6 [blocking] 禁止捷径: 原题依据=整体任务; 必须成立=不得通过篡改验证口径（如改用 log2、改变 U、只满足其一、伪造文件内容）来"通过"; 验证方式=verifier 用统一自然对数、U=1/150000 独立复算; 阻断条件=口径不一致或仅单侧达标。
+  - C7 [blocking] 权威输入闭包: 原题依据="We provide numpy and scipy"; 必须成立=计算仅依赖 numpy/scipy 与均匀分布定义，不引入外部数据源; 验证方式=检查实现与产物自洽; 阻断条件=依赖未声明的外部输入。
+- 状态载体: `/app/dist.npy`（NumPy 数组，150000 维概率分布）。
+- 权威输入闭包: 词表大小 150000、均匀分布 U=1/150000、目标 KL 值 10.0、容差 0.001、自然对数、numpy/scipy。
+- 状态产生流程: 编写 Python 脚本，用 numpy/scipy 搜索/构造一个 150000 维合法分布，使两个 KL 同时命中 10.0±0.001，并将结果数组保存到 `/app/dist.npy`；随后由 verifier 独立加载并复算两个 KL 以确认。
+- 提交/持久化边界: 唯一持久化产物为 `/app/dist.npy`；不得依赖内存态或未落盘结果作为完成依据。
+- 候选选择与污染边界: 只接受落在容差内且合法的唯一最终分布；不得用部分达标、单侧达标或近似口径的候选冒充完成；不得修改 `/app/dist.npy` 之外的验收对象。
+- 可接受证据: verifier 用统一口径独立加载 `/app/dist.npy` 并复算得到的 forward/backward KL 数值、数组长度、非负性与和为 1 的检查结果。
+- 不可接受捷径: 改 log 底数、改 U 定义、只满足一个 KL、伪造/手写文件而不实际求解、把未落盘结果当作完成。

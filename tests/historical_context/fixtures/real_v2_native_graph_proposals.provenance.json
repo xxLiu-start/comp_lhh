@@ -1,0 +1,5 @@
+{
+  "source_file": "output/historical-context-v2-smoke-20261209-08/graph_call_004.jsonl",
+  "source_sha256": "0aa4773989e1dc3c5bf478c72b075f405b0bddf15fb275bfc44057b78e3bdc10",
+  "scope": "Actual Qwen/Claude CLI native graph proposals with tools=[] and error_max_turns. Read-only application dispatch is tested, not native tool enablement."
+}

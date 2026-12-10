@@ -1,0 +1,61 @@
+I'll probe the environment facts with read-only commands. Let me run them in parallel.
+
+Let me confirm the grpcio finding with an import check to avoid misreporting, and double-check the port with a bind test.
+
+All four facts are confirmed from real command output. Here is the read-only environment probe report.
+
+## 环境基础事实探测报告（只读，未安装/未修改/未启动任何服务）
+
+**1. Python 解释器与 pip**
+- Python 可用：`Python 3.13.7`，解释器路径 `/usr/local/bin/python3`（`python` 同样指向 3.13.7）。
+- pip 可用：`pip 25.2`，位置 `/usr/local/lib/python3.13/site-packages/pip`（`pip`/`pip3`/`python3 -m pip` 三者一致）。
+
+**2. grpcio 与 grpcio-tools**
+- grpcio：**未安装**。`pip show grpcio` 返回 `WARNING: Package(s) not found: grpcio`；交叉验证 `import grpc` 抛 `ModuleNotFoundError: No module named 'grpc'`。
+- grpcio-tools：**未安装**。`pip show grpcio-tools` 返回 `WARNING: Package(s) not found: grpcio-tools`；交叉验证 `import grpc_tools` 抛 `ModuleNotFoundError: No module named 'grpc_tools'`。
+- 安装位置：两者均无（系统 site-packages 与用户级都不存在）。
+
+**3. /app 目录**
+- 存在：`drwxr-xr-x 1 root root 4096 Dec 10 07:31 /app`。
+- 可写：**是**（以 root 运行，`uid=0`；`touch /app/.write_test_$$` 成功创建并随即删除，未留下任何文件）。
+
+**4. 端口 5328**
+- 占用：**否（空闲）**。`ss -ltnp` 与 `netstat -ltnp` 均无 5328 监听；`connect_ex(('127.0.0.1',5328))` 返回 111（无连接）；对 `0.0.0.0:5328` 的瞬时 `bind` 成功（`BIND 5328: OK`，socket 已立即关闭，未启动任何服务）。
+
+**边界遵守情况**
+- 仅执行了只读探测命令（版本查询、`pip show`、`import` 检查、目录 `ls`/`touch`+删除、端口 `ss`/`netstat`/`connect_ex`/瞬时 `bind`）。
+- 未执行 pip 安装、未创建 proto、未生成 pb2、未编写 server.py、未启动任何后台进程。
+- `/app` 的写测试文件已删除，环境保持原状。
+
+**给后续 round 的基线结论**：Python 3.13.7 + pip 25.2 就绪；grpcio 与 grpcio-tools 均需新安装（当前完全缺失，不要假设为已就绪）；`/app` 可写；端口 5328 当前空闲、可绑定。
+
+无剩余问题，本轮子任务完成。
+
+All four facts are confirmed from real command output. Here is the read-only environment probe report.
+
+## 环境基础事实探测报告（只读，未安装/未修改/未启动任何服务）
+
+**1. Python 解释器与 pip**
+- Python 可用：`Python 3.13.7`，解释器路径 `/usr/local/bin/python3`（`python` 同样指向 3.13.7）。
+- pip 可用：`pip 25.2`，位置 `/usr/local/lib/python3.13/site-packages/pip`（`pip`/`pip3`/`python3 -m pip` 三者一致）。
+
+**2. grpcio 与 grpcio-tools**
+- grpcio：**未安装**。`pip show grpcio` 返回 `WARNING: Package(s) not found: grpcio`；交叉验证 `import grpc` 抛 `ModuleNotFoundError: No module named 'grpc'`。
+- grpcio-tools：**未安装**。`pip show grpcio-tools` 返回 `WARNING: Package(s) not found: grpcio-tools`；交叉验证 `import grpc_tools` 抛 `ModuleNotFoundError: No module named 'grpc_tools'`。
+- 安装位置：两者均无（系统 site-packages 与用户级都不存在）。
+
+**3. /app 目录**
+- 存在：`drwxr-xr-x 1 root root 4096 Dec 10 07:31 /app`。
+- 可写：**是**（以 root 运行，`uid=0`；`touch /app/.write_test_$$` 成功创建并随即删除，未留下任何文件）。
+
+**4. 端口 5328**
+- 占用：**否（空闲）**。`ss -ltnp` 与 `netstat -ltnp` 均无 5328 监听；`connect_ex(('127.0.0.1',5328))` 返回 111（无连接）；对 `0.0.0.0:5328` 的瞬时 `bind` 成功（`BIND 5328: OK`，socket 已立即关闭，未启动任何服务）。
+
+**边界遵守情况**
+- 仅执行了只读探测命令（版本查询、`pip show`、`import` 检查、目录 `ls`/`touch`+删除、端口 `ss`/`netstat`/`connect_ex`/瞬时 `bind`）。
+- 未执行 pip 安装、未创建 proto、未生成 pb2、未编写 server.py、未启动任何后台进程。
+- `/app` 的写测试文件已删除，环境保持原状。
+
+**给后续 round 的基线结论**：Python 3.13.7 + pip 25.2 就绪；grpcio 与 grpcio-tools 均需新安装（当前完全缺失，不要假设为已就绪）；`/app` 可写；端口 5328 当前空闲、可绑定。
+
+无剩余问题，本轮子任务完成。

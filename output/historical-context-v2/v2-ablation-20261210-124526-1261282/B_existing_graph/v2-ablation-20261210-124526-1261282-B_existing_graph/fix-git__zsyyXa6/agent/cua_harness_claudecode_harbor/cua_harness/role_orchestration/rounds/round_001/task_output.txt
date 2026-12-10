@@ -1,0 +1,99 @@
+定位完成。以下是本轮的真实执行过程、证据与结论。
+
+## 执行的 git 命令
+- `git status` / `git branch -a` / `git stash list`
+- `git reflog --date=iso`
+- `git log --all --oneline --graph --decorate`
+- `git cat-file -t` + `git show --stat 650dba4`
+- `git diff master 650dba4`
+- `git merge-base --is-ancestor 650dba4 master`
+- `git show master:_includes/about.md`、`git show master:_layouts/default.html | grep ...`
+
+## 承载改动的 git 对象
+**一个游离（unreachable）commit：`650dba427e0a9dcd118f41a4c5e35c8017550a5a`，提交信息 "Move to Stanford"。**
+
+它不在任何分支上、不在 stash 里，只存在于 reflog 中。reflog 还原了完整经过：
+
+```
+b0d59cd  clone: from https://github.com/TheMikeMerrill/personal-site.git
+d7d3e4b  reset: moving to d7d3e4b
+c4e38a1  checkout: moving from master to HEAD~1     ← 切到 HEAD~1（detached）
+650dba4  commit: Move to Stanford                    ← 在 detached HEAD 上提交
+d7d3e4b  checkout: moving from 650dba4... to master  ← 切回 master，650dba4 变游离
+```
+
+即：用户 clone 后 reset 到 `d7d3e4b`，切到 `HEAD~1`（`c4e38a1`）的 detached 状态提交了 "Move to Stanford"，随后切回 master，导致该 commit 失去引用、"找不到"。
+
+## 该对象相对 master 的差异（`git diff master 650dba4`）
+2 个文件，19 增 / 17 删：
+
+- `_includes/about.md`：自我介绍从 "sixth PhD candidate at ... University of Washington ... advised by Tim Althoff ... UW NLP" 改为 **"I am a Postdoctoral Researcher at Stanford CS."**，并删掉了前导空格。
+- `_layouts/default.html`：
+  - jumbotron 标题 **"PhD Student @ UW CSE" → "Postdoc @ Stanford"**（核心改动）；
+  - 其余为格式清理：Google Fonts `<link>` 拆成多行、`class = "venue"` → `class="venue"`、若干行尾空格与缩进调整（无功能变化）。
+
+## master 是否已包含这些改动
+**未包含。** 明确证据：
+- `git merge-base --is-ancestor 650dba4 master` → **NO（不是 master 祖先）**；
+- `git show master:_includes/about.md` 仍是 UW 博士候选人描述；
+- `git show master:_layouts/default.html` 第 41 行仍是 `PhD Student @ UW CSE`，无 "Postdoc"/"Stanford" 字样。
+
+## 候选对象排查范围（均无其他候选）
+- 分支：仅 `master`，无其他本地/远程分支承载该改动；
+- stash：空；
+- 工作区/暂存区：干净，仅一个未跟踪的 `.cua_harness/`（harness 自身目录，与 personal site 内容无关）；
+- reflog：唯一游离 commit 即 `650dba4`。
+
+**结论：用户"刚做的 personal site 改动"就是游离 commit `650dba4`（"Move to Stanford"，把站点从 UW 博士改为 Stanford 博士后）。它相对 master 的差异如上，master 当前未包含这些改动。** 本轮仅做定位与差异取证，未执行任何 merge/cherry-pick/apply/commit 等修改性操作。
+
+（说明：reflog 时间戳显示为 2025-09-13，与系统当前日期 2026-12-10 不一致，属环境时间线索，不影响"该 commit 是最近一次改动且游离于 master 之外"这一定位结论。）
+
+定位完成。以下是本轮的真实执行过程、证据与结论。
+
+## 执行的 git 命令
+- `git status` / `git branch -a` / `git stash list`
+- `git reflog --date=iso`
+- `git log --all --oneline --graph --decorate`
+- `git cat-file -t` + `git show --stat 650dba4`
+- `git diff master 650dba4`
+- `git merge-base --is-ancestor 650dba4 master`
+- `git show master:_includes/about.md`、`git show master:_layouts/default.html | grep ...`
+
+## 承载改动的 git 对象
+**一个游离（unreachable）commit：`650dba427e0a9dcd118f41a4c5e35c8017550a5a`，提交信息 "Move to Stanford"。**
+
+它不在任何分支上、不在 stash 里，只存在于 reflog 中。reflog 还原了完整经过：
+
+```
+b0d59cd  clone: from https://github.com/TheMikeMerrill/personal-site.git
+d7d3e4b  reset: moving to d7d3e4b
+c4e38a1  checkout: moving from master to HEAD~1     ← 切到 HEAD~1（detached）
+650dba4  commit: Move to Stanford                    ← 在 detached HEAD 上提交
+d7d3e4b  checkout: moving from 650dba4... to master  ← 切回 master，650dba4 变游离
+```
+
+即：用户 clone 后 reset 到 `d7d3e4b`，切到 `HEAD~1`（`c4e38a1`）的 detached 状态提交了 "Move to Stanford"，随后切回 master，导致该 commit 失去引用、"找不到"。
+
+## 该对象相对 master 的差异（`git diff master 650dba4`）
+2 个文件，19 增 / 17 删：
+
+- `_includes/about.md`：自我介绍从 "sixth PhD candidate at ... University of Washington ... advised by Tim Althoff ... UW NLP" 改为 **"I am a Postdoctoral Researcher at Stanford CS."**，并删掉了前导空格。
+- `_layouts/default.html`：
+  - jumbotron 标题 **"PhD Student @ UW CSE" → "Postdoc @ Stanford"**（核心改动）；
+  - 其余为格式清理：Google Fonts `<link>` 拆成多行、`class = "venue"` → `class="venue"`、若干行尾空格与缩进调整（无功能变化）。
+
+## master 是否已包含这些改动
+**未包含。** 明确证据：
+- `git merge-base --is-ancestor 650dba4 master` → **NO（不是 master 祖先）**；
+- `git show master:_includes/about.md` 仍是 UW 博士候选人描述；
+- `git show master:_layouts/default.html` 第 41 行仍是 `PhD Student @ UW CSE`，无 "Postdoc"/"Stanford" 字样。
+
+## 候选对象排查范围（均无其他候选）
+- 分支：仅 `master`，无其他本地/远程分支承载该改动；
+- stash：空；
+- 工作区/暂存区：干净，仅一个未跟踪的 `.cua_harness/`（harness 自身目录，与 personal site 内容无关）；
+- reflog：唯一游离 commit 即 `650dba4`。
+
+**结论：用户"刚做的 personal site 改动"就是游离 commit `650dba4`（"Move to Stanford"，把站点从 UW 博士改为 Stanford 博士后）。它相对 master 的差异如上，master 当前未包含这些改动。** 本轮仅做定位与差异取证，未执行任何 merge/cherry-pick/apply/commit 等修改性操作。
+
+（说明：reflog 时间戳显示为 2025-09-13，与系统当前日期 2026-12-10 不一致，属环境时间线索，不影响"该 commit 是最近一次改动且游离于 master 之外"这一定位结论。）

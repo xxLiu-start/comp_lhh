@@ -39,6 +39,81 @@ def test_rejects_invalid_final_instead_of_using_earlier_json():
         parse_json_result(result)
 
 
+def test_real_archived_cli_envelope_and_transformed_duplicate_json_control():
+    from pathlib import Path
+    fixture=Path(__file__).parent/'fixtures/real_executor_cli_stream.jsonl'
+    raw=fixture.read_text()
+    result=EpisodeResult(status='done',actions_log=raw)
+    # The genuine historical Executor report is natural language. Never
+    # fabricate a graph JSON response from it.
+    with pytest.raises(ValueError): parse_json_result(result)
+    from lh_harness.historical_context.metrics import provider_usage
+    assert provider_usage(result) is not None
+    # Use the actual stream envelope with synthetic JSON content for this
+    # parser control; this is not claimed as a real model graph response.
+    records=[json.loads(line) for line in raw.splitlines()]
+    content='{"fragments":[],"relations":[]}'
+    for record in records:
+        if record['type']=='assistant':record['message']['content']=[{'type':'text','text':content}]
+        if record['type']=='result':record['result']=content
+    result.actions_log='\n'.join(json.dumps(record) for record in records)
+    result.metadata={'assistant_visible_output':content+'\n'+content}
+    assert parse_json_result(result)=={'fragments':[],'relations':[]}
+
+
+@pytest.mark.asyncio
+async def test_backend_keeps_transport_episode_counter_and_restores_sampling(tmp_path):
+    class Transport:
+        def __init__(self):self.episode_index=0;self.sampling_config={'temperature':.6,'max_tokens':65536};self.received=[]
+        async def run_episode(self,*args,**kwargs):
+            self.episode_index+=1;self.received.append(dict(self.sampling_config))
+            return cli_response('{"ok":true}')
+    class Wrapper:
+        def __init__(self,original):self.original=original
+        async def run_episode(self,*args,**kwargs):return await self.original.run_episode(*args,**kwargs)
+    transport=Transport()
+    backend=AdapterJSONBackend(Wrapper(transport),None,EpisodeBudget(20),Metrics(tmp_path/'metrics.json'),maintenance_max_output_tokens=512,retrieval_max_output_tokens=128)
+    await backend('maintain_graph',{});await backend('retrieval_plan',{})
+    assert transport.episode_index==2
+    assert [v['max_tokens'] for v in transport.received]==[512,128]
+    assert transport.sampling_config=={'temperature':.6,'max_tokens':65536}
+
+
+@pytest.mark.asyncio
+async def test_real_native_graph_proposals_are_dispatched_as_data_with_cli_tools_empty(tmp_path):
+    from pathlib import Path
+    from lh_harness.historical_context.backend import native_graph_navigation
+    raw=(Path(__file__).parent/'fixtures/real_v2_native_graph_proposals.jsonl').read_text()
+    result=EpisodeResult(status='error',actions_log=raw,metadata={'steps_capped':True})
+    value=native_graph_navigation(result)
+    assert [call['name'] for call in value['tool_calls']]==['inspect_node','read_node_details','inspect_neighbors']
+    class Replay:
+        async def run_episode(self,*args):return result
+    backend=AdapterJSONBackend(Replay(),None,EpisodeBudget(20),Metrics(tmp_path/'metrics.json'))
+    assert await backend('navigate_graph',{})==value
+    assert backend.metrics.records[-1]['native_cli_tools_enabled'] is False
+    records=[json.loads(line) for line in raw.splitlines()]
+    records[0]['tools']=['Bash']
+    assert native_graph_navigation(EpisodeResult(status='error',actions_log='\n'.join(map(json.dumps,records)))) is None
+    records[0]['tools']=[]
+    for record in records:
+        if record.get('type')=='assistant':record['message']['content'][0]['name']='Bash'
+    assert native_graph_navigation(EpisodeResult(status='error',actions_log='\n'.join(map(json.dumps,records)))) is None
+
+
+@pytest.mark.asyncio
+async def test_legacy_harbor_one_turn_heuristic_does_not_reject_completed_json(tmp_path):
+    result=cli_response('{"ok":true}')
+    result.metadata['steps_capped']=True
+    class Reply:
+        async def run_episode(self,*args):return result
+    backend=AdapterJSONBackend(Reply(),None,EpisodeBudget(20),Metrics(tmp_path/'metrics.json'))
+    assert await backend('maintain_graph',{})=={'ok':True}
+    result.actions_log=result.actions_log.replace('"subtype": "success"','"subtype": "error_max_turns"')
+    with pytest.raises(ValueError,match='single response'):
+        await backend('maintain_graph',{})
+
+
 class TimedAgent:
     def __init__(self):
         self.budgets = []

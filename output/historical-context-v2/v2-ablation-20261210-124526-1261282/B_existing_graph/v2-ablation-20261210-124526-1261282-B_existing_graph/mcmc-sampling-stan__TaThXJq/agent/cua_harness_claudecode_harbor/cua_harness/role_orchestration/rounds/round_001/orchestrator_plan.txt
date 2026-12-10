@@ -1,0 +1,49 @@
+当前任务状态:
+- 已完成: 无（尚无任何 verifier 审计证据）。
+- 未完成（待验证）:
+  - R 与 RStan 2.32.7 是否已安装、Stan 依赖是否齐备 —— 待验证。
+  - `/app/data.csv` 是否存在且含 `y`(successes)、`n`(trials) 两列 —— 待验证。
+  - Stan 模型文件 `/app/hierarchical_model.stan` 是否已按层级结构正确实现 —— 待验证。
+  - R 脚本 `/app/analysis.R` 是否用 `rstan::sampling` 完成 4 链、100,000 迭代/链、随机种子=1 的后验采样 —— 待验证。
+  - 后验均值是否已计算并保存为单值数字到 `/app/posterior_alpha_mean.txt` 与 `/app/posterior_beta_mean.txt` —— 待验证。
+- 阻塞/风险: 无已知硬阻塞（尚未获得环境证据；若 RStan 2.32.7 无法在真实环境安装或 data.csv 缺失，将转为阻塞）。
+- 不可信/不可复用: 无（无 task agent 自述进入状态）。
+
+任务契约:
+- 目标解释校准: 用 R + RStan 对一个层级贝叶斯模型做 MCMC 后验采样，并估计参数 alpha、beta 的后验均值。模型结构为: 对每个观测 i，`y_i ~ Binomial(n_i, theta_i)`；`theta_i ~ Beta(alpha, beta)`；超参数先验 `(alpha, beta) ∝ (alpha + beta)^(-5/2)`。数据来自 `/app/data.csv`（列 `y`、`n`）。最终交付 4 个文件：`/app/hierarchical_model.stan`、`/app/analysis.R`、`/app/posterior_alpha_mean.txt`（alpha 后验均值，单值数字）、`/app/posterior_beta_mean.txt`（beta 后验均值，单值数字）。
+- 已验证环境事实: 无（第一轮，尚无 verifier 或真实环境证据）。
+- 待验证假设:
+  - R 解释器可用，且 RStan 2.32.7 可安装（含 Stan 编译依赖，如 C++ 工具链、BLAS/LAPACK 等）。
+  - `/app/data.csv` 存在、可读，且含数值列 `y` 与 `n`，`y` 为成功次数、`n` 为试验次数，满足 `0 <= y <= n`。
+  - 当前工作目录 `/app` 可写，能落盘交付文件。
+- 最终成功状态: 四个交付文件均存在于 `/app` 且内容正确；`analysis.R` 实际调用 `rstan::sampling` 完成 4 链 × 100,000 迭代、种子=1 的采样；两个 txt 文件各含一个数值，等于由该采样得到的 alpha、beta 后验均值。
+- 验收约束:
+  - C1 [blocking] RStan 版本: 原题依据=任务1“Install the RStan package (version 2.32.7)”; 必须成立=环境中 `rstan::rstan_version()` 或包版本为 2.32.7; 验证方式=CLI 运行 R 查询包版本; 阻断条件=版本不是 2.32.7 或 RStan 未安装。
+  - C2 [blocking] 数据权威输入: 原题依据=任务2“Load the dataset from '/app/data.csv' which contains columns 'y' and 'n'”; 必须成立=采样所用数据即 `/app/data.csv` 的 `y`、`n` 两列; 验证方式=CLI 读取并检查文件存在、列名与取值范围; 阻断条件=文件缺失、列名不符或数据无法作为 Binomial(successes, trials) 使用。
+  - C3 [blocking] Stan 模型结构: 原题依据=任务3与任务4; 必须成立=`/app/hierarchical_model.stan` 实现 `y_i ~ Binomial(n_i, theta_i)`、`theta_i ~ Beta(alpha, beta)`、先验 `(alpha,beta) ∝ (alpha+beta)^(-5/2)`（即 log 密度含 `-2.5 * log(alpha+beta)`）; 验证方式=CLI 读取文件内容核对三项结构; 阻断条件=任一结构缺失或先验指数错误。
+  - C4 [blocking] R 脚本与采样设置: 原题依据=任务5; 必须成立=`/app/analysis.R` 使用 `rstan::sampling`，4 条链、每链 100,000 迭代、随机种子=1; 验证方式=CLI 读取脚本核对 `chains=4`、`iter=100000`、`seed=1` 及 `rstan::sampling` 调用; 阻断条件=未用 rstan::sampling 或任一设置不符。
+  - C5 [blocking] 后验均值计算: 原题依据=任务6; 必须成立=从采样后验中提取 alpha、beta 并计算均值; 验证方式=CLI 核对脚本含对 alpha、beta 后验样本取均值的逻辑; 阻断条件=未计算或未针对 alpha/beta。
+  - C6 [blocking] 结果文件格式: 原题依据=任务7; 必须成立=`/app/posterior_alpha_mean.txt` 与 `/app/posterior_beta_mean.txt` 各含一个数值（单值数字），分别为 alpha、beta 的后验均值; 验证方式=CLI 读取两文件确认各为单一数值且与脚本输出一致; 阻断条件=文件缺失、含多值/非数值、或数值与采样结果不符。
+  - C7 [blocking] 交付物唯一性与路径: 原题依据=任务4/5/7 的精确文件名; 必须成立=四个文件精确位于 `/app/hierarchical_model.stan`、`/app/analysis.R`、`/app/posterior_alpha_mean.txt`、`/app/posterior_beta_mean.txt`; 验证方式=CLI 逐一检查路径与文件名; 阻断条件=路径或文件名不符。
+  - C8 [blocking] 禁止捷径: 原题依据=任务整体要求真实 MCMC 采样; 必须成立=后验均值必须由 RStan 实际采样产生，而非硬编码或解析近似; 验证方式=CLI 核对脚本确有运行采样并写文件的流程，且 txt 数值可追溯到采样; 阻断条件=txt 为手工填值或脚本未真正调用 sampling。
+- 状态载体: 四个交付文件（两个源码文件 + 两个单值 txt）及其在 `/app` 下的落盘状态；RStan 2.32.7 的安装状态；`/app/data.csv` 的数据状态。
+- 权威输入闭包: `/app/data.csv`（`y`、`n`）为唯一数据输入；模型结构、采样设置、种子、链数、迭代数以原始任务文本为准；RStan 版本以 2.32.7 为准。
+- 状态产生流程: 安装 RStan 2.32.7 → 读取/校验 data.csv → 编写 hierarchical_model.stan → 编写 analysis.R 并运行 `rstan::sampling`(4 链、100k 迭代、种子 1) → 提取 alpha/beta 后验均值 → 写入两个 txt。
+- 提交/持久化边界: 仅落盘到 `/app` 下四个指定文件；不改动 data.csv 原始内容；不引入额外交付物作为验收依据。
+- 候选选择与污染边界: 每轮只推进一个主状态变化；采样运行（长耗时）与文件编写分开，避免把“写脚本”和“跑采样+落盘结果”混为一轮；环境事实（RStan 版本、data.csv）须先由 verifier/环境证据确认，再进入最终交付。
+- 可接受证据: R 查询包版本的 CLI 输出；data.csv 的 CLI 读取/列检查输出；交付文件的 CLI 读取内容；analysis.R 中可核对的采样参数与 `rstan::sampling` 调用；txt 中的单一数值。
+- 不可接受捷径: 硬编码后验均值；用解析/近似值替代 MCMC 采样；更改文件名或路径；改动 data.csv 以迁就模型；跳过 RStan 2.32.7 安装验证。
+
+依赖判断:
+- 目标状态: 确认 R/RStan 运行环境是否已具备 RStan 2.32.7（含 Stan 编译依赖），为后续编写与运行采样脚本提供已验证的环境前置；本轮只判断环境，不编写交付文件。
+- 状态创建者: CLI
+- 已满足前置: 无（尚无 verifier 确认的任何环境或文件状态）。
+- 未满足前置: RStan 2.32.7 是否安装可用（C1）；`/app/data.csv` 是否存在且含 `y`、`n`（C2）。
+- 本轮路由理由: 最终交付（写 stan/R 文件并采样落盘）强依赖环境已装 RStan 2.32.7 与数据可用这一前置；该前置当前零 verifier 证据，属最关键未知项。按规则须先补前置，不能直接派最终交付任务。本轮选环境探测这一单一 CLI 主目标（RStan 版本 + 数据文件存在性检查），为下一轮编写/运行采样建立已验证基础。
+
+下一步: CLI任务
+任务: 探测并报告当前 R 运行环境是否满足采样前置：查询 R 是否可用、RStan 包是否已安装及其版本是否为 2.32.7（含 Stan 编译依赖是否就绪），并检查 `/app/data.csv` 是否存在、可读、是否含数值列 `y` 与 `n` 及其取值范围（`0 <= y <= n`）。只读取与查询，不安装、不修改任何文件、不编写交付物。
+验收标准: 输出中明确给出 RStan 版本（或“未安装”）、data.csv 是否存在、列名是否为 `y`/`n`、以及 `y`、`n` 的取值范围是否符合 Binomial(successes, trials) 约束。
+相关验证报告: 无（第一轮，尚无 verifier round 可引用；本任务为环境前置探测，供后续 round 审计）。
+相关已验证状态: 无（全部待验证）。
+边界: 主目标仅为“环境/数据前置探测”这一单一状态，不推进模型编写或采样运行；证据来源为 CLI 查询 R 包版本与读取 data.csv 的真实输出；特别避免在本轮安装 RStan、修改 data.csv 或创建任何交付文件，以免把多个主状态变化混入一轮。

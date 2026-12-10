@@ -1,0 +1,13 @@
+当前任务状态:
+- 已完成:
+  - 分布式运行环境已被 verifier 确认可用：缓存 venv 的 `python3.11`（torch 2.5.1+cpu，CPU-only，无 nccl/mpi）下，gloo 后端可用，能以 `mp.get_context("spawn")` 起真实独立 OS 进程、各自不同端口非交互跑通 world_size=1/2/4 的 all_reduce/all_gather（verifier 在 29601/29602/29604 独立重跑均 PASS，非单进程伪造）——`round_001`。
+  - 可复用最小分布式驱动脚本 `/tmp/dist_probe/min_dist_check.py` 已被 verifier 确认可重复运行——`round_001`。
+  - 系统默认 `python3`（3.12.3）无 torch 且无 pip，后续一切 torch 命令必须走该 venv 解释器——`round_001`。
+- 未完成:
+  - `/app/parallel_linear.py` 尚未创建，`ColumnParallelLinear` 与 `RowParallelLinear` 均未实现（verifier 确认交付文件仍 ABSENT，`/app` 当前仅含 `.cua_harness/`）——`round_001`。
+  - 权重/偏置分片逻辑、前向输出（all_gather/all_reduce 等价）、反向梯度（权重与偏置）正确性均未实现（待验证）。
+  - world_size 1/2/4 下两个类的分片/前向/梯度行为均未验证（待验证）。
+- 阻塞/风险:
+  - `master_weight` 形状约定（`[out_features, in_features]` vs `[in_features, out_features]`）仍属待验证假设；若与测试约定不符，C3/C4/C6/C7/C11 会整体偏差，须在实现 round 用真实前向/梯度对齐（`round_001` 标记为风险）。
+  - 缓存 venv 路径为 harness 内部路径（`verifier-runtime-095/...`），跨轮可能不稳定，使用前须重新确认该 `python3.11` 可用（`round_001` 标记为风险）。
+- 不可信/不可复用: 无（round_001 为只读探测，无 task agent 交付自述或产物）。

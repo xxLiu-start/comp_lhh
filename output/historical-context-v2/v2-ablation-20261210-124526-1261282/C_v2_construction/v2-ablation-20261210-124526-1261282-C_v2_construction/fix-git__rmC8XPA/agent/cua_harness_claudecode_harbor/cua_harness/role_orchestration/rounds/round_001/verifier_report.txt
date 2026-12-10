@@ -1,0 +1,34 @@
+状态: incomplete
+完整性: clean
+契约审计: unknown
+
+## 验收约束反查
+
+**原题约束清单**（从原始任务独立拆出）:
+1. 最终状态载体 = `/app/personal-site` 的 master 分支 HEAD 及其历史
+2. 权威输入 = git 完整对象库（commits/trees/blobs/refs/stash/reflog）
+3. 候选选择 = 只找回用户"made some changes"的那一处变更，不引入无关 commit
+4. 内容正确性 = 找回的变更须是用户真实所做的个人网站修改
+5. 持久化边界 = 变更须落到 master 的 commit 历史，不能只停工作区/暂存区
+6. 非目标保持 = master 原有历史/内容不丢失
+7. 禁止捷径 = 不得空 commit、不得改文件强提、不得丢弃历史
+
+**契约覆盖检查**: 契约 C1–C5 基本完整覆盖了上述约束，定位(C1)、合并(C2)、内容正确(C3)、不丢历史(C4)、工作区干净(C5) 都在。缺口在于：契约未显式处理"用户变更(650dba4) 与 master HEAD(d7d3e4b) 是同一父 c4e38a1 的两个分叉子节点"这一合并语义问题（cherry-pick 会丢 d7d3e4b 的改动，merge 会产生分叉历史）。这是本轮探索已暴露、但契约尚未固化的关键决策点。
+
+**逐项反查**:
+- C1 变更定位 [blocking] — 原题依据="can't find those changes"。**结论: verified**。独立证据: `git reflog` 显示事件链 clone→reset→`checkout HEAD~1`(c4e38a1)→`commit: Move to Stanford`(650dba4)→`checkout master`；`git merge-base --is-ancestor 650dba4 master` = NO；`git for-each-ref` 仅 `refs/heads/master`；`git stash list` 空；`git remote -v` 空；`git fsck --full --unreachable --dangling` 无输出；`git log --oneline 650dba4 --not master` 恰好 1 条。唯一可达且不在 master 的 commit 就是 `650dba4`。
+- C2 合并到 master [blocking] — 原题依据="merge them into master"。**结论: unknown（本轮未执行，属预期）**。当前 master HEAD 仍为 `d7d3e4b`，不含 650dba4。本轮边界明确禁止合并，故未完成是正确行为，但作为最终验收约束仍未满足。
+- C3 内容正确性 [blocking] — **结论: verified（就"定位到的内容"而言）**。`git show 650dba4` 实测: 2 files changed, 19 insertions, 17 deletions。`_includes/about.md`: "sixth year PhD student ... UW" → "Postdoctoral Researcher at Stanford CS."，删除 "I am looking for a full time job!"；`_layouts/default.html`: 标题 "PhD Student @ UW CSE" → "Postdoc @ Stanford"，Google Fonts link 拆行，尾随空格清理。内容与"个人网站身份变更"高度吻合，非无关 commit。
+- C4 不丢历史 [blocking] — **结论: unknown（待合并后验证）**。当前 master 历史完整（`git log --all` 显示全链），但合并方式尚未定，存在分叉风险（见下）。
+- C5 工作区干净 [blo
+
+...[verifier report truncated 2120 chars; kept head and tail]...
+
+git status` clean、about.md/default.html 目标字段正确。
+
+## 给编排器的状态更新
+
+- **新增可信事实**: 用户丢失变更已唯一、可靠地定位为 commit `650dba4`（"Move to Stanford"，父 `c4e38a1`，仅 reflog 可达，非 master 祖先，无其他分支/stash/remote/dangling 候选）。内容 = about.md 身份改 Stanford 博后 + default.html 标题改 "Postdoc @ Stanford" 等，与"个人网站修改"吻合。master 当前 HEAD = `d7d3e4b`，工作区干净（仅 harness 目录）。
+- **关键缺口/风险（需编排器决策，非 task agent 可自行解决）**: `650dba4` 与 master HEAD `d7d3e4b` 是同一父 `c4e38a1` 的**兄弟分叉**，两者都改 about/身份字段。合并语义未定——cherry-pick 会丢 d7d3e4b 改动(违反 C4 精神)，merge 会引入分叉历史且可能冲突。契约 C2/C4 未固化"以哪个为准/是否结合"，这是最终评分最可能的踩坑点。
+- **不可信产物**: 无。task agent 探索报告与独立 git 证据 100% 一致，边界(只读)遵守。
+- **任务语境**: 本轮(C1 定位)完成且可信；原始任务(C2 合并)未开始。建议编排器在派合并任务前，先就分叉取舍取得决策（优先向用户澄清 d7d3e4b 与 650dba4 哪个/是否都要），再指示用 merge 而非 cherry-pick 以保全 master 历史。

@@ -1,0 +1,90 @@
+I'll start by exploring the working directory to understand the current state of the files.
+
+Let me read all the relevant files to understand the current state.
+
+Now let me examine the `.cua_harness` directory to look for the round_001 verification report referenced in the task.
+
+Let me read the round_001 verifier report and task contract to understand the confirmed facts.
+
+Let me read the round_001 task output to confirm the interface signatures and TODO positions.
+
+I now have a complete picture. Let me confirm my understanding of the key facts from round_001:
+
+- **C interface** (must preserve): `PyArg_ParseTuple(args,"O!O!",&PyArray_Type,...)` taking two NumPy arrays, returning `PyFloat_FromDouble`.
+- **Baseline algorithm** (must match numerically): risk = `temp[i]=Σ_j cov[i][j]*w[j]` then `risk²=Σ_i w[i]*temp[i]`, return `sqrt(risk²)`; return = `Σ_i w[i]*r[i]`.
+- **Tolerance**: `abs(diff) < 1e-10` at 8000 assets; compiled with `-ffast-math`.
+- **Speedup**: measured on risk only, must be ≥1.2x.
+
+Let me analyze the numerical precision before writing. I'll now implement the C file. First, the header comment (line 4):
+
+Now the risk function body:
+
+Now the return function body:
+
+Now the Python wrapper. Let me rewrite it to convert inputs to NumPy arrays and call the C extension:
+
+Now let me verify both files have no residual TODOs and confirm the final state:
+
+All greps return exit 1 (no matches) — no residual TODOs and no `NotImplementedError`. Let me read both files in full to confirm the final state and verify the C interface signature is intact:
+
+Both files are complete. Let me do a final verification that the authoritative input files were not touched and confirm the overall state:
+
+Done. Both skeleton files are fully implemented and the authoritative inputs are untouched.
+
+## What I did
+
+**`portfolio_optimized.c`** — replaced all 5 TODOs (original lines 4/24/26/36/38):
+- Header comment (line 4) now describes the real implementation instead of "TODO".
+- `portfolio_risk_c`: computes `sqrt(x^T·S·x)` in two passes that mirror the baseline exactly — `temp[i] = Σ_j S[i][j]·w[j]` (row-major, i-outer/j-inner, starting from 0.0), then `risk_squared = Σ_i w[i]·temp[i]`, returning `sqrt(risk_squared)`. Zero-copy via `PyArray_DATA`; `n` taken from the weights dim; `temp` malloc'd and freed.
+- `portfolio_return_c`: computes `total_return = Σ_i w[i]·r[i]` in the baseline's order and returns it.
+- **Interface preserved verbatim**: both functions still use `PyArg_ParseTuple(args, "O!O!", &PyArray_Type, ...)` to take two NumPy arrays and return `PyFloat_FromDouble`. Module name, `import_array()`, and method table unchanged.
+
+**`portfolio_optimized.py`** — replaced all 4 TODOs (original lines 16/18/30/32) and removed `raise NotImplementedError`:
+- Added `import numpy as np` and `import portfolio_optimized_c` (the extension name from `setup.py`).
+- Each wrapper now converts its inputs with `np.ascontiguousarray(..., dtype=np.float64)` (so the benchmark's plain lists become C-contiguous float64 arrays the C code can read via `PyArray_DATA`) and returns the C extension's `float`.
+
+## Numerical/performance rationale (for the next round)
+- **Correctness (<1e-10 @ 8000)**: the C accumulation order and `0.0`-start match the baseline's pure-Python loops, and both use IEEE-754 double, so the two results are bit-identical in exact arithmetic. The only divergence is that `-ffast-math` may re-associate the C sums; with risk_squared ≈ 0.03 and ~8000 terms, the re-association error is on the order of 1e-16 — far inside 1e-10.
+- **Speedup (≥1.2x on risk)**: a tight C double-loop over 64M multiply-adds is orders of magnitude faster than the Python nested loop (list indexing + object arithmetic), so the risk-only speedup clears 1.2x easily.
+
+## Verification (CLI evidence)
+- `grep -n "TODO"` on both files → no matches (exit 1).
+- `grep -n "NotImplementedError" portfolio_optimized.py` → no matches (exit 1).
+- Re-read both files in full: implementations present, signatures intact.
+- Authoritative files unchanged: `portfolio_baseline.py` (2331 B), `benchmark.py` (4266 B), `setup.py` (350 B) all retain their Oct 24 timestamps and key markers (`random.seed(42)`, `test_sizes = [5000, 8000]`, `tolerance = 1e-10`, `ffast-math`).
+
+## Boundary adherence
+I did **not** run `setup.py build_ext`, did **not** run `benchmark.py`, and modified only the two skeleton files. No `.so` or build artifacts were produced — build and benchmark verification are deliberately left to a later round, as the task boundary requires.
+
+## Remaining (out of scope this round)
+The C extension has not yet been compiled or benchmarked, so the `<1e-10` correctness and `≥1.2x` speedup are reasoned but not yet confirmed by execution. The next round should run `python3 setup.py build_ext --inplace` and `python3 benchmark.py` to close C2/C3/C4/C5.
+
+Done. Both skeleton files are fully implemented and the authoritative inputs are untouched.
+
+## What I did
+
+**`portfolio_optimized.c`** — replaced all 5 TODOs (original lines 4/24/26/36/38):
+- Header comment (line 4) now describes the real implementation instead of "TODO".
+- `portfolio_risk_c`: computes `sqrt(x^T·S·x)` in two passes that mirror the baseline exactly — `temp[i] = Σ_j S[i][j]·w[j]` (row-major, i-outer/j-inner, starting from 0.0), then `risk_squared = Σ_i w[i]·temp[i]`, returning `sqrt(risk_squared)`. Zero-copy via `PyArray_DATA`; `n` taken from the weights dim; `temp` malloc'd and freed.
+- `portfolio_return_c`: computes `total_return = Σ_i w[i]·r[i]` in the baseline's order and returns it.
+- **Interface preserved verbatim**: both functions still use `PyArg_ParseTuple(args, "O!O!", &PyArray_Type, ...)` to take two NumPy arrays and return `PyFloat_FromDouble`. Module name, `import_array()`, and method table unchanged.
+
+**`portfolio_optimized.py`** — replaced all 4 TODOs (original lines 16/18/30/32) and removed `raise NotImplementedError`:
+- Added `import numpy as np` and `import portfolio_optimized_c` (the extension name from `setup.py`).
+- Each wrapper now converts its inputs with `np.ascontiguousarray(..., dtype=np.float64)` (so the benchmark's plain lists become C-contiguous float64 arrays the C code can read via `PyArray_DATA`) and returns the C extension's `float`.
+
+## Numerical/performance rationale (for the next round)
+- **Correctness (<1e-10 @ 8000)**: the C accumulation order and `0.0`-start match the baseline's pure-Python loops, and both use IEEE-754 double, so the two results are bit-identical in exact arithmetic. The only divergence is that `-ffast-math` may re-associate the C sums; with risk_squared ≈ 0.03 and ~8000 terms, the re-association error is on the order of 1e-16 — far inside 1e-10.
+- **Speedup (≥1.2x on risk)**: a tight C double-loop over 64M multiply-adds is orders of magnitude faster than the Python nested loop (list indexing + object arithmetic), so the risk-only speedup clears 1.2x easily.
+
+## Verification (CLI evidence)
+- `grep -n "TODO"` on both files → no matches (exit 1).
+- `grep -n "NotImplementedError" portfolio_optimized.py` → no matches (exit 1).
+- Re-read both files in full: implementations present, signatures intact.
+- Authoritative files unchanged: `portfolio_baseline.py` (2331 B), `benchmark.py` (4266 B), `setup.py` (350 B) all retain their Oct 24 timestamps and key markers (`random.seed(42)`, `test_sizes = [5000, 8000]`, `tolerance = 1e-10`, `ffast-math`).
+
+## Boundary adherence
+I did **not** run `setup.py build_ext`, did **not** run `benchmark.py`, and modified only the two skeleton files. No `.so` or build artifacts were produced — build and benchmark verification are deliberately left to a later round, as the task boundary requires.
+
+## Remaining (out of scope this round)
+The C extension has not yet been compiled or benchmarked, so the `<1e-10` correctness and `≥1.2x` speedup are reasoned but not yet confirmed by execution. The next round should run `python3 setup.py build_ext --inplace` and `python3 benchmark.py` to close C2/C3/C4/C5.

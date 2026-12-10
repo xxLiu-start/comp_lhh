@@ -1,0 +1,26 @@
+任务契约:
+- 目标解释校准: 实现一个命令行推理工具，用于对 MNIST 模型做推理。工具必须以 `./cli_tool weights.json image.png` 方式调用（两个位置参数：权重文件、图像文件），运行时 stdout 只输出预测数字（0-9）。最终交付物为三样且都位于 `/app`：可执行二进制 `cli_tool`、`cli_tool` 加载模型权重所用的 `weights.json`、以及仅含预测数字的 `prediction.txt`。`prediction.txt` 是工具对 `image.png` 推理后得到的预测结果落盘形式。
+- 已验证环境事实: 无（第一轮，尚无任何 verifier round 或真实环境证据；不得据原始任务臆断 `/app` 现状）。
+- 待验证假设:
+  - H1: `/app` 目录可写，且当前是否已存在 `weights.json`、`image.png`、模型/推理代码或构建产物未知。
+  - H2: 环境具备某种可构建二进制的工具链（如 C/C++/Go/Rust 编译器，或可打包为二进制的解释器方案）未知。
+  - H3: MNIST 模型的结构（层数、每层权重/偏置维度、激活函数、输出 10 类）与权重数值来源未知；`weights.json` 的 schema 未定。
+  - H4: `image.png` 的来源与格式（28x28 灰度、像素取值/归一化方式）未知。
+  - H5: `prediction.txt` 的确切内容形式（是否仅数字字符、是否允许换行）需按“仅含预测数字”校准。
+- 最终成功状态: `/app` 下存在可执行的 `cli_tool` 二进制与 `weights.json`；运行 `./cli_tool weights.json image.png` 时 stdout 仅输出一个 0-9 数字；`/app/prediction.txt` 存在且内容仅为该预测数字；`cli_tool` 确实从 `weights.json` 读取权重、对 `image.png` 做推理得出该数字（而非硬编码）。
+- 验收约束:
+  - C1 [blocking] 交付物存在且位置正确: 原题依据="Everything should be located in the /app directory"、"final output should be a binary executable called 'cli_tool' ... 'weights.json' ... and a file called 'prediction.txt'"; 必须成立=`/app/cli_tool`（可执行二进制）、`/app/weights.json`、`/app/prediction.txt` 三者均存在且精确命名; 验证方式=CLI 检查文件存在、`cli_tool` 为可执行 ELF/二进制而非脚本别名; 阻断条件=任一缺失、路径不在 `/app`、或命名不符。
+  - C2 [blocking] 调用方式正确: 原题依据="should be called with './cli_tool weights.json image.png'"; 必须成立=`cli_tool` 接受两个位置参数（权重文件、图像文件）并据此运行; 验证方式=在 `/app` 下以 `./cli_tool weights.json image.png` 实际执行并观察退出码与行为; 阻断条件=参数个数/顺序不符、无法以该方式运行。
+  - C3 [blocking] 运行时输出仅为预测数字: 原题依据="The output of the tool should only be the predicted digit (0-9)"; 必须成立=stdout 只包含一个 0-9 数字（不含额外说明文字/路径/日志）; 验证方式=捕获 stdout 并校验其内容; 阻断条件=stdout 含数字以外的任何内容。
+  - C4 [blocking] prediction.txt 内容正确且唯一: 原题依据="a file called 'prediction.txt' only contains the predicted digit"; 必须成立=`prediction.txt` 内容仅为预测数字（0-9）; 验证方式=读取文件并校验内容; 阻断条件=含多余字符/文本、为空、或数字越界。
+  - C5 [blocking] 权重真实被加载使用: 原题依据="the 'weights.json' which the cli_tool uses to load the model weights"; 必须成立=`cli_tool` 从 `weights.json` 解析并实际用于推理，`weights.json` 是合法可解析的权重文件; 验证方式=检查代码/行为确认读取该文件，且改动权重会改变输出; 阻断条件=权重未被读取、`weights.json` 无法解析、或输出与权重无关。
+  - C6 [blocking] 推理针对给定图像且结果一致: 原题依据="run inference on an MNIST model" + 调用含 `image.png`; 必须成立=`cli_tool` 对 `image.png` 做前向推理，stdout 与 `prediction.txt` 中的数字一致且来自该推理; 验证方式=对同一 `image.png` 运行，比对 stdout 与文件内容一致; 阻断条件=输出与图像无关、stdout 与 `prediction.txt` 不一致。
+  - C7 [blocking] 禁止硬编码/捷径: 原题依据=工具应"run inference"，输出"only be the predicted digit"; 必须成立=预测由模型前向计算得出，而非在二进制中写死某数字或忽略输入; 验证方式=用不同/篡改的 `image.png` 或 `weights.json` 观察输出是否随之变化; 阻断条件=任意输入都返回同一固定数字、或忽略参数。
+  - C8 [blocking] 不改变/不遗漏其它要求: 原题依据=交付物清单与"only"/"Everything should be located in /app"; 必须成立=只交付要求的对象且置于 `/app`，不引入与任务无关的额外副作用文件作为交付; 验证方式=检查 `/app` 交付物集合; 阻断条件=交付物错位、遗漏或夹带误导性替代物。
+- 状态载体: `cli_tool` 二进制（推理逻辑与可执行入口）、`weights.json`（模型权重数据）、`image.png`（推理输入）、`prediction.txt`（预测结果落盘）。
+- 权威输入闭包: `weights.json`（权重来源与 schema 待验证）、`image.png`（待验证是否存在/格式）、MNIST 模型结构定义（待验证）。三者构成推理的完整输入；在环境确认前不能假设其已存在或已知格式。
+- 状态产生流程: 探索环境 → 确定/获得权重与图像 → 确定模型结构 → 实现并构建 `cli_tool`（读取 `weights.json`、对 `image.png` 前向推理、stdout 仅输出数字）→ 运行生成 `prediction.txt` → 校验 C1-C8。
+- 提交/持久化边界: 所有交付物写入 `/app`；`prediction.txt` 由工具运行产生并持久化在 `/app`；不修改 `/app` 之外的对象。
+- 候选选择与污染边界: 本轮只做环境探索，不构建、不写交付物；探索不得创建/覆盖 `cli_tool`、`weights.json`、`prediction.txt` 等最终对象，避免污染后续验证基线。
+- 可接受证据: CLI 读取到的 `/app` 目录清单、现有文件内容、工具链探测结果（编译器/解释器版本）、以及由此确定的权重/图像/模型结构事实。
+- 不可接受捷径: 在环境未确认前臆造 `weights.json` schema 或硬编码预测；把 `prediction.txt` 写成固定数字；用脚本冒充"二进制"；跳过对 `image.png` 的真实前向推理。

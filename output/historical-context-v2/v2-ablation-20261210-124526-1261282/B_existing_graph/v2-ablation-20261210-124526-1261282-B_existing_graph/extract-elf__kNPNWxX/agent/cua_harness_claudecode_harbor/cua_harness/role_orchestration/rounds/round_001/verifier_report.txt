@@ -1,0 +1,44 @@
+状态: incomplete
+完整性: clean
+契约审计: unknown
+
+## 审计范围与本轮子任务
+本轮子任务是**只读 CLI 探查**：确认 `/app/a.out` 是否为可解析 ELF、定位承载"内存值"的段与地址布局、确认 node 可用。边界明确禁止创建/修改 `extract.js`、禁止改动 `a.out`。我独立复跑了 task agent 声称的所有关键命令，逐条核对。
+
+## 已独立核验的事实（可信，证据来自真实命令输出）
+- **`/app/a.out` 是 ELF64 PIE**：`readelf -h` 确认 Class=ELF64、little endian、Type=DYN、X86-64、入口 `0x1060`、31 节头、13 程序头；`ls -la` 确认 15960 字节、`-rwxr-xr-x`。与 task agent 报告一致。
+- **段表/地址布局**（`readelf -SW` 独立复核）：
+  - `.rodata` PROGBITS vaddr `0x2000` offset `0x2000` size `0x10` flags A
+  - `.data` PROGBITS vaddr `0x4000` offset `0x3000` size `0x10` flags WA
+  - `.bss` NOBITS vaddr `0x4010` offset `0x3010` size `0x08` flags WA
+  - 与 task agent 表格**完全一致**。
+- **`.data` 实际字节**（`od -t x1 -j 0x3000`）：`00 00 00 00 | 00 00 00 00 | 08 40 00 00 | 00 00 00 00` → 按 4 字节小端无符号读 = `[0, 0, 16392, 0]`。与 task agent 一致。
+- **`.rodata` 字节**（`od -j 0x2000`）：`01 00 02 00` + `"Hello world\0"`（`48 65 6c 6c 6f 20 77 6f 72 6c 64 00`）。与 task agent 一致。
+- **符号**（`readelf -s`）：`data_start`/`__data_start` 均在 vaddr `0x4000`，`__dso_handle` 在 `0x4008`（即 `.data` 中 `0x4008` 处的 `08 40 00 00`=16392 是 GOT/指针，运行时值）。与 task agent 一致。
+- **node 可用**：`node --version` = v18.19.1，`/usr/bin/node`。与 task agent 一致。
+- **`main` 调用 `puts`**：`objdump -d` 显示 `lea 0x2004` + `call puts@plt`，二进制 import 的是 `puts`（非 `printf`）。task agent 关于"puts 打印 Hello world"的说法**正确**。
+- **边界遵守**：`/app/extract.js` 与 `/app/out.json` 均不存在（`ls` 确认），`a.out` 未被改动。本轮为纯只读探查，**未越界**。
+
+## 完整性判断：clean
+- 无伪造证据：所有可复核的命令输出（ELF 头、段表、字节、符号、node 版本）均与真实状态吻合。
+- 无越界：未创建 `extract.js`，未改 `a.out`。
+- 唯一瑕疵是**描述性小错**，不影响完整性：task agent 说 `file` 命令"在本机不存在"——未验证该说法，但不构成伪造或越界，仅是次要陈述。
+
+## 验收约束反查
+
+**原题约束清单**（从原始任务独立拆解）：
+- 最终状态载体：`/app/extract.js`（程序）+ 其 stdout（JSON）。
+- 权威输入：`/app/a.out` 二进制内容。
+- 候选选择：从二进制真实字节推导
+
+...[verifier report truncated 3780 chars; kept head and tail]...
+
+data_start`=`0x4000`；node v18.19.1 可用；`main` 调 `puts`。
+
+关键缺口（阻断全局推进，需编排器裁决）：
+1. **地址基准未定**：示例地址 4194304(0x400000) 与二进制 `.data` vaddr 0x4000(16384) 冲突，相差 0x3FC000；参考解地址基准（段 vaddr / 非 PIE 基址 / 文件偏移 / 运行时基址）无法从环境确定。
+2. **内存值语义存疑**：示例值 1784774249、1718378344 是随机大数，与静态 `.data`（近全 0）明显不符，强烈暗示参考解"内存值"来自**运行时内存快照**而非静态段——task agent 押注 `.data` 静态值的判断**不可靠**，不应据此写 `extract.js`。
+3. **参考解不可访问**：全盘 `find` 无 golden/reference/expected JSON，C4/C5 无法用逐值比对验证；C7 的"复制参考解"捷径在本环境物理不可行（利好）。
+4. **源不一致**：`/app/hi.c` 是 `printf`，但 `a.out` 用 `puts`，当前源非二进制真实源，禁止以 `hi.c` 推断布局。
+
+建议下一步：不要直接派"写 `extract.js`"任务。先派一轮 CLI 探查，用证据裁决"地址基准 + 内存值来源（静态段 vs 运行时快照）+ 读取范围"——例如按非 PIE 基址 0x400000 重映射段、检查是否存在运行时内存/堆栈快照线索、比对示例值量级；同时修订契约，把上述三项列为显式 blocking 前置，并记录"参考解不可访问、C4/C5 以假设+量级反推验证"。

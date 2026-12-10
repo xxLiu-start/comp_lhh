@@ -5,6 +5,7 @@ import json
 import logging
 from pathlib import Path
 import re
+from dataclasses import replace
 
 from ..role_prompts import build_role_manager_prompt, format_verified_intermediate_context
 from ..auditor_agent import parse_audit_report
@@ -15,7 +16,9 @@ from .maintenance import GraphMaintainer
 from .metrics import Metrics
 from .retrieval import RoleAwareContextSelector
 from .storage import FileStore, digest, estimate_tokens
-from .timing import GraphExecutionClock, graph_work
+from .timing import GraphExecutionClock, graph_work, graph_bookkeeping
+from .experience_construction import ExperienceGraphMaintainer
+from .active_retrieval import ActiveGraphRetriever
 
 logger = logging.getLogger(__name__)
 
@@ -34,28 +37,54 @@ class HistoricalContextGraph:
         self.llm = llm
         self._failed_sources: set[str] = set()
         self.execution_clock = GraphExecutionClock()
+        self.last_selections = {}
+        self._utility_runtime = None
+        self._utility_prompts = {}
+        self._assembled_prompts={}
 
     def bind(self, agent, env, budget):
+        if self.config.version == 'v2' and self.config.tokenizer_path is None:
+            leaf, seen = agent, set()
+            while hasattr(leaf,'original') and id(leaf) not in seen:
+                seen.add(id(leaf)); leaf=leaf.original
+            model = getattr(leaf,'model',None) or getattr(leaf,'model_name',None)
+            if isinstance(model,str) and (Path(model)/'tokenizer.json').is_file():
+                self.config = replace(self.config,tokenizer_path=str(Path(model)/'tokenizer.json'))
         return self.llm or AdapterJSONBackend(agent, env, budget, self.metrics,
             maintenance_timeout_seconds=self.config.maintenance_timeout_seconds,
-            retrieval_timeout_seconds=self.config.retrieval_timeout_seconds)
+            retrieval_timeout_seconds=self.config.retrieval_timeout_seconds,
+            maintenance_max_output_tokens=self.config.graph_max_output_tokens,
+            retrieval_max_output_tokens=self.config.active_max_output_tokens if self.config.version == 'v2' else self.config.graph_max_output_tokens,
+            json_repair_attempts=1 if self.config.version=='v2' else 0)
 
+    @graph_bookkeeping
     def record_episode(self, role, prompt, result):
         try:
             self.metrics.episode(role, prompt, result, result.duration_ms / 1000)
+            self.metrics.add('role_prompt', role=role, prompt_hash=digest(prompt), prompt_chars=len(prompt))
+            assembled=self._assembled_prompts.get(role,{})
+            ids=assembled.get('ids',[]) if assembled.get('prompt_hash')==digest(prompt) else []
+            if role in {'manager','auditor'}:
+                from .metrics import provider_usage
+                self.metrics.add('role_context_use',role=role,prompt_hash=digest(prompt),injected_node_ids=ids,
+                    injection_status='submitted_to_role_backend',role_status=result.status,provider_completion_observed=provider_usage(result) is not None)
+                for (pending_role,_),record in self._utility_prompts.items():
+                    if pending_role==role and record['prompt']==prompt and result.status=='done':
+                        record['usage_confirmed']=True
         except Exception:
             logger.warning("historical context metric write failed", exc_info=True)
 
     @graph_work("maintenance")
-    async def archive(self, role, round_id, text, result, agent, env, budget, *, archive_name=None, extract=True, extraction_raw_file=None):
+    async def archive(self, role, round_id, text, result, agent, env, budget, *, archive_name=None, extract=True, extraction_raw_file=None, visible_report_lines=None):
+        self._utility_runtime = (agent,env,budget)
         try:
             # Save full output and trajectory before any LLM call. Manager
             # output is archived for provenance but never extracted into nodes.
             name = archive_name or {"manager": "manager_output.md", "executor": "executor_output.md", "auditor": "auditor_report.md"}[role]
             raw = self.store.archive.save(round_id, name, text)
             self.store.archive.save(round_id, f"{role}_tool_trace.jsonl", result.actions_log)
-            if role != "manager" and self.config.maintenance and extract and result.status != "cancelled":
-                if role in self._failed_sources:
+            if role != "manager" and self.config.maintenance and self.config.construction and extract and result.status != "cancelled":
+                if self.config.version == 'v1' and role in self._failed_sources:
                     # This source already has an unprocessed historical report,
                     # so its role cannot use complete graph history in this run.
                     # Keep raw output but avoid repeatedly paying for unusable
@@ -67,12 +96,32 @@ class HistoricalContextGraph:
                 if role == "auditor":
                     audit = parse_audit_report(text, int(round_id.split("_")[1]))
                     trusted = result.status == "done" and audit.integrity_status == "clean"
-                await GraphMaintainer(self.store, self.bind(agent, env, budget), self.config.max_candidates, self.config.max_anchors).ingest(
-                    role, round_id, extraction_raw_file or raw,
-                    completion_key=f"{role}:{round_id}:{digest(text)}", trusted_audit=trusted)
+                if self.config.version == 'v2':
+                    key = f'{role}:{round_id}:{digest(text)}'
+                    await ExperienceGraphMaintainer(self.store, self.bind(agent, env, budget), self.config, self.metrics).ingest(
+                        role, round_id, extraction_raw_file or raw, completion_key=key, trusted_audit=trusted,
+                        trace_file=f'raw/{round_id}/{role}_tool_trace.jsonl',visible_report_lines=visible_report_lines)
+                else:
+                    await GraphMaintainer(self.store, self.bind(agent, env, budget), self.config.max_candidates, self.config.max_anchors).ingest(
+                        role, round_id, extraction_raw_file or raw,
+                        completion_key=f"{role}:{round_id}:{digest(text)}", trusted_audit=trusted)
         except Exception as exc:
             if role != "manager":
                 self._failed_sources.add(role)
+                if self.config.version == 'v2' and self.config.construction and extract:
+                    try:
+                        key = f'{role}:{round_id}:{digest(text)}'
+                        snapshot=self.store.snapshot()
+                        canonical=key in snapshot['processed'] or snapshot['sources'].get(key,{}).get('status') in {'partial','processed'}
+                        if not canonical:
+                            previous = snapshot['sources'].get(key, {})
+                            self.store.commit([], [], source_updates={key: {'role': role, 'round_id': round_id,
+                                'raw_file': extraction_raw_file or raw, 'status': 'unavailable', 'trusted_audit': locals().get('trusted', False),
+                                'visible_report_lines':visible_report_lines,
+                                'attempts': previous.get('attempts', 0)+1, 'error': str(exc)}})
+                        self.metrics.add('construction_failure', role=role, round_id=round_id, error=str(exc), canonical_commit_succeeded=canonical)
+                    except Exception:
+                        logger.warning('could not record unavailable graph source', exc_info=True)
             logger.warning("historical context archive/maintenance failed; original run continues: %s", exc)
             try:
                 self.metrics.add("maintenance_failure", role=role, round_id=round_id, error=str(exc))
@@ -86,11 +135,32 @@ class HistoricalContextGraph:
         return all(f'{source}:round_{r.round_index:03d}:{digest(getattr(r, field))}' in processed for r in rounds if getattr(r, field))
 
     @graph_work("retrieval")
-    async def choose(self, role, mandatory, original, round_id, rounds, agent, env, budget, *, query_context=None):
+    async def choose(self, role, mandatory, original, round_id, rounds, agent, env, budget, *, query_context=None, render_prompt=None):
+        self.last_selections.pop(role,None)
         try:
-            if not self.complete(role, rounds):
+            if not self.role_enabled(role):
+                return None
+            if self.config.version == 'v1' and not self.complete(role, rounds):
                 raise ValueError("history graph is incomplete; preserving original history")
-            return await RoleAwareContextSelector(self.store, self.bind(agent, env, budget), self.config, self.metrics).select(role, mandatory, original, round_id, query_context=query_context)
+            if self.config.version == 'v2':
+                await self.retry_missing(agent, env, budget)
+                coverage = self.coverage(rounds,current_round_id=round_id)
+                state = self.store.snapshot()
+                primary = 'audit_context' if role == 'manager' else 'execution_context'
+                if coverage['missing_rounds'] and not any(n['node_type'] == primary and n['metadata']['validity'] not in {'superseded','invalid'} and n['metadata']['reliability']!='invalid' and int(n['source']['round_id'].split('_')[1])<int(round_id.split('_')[1]) for n in state['nodes'].values()):
+                    raise ValueError('no available primary historical source; use exact original prompt')
+                if self.config.active_retrieval_strategy == 'active':
+                    selector = ActiveGraphRetriever(self.store, self.bind(agent, env, budget), self.config, self.metrics)
+                    selected = await selector.select(role, mandatory, original, round_id, query_context=query_context,
+                        coverage=coverage, render_prompt=render_prompt)
+                    self.last_selections[role] = selector.last_session
+                    return selected
+            selected=await RoleAwareContextSelector(self.store, self.bind(agent, env, budget), self.config, self.metrics).select(role, mandatory, original, round_id, query_context=query_context)
+            record=next((r for r in reversed(self.metrics.records) if r['kind']=='history' and r['role']==role),{})
+            ids=[v['node_id'] for v in record.get('selected_nodes',[])]
+            self.last_selections[role]={'role':role,'round_id':round_id,'selected_node_ids':ids,'injected_node_ids':ids,
+                **self.coverage(rounds)}
+            return selected
         except Exception as exc:
             logger.warning("historical context retrieval failed: %s", exc)
             try:
@@ -101,8 +171,84 @@ class HistoricalContextGraph:
             return None if self.config.retrieval_failure == "original_history" else ""
 
     def role_enabled(self, role):
-        return self.config.retrieval and getattr(self.config, role, False)
+        return self.config.enabled and self.config.retrieval and (self.config.version == 'v1' or self.config.active_retrieval) and getattr(self.config, role, False)
 
+    def coverage(self, rounds, *, current_round_id=None):
+        state = self.store.snapshot()
+        processed, missing = [], []
+        for record in rounds:
+            for role, field in [('executor', 'executor_output'), ('auditor', 'auditor_report')]:
+                text = getattr(record, field, '')
+                if not text:
+                    continue
+                round_id = f'round_{record.round_index:03d}'
+                key = f'{role}:{round_id}:{digest(text)}'
+                (processed if key in state['processed'] else missing).append({'role':role, 'round_id':round_id})
+        for source in state['sources'].values():
+            if current_round_id and int(source['round_id'].split('_')[1]) >= int(current_round_id.split('_')[1]):
+                continue
+            item={'role':source['role'],'round_id':source['round_id']}
+            if item not in processed and item not in missing:
+                (processed if source['status']=='processed' else missing).append(item)
+        return {'graph_version':state['revision'], 'source_rounds': sorted({n['source']['round_id'] for n in state['nodes'].values() if n['node_type'] != 'semantic_anchor'}),
+                'processed_rounds':processed, 'missing_rounds':missing,
+                'failed_sources': {k:v for k,v in state['sources'].items() if v['status'] == 'unavailable'},
+                'partial_sources':{k:v for k,v in state['sources'].items() if v['status']=='partial'}}
+
+    @graph_work('maintenance')
+    async def retry_missing(self, agent, env, budget):
+        if self.config.version != 'v2' or not self.config.construction or not self.config.maintenance:
+            return
+        for key, source in self.store.snapshot()['sources'].items():
+            if source['status'] != 'unavailable' or source['attempts'] >= self.config.max_source_retries:
+                continue
+            try:
+                await ExperienceGraphMaintainer(self.store, self.bind(agent, env, budget), self.config, self.metrics).ingest(
+                    source['role'], source['round_id'], source['raw_file'], completion_key=key, trusted_audit=source['trusted_audit'],
+                    trace_file=f"raw/{source['round_id']}/{source['role']}_tool_trace.jsonl",visible_report_lines=source.get('visible_report_lines'))
+            except Exception as exc:
+                self.store.commit([], [], source_updates={key:{**source,'attempts':source['attempts']+1,'error':str(exc)}})
+
+    @graph_bookkeeping
+    def record_assembly(self, role, round_id, prompt, original, *, executor_report_chars=None):
+        try:
+            self.metrics.add('prompt_equivalence', role=role, round_id=round_id, prompt_hash=digest(prompt),
+                original_prompt_hash=digest(original), exact_original_prompt=prompt == original,
+                auditor_executor_report_chars=executor_report_chars)
+        except Exception:
+            logger.warning('optional prompt telemetry failed; assembled role prompt retained',exc_info=True)
+        session=self.last_selections.get(role,{})
+        self._assembled_prompts[role]={'prompt_hash':digest(prompt),'ids':session.get('injected_node_ids',[]) if session.get('round_id')==round_id else []}
+        if self.config.utility_auditor and self.last_selections.get(role,{}).get('round_id')==round_id and self.last_selections[role].get('injected_node_ids'):
+            self._utility_prompts[(role, round_id)] = {'prompt':prompt, 'session':dict(self.last_selections[role])}
+
+    @graph_work('utility')
+    async def audit_utilities(self, agent, env, budget, *, final_reward=None):
+        if not self.config.enabled or not self.config.utility_auditor:
+            return
+        from .utility_auditor import ContextUtilityAuditor
+        for (role, round_id), record in self._utility_prompts.items():
+            if not record.get('usage_confirmed'):
+                continue
+            try:
+                raw_dir = self.store.root/'raw'/round_id
+                def load(name):
+                    path=raw_dir/name
+                    from .storage import read_text
+                    return read_text(path) if path.exists() else ''
+                audit=load('auditor_report.md')
+                if not audit and final_reward is None:
+                    continue
+                await ContextUtilityAuditor(self.store, self.bind(agent,env,budget), self.metrics).audit(
+                    session=record['session'], prompt=record['prompt'],
+                    role_outputs=load('manager_output.md')+'\n'+load('executor_output.md'),
+                    tool_traces='[Executor tool trace]\n'+load('executor_tool_trace.jsonl')+'\n[Auditor tool trace]\n'+load('auditor_tool_trace.jsonl'),
+                    audit_report=audit, final_reward=final_reward)
+            except Exception as exc:
+                logger.warning('context utility audit failed; role flow and reward unchanged: %s',exc)
+                self.metrics.add('utility_failure', role=role, round_id=round_id, error=str(exc))
+
+    @graph_work('retrieval')
     async def manager_prompt(self, *, original_prompt, rounds, round_id, agent, env, budget, builder_args, operator_suffix=""):
         if not self.role_enabled("manager"):
             return original_prompt
@@ -110,18 +256,27 @@ class HistoricalContextGraph:
         mandatory = build_role_manager_prompt(**builder_args, historical_context="", latest_audit_gate=gate) + operator_suffix
         original_history = format_verified_intermediate_context(rounds, max_chars=builder_args["max_history_chars"], language=builder_args["language"])
         query_context = json.dumps({key: builder_args[key] for key in ("task", "task_state", "task_contract")}, ensure_ascii=False) + "\n" + gate + operator_suffix
-        selected = await self.choose("manager", mandatory, original_history, round_id, rounds, agent, env, budget, query_context=query_context)
+        renderer = lambda history: build_role_manager_prompt(**builder_args, historical_context=history, latest_audit_gate=gate) + operator_suffix
+        selected = await self.choose("manager", mandatory, original_history, round_id, rounds, agent, env, budget, query_context=query_context, render_prompt=renderer)
         if selected is None:
+            self.record_assembly('manager', round_id, original_prompt, original_prompt)
             return original_prompt
-        return build_role_manager_prompt(**builder_args, historical_context=selected, latest_audit_gate=gate) + operator_suffix
+        prompt = renderer(selected)
+        self.record_assembly('manager', round_id, prompt, original_prompt)
+        return prompt
 
-    async def auditor_prompt(self, *, original_prompt, mandatory, original_history, rounds, round_id, agent, env, budget, query_context=None):
+    @graph_work('retrieval')
+    async def auditor_prompt(self, *, original_prompt, mandatory, original_history, rounds, round_id, agent, env, budget, query_context=None, executor_report_chars=None):
         if not self.role_enabled("auditor"):
             return original_prompt
-        selected = await self.choose("auditor", mandatory, original_history, round_id, rounds, agent, env, budget, query_context=query_context)
+        renderer = lambda history: mandatory + ('\n\n' + history if history else '')
+        selected = await self.choose("auditor", mandatory, original_history, round_id, rounds, agent, env, budget, query_context=query_context, render_prompt=renderer)
         if selected is None:
+            self.record_assembly('auditor', round_id, original_prompt, original_prompt, executor_report_chars=executor_report_chars)
             return original_prompt
-        return mandatory + ("\n\n" + selected if selected else "")
+        prompt = renderer(selected)
+        self.record_assembly('auditor', round_id, prompt, original_prompt, executor_report_chars=executor_report_chars)
+        return prompt
 
 
 def from_harness(config, task: str):

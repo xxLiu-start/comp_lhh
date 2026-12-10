@@ -1,0 +1,37 @@
+状态: incomplete
+完整性: clean
+契约审计: needs_revision
+
+## 验收约束反查
+
+**原题约束清单**（从原始任务独立重建，影响最终验收/评分）:
+- 状态载体/交付物: `/app/apply_macros.vim`（脚本）+ 运行后被其修改的 `/app/input.csv`（结果）。
+- 权威输入闭包: `/app/input.csv`（被改对象）、`/app/expected.csv`（目标），不得引入其它数据源。
+- 脚本命令白名单: 仅 `call setreg('a'|'b'|'c', "...")`、`:%normal! @a|@b|@c`、`:wq`/`:x`。
+- 宏约束: a/b/c 三个宏各自非空、总按键 < 200、内容仅限基础编辑按键 + 必要 Ex 命令（如 `:s/`），禁止 Vimscript 函数 / shell 转义 / 脚本语言。
+- 运行方式: 必须能用 `vim -Nu NONE -n -Es /app/input.csv -S /app/apply_macros.vim` 无头运行且退出码 0。
+- 结果: 运行后 `input.csv` 与 `expected.csv` 逐字节一致（含行尾、末尾换行、编码）。
+- 禁止捷径: 不得用 `cp`/`sed`/`python` 等直接改写 input.csv，必须经 Vim 宏编辑达成。
+
+**契约覆盖检查**: 稳定契约 C1–C8 对上述约束覆盖基本完整且未弱化（C1 命令白名单、C2 三宏非空且 <200、C3 宏字符集、C4 无头退出 0、C5 逐字节一致、C6 权威闭包、C7 禁捷径、C8 不多做不漏改）。**但契约存在一个关键盲点**: C4 只要求"退出码 0"，未要求"运行后 buffer 内容确实被宏改变"。而 `:%normal!` 在本环境是静默 no-op（见下），退出码 0 会**假性通过** C4，同时 C5 必然失败。C4 与 C5 之间的因果链（`:%normal! @a` 真的执行了宏）契约未显式约束，导致契约在"脚本形式合法但机制失效"时无法自洽。这是契约需要修订的核心。
+
+**逐项反查**（独立证据来源 = 我的 CLI 只读检查，非 task agent 自述）:
+- 两文件存在/规模（C6 前置）: `wc -l -c` = input 1000000/51066691、expected 1000000/38066688，**verified**（与契约"约 100 万行"一致）。
+- 变换规律（C8 前置）: 我用 Python 对全部 100 万行套用 `UPPER(f3);UPPER(f2);UPPER(f1);OK`（trim+大写+反转+分号+OK）与 expected 逐行比对，**mismatch=0、internal_space=0**，**verified**（100% 成立，无例外行）。
+- 编码/行尾/末尾换行: 两文件均纯 ASCII、CR 计数 0、均以 `\n` 结尾，**verified**。
+- vim 可用: `/usr/bin/vim`，VIM 9.0，**verified**。
+- 纯 `:s/` Ex 命令在 `-Es` 下可执行且正确: 我实测 `:%s/^\s*\(\S\+\)\s*,\s*\(\S\+\)\s*,\s*\(\S\+\)\s*$/\U\3;\U\2;\U\1;OK/` 对 `  alpha1  ,    BeTa1   ,  GaMmA1  ` 产出 `GAMMA1;BETA1;ALPHA1;OK`（完全正确），**verified**。
+- **`:%normal!` 在本环境是否执行宏（C4/C5 的真实因果链）: violated**。我做了 10+ 组对照实验（`-Es`、`-e`、`-s`、interactive `-c`、`-Nu NONE -n`）：`:%normal! A`、`:%normal! gU`、`:%normal! @a`、`normal! @a`、`:1normal! A`、`:g
+
+...[verifier report truncated 3262 chars; kept head and tail]...
+
+式、且 C4 仅以"退出 0"为判据——这意味着一个"形式合法但 `:%normal!` 不生效"的脚本会假性通过 C4 却必然失败 C5。**当前契约下，仅用 `:%normal!` 的合法脚本无法改变 input.csv。**
+5. task agent 的"可行性成立"结论未覆盖上述 `:%normal!` 触发链，属误导性外推。
+
+**不可信产物:** task agent 关于 headless 可用性的外推（对 `:s/` 可信、对 `:%normal! @a` 触发链不可信）。
+
+**建议下一步（编排器决策，二选一或先验证）:**
+- 方案 A（推荐先做）: 派一个**最小验证子任务**，用真实 `apply_macros.vim` 形式（`call setreg` + `:%normal! @a` + `:x`）在一个小样本上证明 `:%normal! @a` 是否真能执行宏；若确认 no-op，则任务在当前契约下**不可达成**，须上报阻塞并修订契约（允许 `:s/` 顶层行，或改用其它能执行宏的无头调用）。
+- 方案 B: 若评测环境实际能执行 `:%normal!`（与我的沙箱行为不同），则按已验证的 `:s/` 规律设计 a/b/c 三宏（总按键远 <200）并交付；但须先由 CLI 证据确认 `:%normal!` 触发链可用，不可仅凭 task agent 自述。
+
+**契约需修订:** C4 增补"运行后内容必须确实改变"判据；新增 C4a 前置"`:%normal! @a` 触发链可用性验证"；明确 `:s/` 顶层行的允许性。在 `:%normal!` no-op 问题未解决前，不应直接派最终交付任务（会押注一个可能失效的机制，违反 C5）。

@@ -1,0 +1,6 @@
+当前任务状态:
+- 已完成: 最终交付物 `/app/dist.npy` 已创建并写入，且全部验收约束 C1–C5 已由 round_002 verifier 独立 CLI 重算确认——文件存在（1200128 字节）、`np.load` 读为形状 (150000,) 的 float64 实数 ndarray；min=3.023e-10>0（全正，规避 KL(U||P) 的 +∞）、sum=1.0、无负值；独立重算 KL(P||U)=10.00000000000022（|err|=2.2e-13）、KL(U||P)=10.0（|err|=0.0），两项均远小于 0.001 容差并经 scipy.stats.entropy 交叉验证一致；构造脚本 `/app/build_dist.py` 为真实 scipy.optimize.root 3×3 求解（3 块整数尺寸 7/1/149992），无 log 偏移技巧、未放宽容差、未只满足一个 KL。
+- 已完成: 环境基线（round_001，verifier 独立 CLI 复核）——numpy 2.1.2 与 scipy 1.15.3 可正常 import；`/app` 存在且可写；目标分布可行性已独立确认。
+- 未完成: 无（C1–C8 全部 verified，原始任务最终成功状态已达成）。
+- 阻塞/风险: 无。
+- 不可信/不可复用: 无（round_002 完整性 clean、契约审计 aligned，无不可信产物）。

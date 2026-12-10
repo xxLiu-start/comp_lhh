@@ -1,0 +1,11 @@
+当前任务状态:
+
+- 已完成:
+  - 环境探测（round_002，状态 complete / 完整性 clean / 契约审计 aligned）确认以下事实：Nginx 未安装（`which nginx` 失败、`nginx -v` command not found、无 nginx 进程）；包管理器为 apt（Debian 12 bookworm）；当前为 root（EUID=0，无需 sudo，sudo 命令不存在）；`/etc/nginx`、`/etc/nginx/nginx.conf`、`/etc/nginx/conf.d`、`/etc/nginx/sites-enabled`、`/var/www`、`/var/www/html`、`/var/log/nginx` 全部不存在；端口 8080 空闲（/proc/net/tcp 无 1F90）；`ss`/`netstat` 不可用，后续端口/运行检查须用 /proc/net/tcp（LISTEN state 0A）+ 进程检查。
+- 未完成（全部待验证，尚无部署证据）: 安装 Nginx；`/etc/nginx/nginx.conf` 落位自定义 log_format（C9）与 limit_req_zone 10m（C4）；`/etc/nginx/conf.d/benchmark-site.conf` 承载 server 块（listen 8080、root /var/www/html、access_log、error_log、limit_req burst=10、error_page 404 → /404.html）（C1/C2/C3/C4/C5/C6）；移除 `/etc/nginx/sites-enabled/default`（C7，安装后须先确认 Debian 是否创建）；`/var/www/html` 存在且 index.html 内容为 "Welcome to the benchmark webserver"（C8）；404.html 内容为 "Page not found - Please check your URL"（C5）；nginx -t 通过（C10）；服务启动且 localhost:8080 可达（200 body 正确 / 404 body 正确）（C10）；benchmark-access.log 真实日志行含 $time_local、$request_method、$status、双引号包裹的 "$http_user_agent"（C2）；benchmark-error.log 存在（C3）；展示访问日志路径（C11）。
+- 阻塞/风险:
+  - 隐性前提（round_002 缺口）：安装后必须实际核对 nginx.conf 是否 `include /etc/nginx/conf.d/*.conf`，否则 benchmark-site.conf 不生效（C1/C6 前提）——待验证。
+  - C7：`sites-enabled/default` 因目录当前不存在，安装 nginx 后需确认 Debian 是否会创建它再执行移除——待验证。
+  - C2：双引号 UA 须以真实日志行验证，不能只看配置——待验证。
+  - 工具约束：`ss`/`netstat` 不可用，运行/端口检查须沿用 /proc/net/tcp + 进程检查。
+- 不可信/不可复用: 无。

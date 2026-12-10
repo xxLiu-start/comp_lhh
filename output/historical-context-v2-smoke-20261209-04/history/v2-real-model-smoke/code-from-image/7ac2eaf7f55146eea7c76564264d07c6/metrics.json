@@ -1,0 +1,197 @@
+{
+  "records": [
+    {
+      "kind": "graph_maintenance",
+      "estimated_input_tokens": 1442,
+      "estimated_output_tokens": 11,
+      "provider_usage": {
+        "input_tokens": 2387,
+        "output_tokens": 9,
+        "total_tokens": 2396
+      },
+      "elapsed_seconds": 77.28505695983768,
+      "purpose": "maintain_graph"
+    },
+    {
+      "kind": "construction",
+      "nodes_created": 0,
+      "nodes_validated": 0,
+      "nodes_rejected": 0,
+      "relations_created": 0,
+      "relations_validated": 0,
+      "evidence_coverage": null,
+      "node_reliability_distribution": {
+        "claimed": 0,
+        "verified": 0,
+        "disputed": 0,
+        "unknown": 0,
+        "invalid": 0
+      }
+    },
+    {
+      "kind": "graph_maintenance",
+      "estimated_input_tokens": 1463,
+      "estimated_output_tokens": 882,
+      "provider_usage": {
+        "input_tokens": 2420,
+        "output_tokens": 762,
+        "total_tokens": 3182
+      },
+      "elapsed_seconds": 83.48837677948177,
+      "purpose": "maintain_graph"
+    },
+    {
+      "kind": "construction_rejected",
+      "nodes_rejected": 1,
+      "nodes_rejected_unknown": false,
+      "relations_rejected": 0
+    },
+    {
+      "kind": "graph_maintenance",
+      "estimated_input_tokens": 2517,
+      "estimated_output_tokens": 768,
+      "provider_usage": {
+        "input_tokens": 3326,
+        "output_tokens": 637,
+        "total_tokens": 3963
+      },
+      "elapsed_seconds": 70.6271254522726,
+      "purpose": "repair_graph_operations"
+    },
+    {
+      "kind": "construction_rejected",
+      "nodes_rejected": 1,
+      "nodes_rejected_unknown": false,
+      "relations_rejected": 0
+    },
+    {
+      "kind": "construction_failure",
+      "role": "auditor",
+      "round_id": "round_001",
+      "error": "independent evidence must be an auditor source span",
+      "canonical_commit_succeeded": false
+    },
+    {
+      "kind": "maintenance_failure",
+      "role": "auditor",
+      "round_id": "round_001",
+      "error": "independent evidence must be an auditor source span"
+    },
+    {
+      "kind": "graph_maintenance",
+      "estimated_input_tokens": 1463,
+      "estimated_output_tokens": 813,
+      "provider_usage": {
+        "input_tokens": 2420,
+        "output_tokens": 701,
+        "total_tokens": 3121
+      },
+      "elapsed_seconds": 79.50358659774065,
+      "purpose": "maintain_graph"
+    },
+    {
+      "kind": "construction_rejected",
+      "nodes_rejected": 1,
+      "nodes_rejected_unknown": false,
+      "relations_rejected": 0
+    },
+    {
+      "kind": "graph_maintenance",
+      "estimated_input_tokens": 2343,
+      "estimated_output_tokens": 742,
+      "provider_usage": {
+        "input_tokens": 3116,
+        "output_tokens": 612,
+        "total_tokens": 3728
+      },
+      "elapsed_seconds": 80.97779122833163,
+      "purpose": "repair_graph_operations"
+    },
+    {
+      "kind": "construction_rejected",
+      "nodes_rejected": 1,
+      "nodes_rejected_unknown": false,
+      "relations_rejected": 0
+    },
+    {
+      "kind": "retrieval_failure",
+      "role": "auditor",
+      "round_id": "round_002",
+      "error": "no available primary historical source; use exact original prompt",
+      "fallback": "original_history",
+      "original_history_tokens": 0,
+      "injected_history_tokens": 0
+    },
+    {
+      "kind": "prompt_equivalence",
+      "role": "auditor",
+      "round_id": "round_002",
+      "prompt_hash": "26b999fe0da8e4b82672627e0a62f38a231b52cf8abc6af65bebea97a0a090d5",
+      "original_prompt_hash": "26b999fe0da8e4b82672627e0a62f38a231b52cf8abc6af65bebea97a0a090d5",
+      "exact_original_prompt": true,
+      "auditor_executor_report_chars": null
+    },
+    {
+      "kind": "retrieval_failure",
+      "role": "manager",
+      "round_id": "round_002",
+      "error": "no available primary historical source; use exact original prompt",
+      "fallback": "original_history",
+      "original_history_tokens": 0,
+      "injected_history_tokens": 0
+    },
+    {
+      "kind": "prompt_equivalence",
+      "role": "manager",
+      "round_id": "round_002",
+      "prompt_hash": "ec16282843b3e42e72241a0581454a5e7042b6521b74483a929a2b66b08b1929",
+      "original_prompt_hash": "ec16282843b3e42e72241a0581454a5e7042b6521b74483a929a2b66b08b1929",
+      "exact_original_prompt": true,
+      "auditor_executor_report_chars": null
+    }
+  ],
+  "costs": {
+    "graph_maintenance_tokens": 16390,
+    "graph_retrieval_tokens": 0,
+    "graph_utility_tokens": 0,
+    "graph_total_tokens": 16390,
+    "agent_tokens": 0,
+    "total_tokens": 16390,
+    "graph_provider_tokens_known": 16390,
+    "graph_unknown_usage_calls": 0,
+    "graph_estimated_tokens": 12444
+  },
+  "research": {
+    "construction": {
+      "nodes_created": 0,
+      "nodes_validated": 0,
+      "nodes_rejected": 4,
+      "relations_created": 0,
+      "relations_validated": 0
+    },
+    "active_retrieval": {
+      "retrieval_sessions": 0,
+      "retrieval_rounds": 0,
+      "graph_tool_calls": 0
+    },
+    "retrieval_fallback_count": 2,
+    "utility_observations": 0,
+    "context_quality_observed": false,
+    "useful_context_tokens": null,
+    "redundant_context_tokens": null
+  },
+  "by_kind": {
+    "graph_maintenance": {
+      "estimated_input_tokens": 9228,
+      "estimated_output_tokens": 3216,
+      "elapsed_seconds": 391.8819370176643,
+      "provider_tokens_known": 16390,
+      "calls": 5
+    }
+  },
+  "estimated_total_input_tokens": 9228,
+  "estimated_total_tokens": 12444,
+  "provider_total_tokens_known": 16390,
+  "provider_usage_complete": true,
+  "provider_total_tokens": 16390
+}

@@ -1,4 +1,5 @@
 from copy import deepcopy
+from dataclasses import asdict
 import asyncio
 import importlib
 import json
@@ -45,6 +46,24 @@ def test_task_list_rejects_duplicates_and_missing_dataset(tmp_path):
         read_tasks(path)
     with pytest.raises(ValueError, match="missing"):
         configure_graph({"agents": [{}]}, tasks=["missing"], dataset=tmp_path, concurrency=2, history=HistoricalContextConfig(enabled=True))
+
+
+def test_graph_timeout_overrides_leave_original_role_budgets_untouched(tmp_path,monkeypatch,capsys):
+    from types import SimpleNamespace
+    from lh_harness.historical_context import evaluate
+    (tmp_path/'hash').mkdir();(tmp_path/'hash/task.toml').write_text('version="1.0"')
+    tasks=tmp_path/'tasks.txt';tasks.write_text('hash\n')
+    original={'agents':[{'model_name':'configured-model','kwargs':{'max_total_seconds':900,'executor_timeout':120}}]}
+    helpers=SimpleNamespace(resolved_config=lambda *args:deepcopy(original))
+    monkeypatch.setattr(evaluate,'load_baseline',lambda *args:(tmp_path,helpers))
+    arguments=['--dry-run','--tasks-dir',str(tmp_path),'--task-file',str(tasks),'--history-retrieval-timeout','900','--history-maintenance-timeout','180']
+    assert evaluate.main(arguments)==0
+    plan=json.loads(capsys.readouterr().out);kwargs=plan['config']['agents'][0]['kwargs']
+    assert {k:kwargs[k] for k in original['agents'][0]['kwargs']}==original['agents'][0]['kwargs']
+    assert kwargs['historical_context_options']['active_timeout_seconds']==900
+    assert kwargs['historical_context_options']['retrieval_timeout_seconds']==900
+    assert kwargs['historical_context_options']['maintenance_timeout_seconds']==180
+    assert evaluate.main([*arguments,'--history-retrieval-timeout','0'])==2
 
 
 @pytest.mark.parametrize('docker_error', [
@@ -103,9 +122,11 @@ class MockGraphLLM:
 class Role:
     def __init__(self, outputs):
         self.outputs, self.prompts = list(outputs), []
+        self.budgets=[]
 
     async def run_episode(self, prompt, env, budget):
         self.prompts.append(prompt)
+        self.budgets.append(asdict(budget))
         return EpisodeResult(status="done", actions_log=self.outputs.pop(0))
 
 
@@ -142,6 +163,7 @@ async def test_legacy_tb_graph_on_off_preserves_prompts_and_scoring_gate(tmp_pat
     on, on_manager, on_executor, on_auditor, graph = await execute(True)
     assert off["completion_satisfied"] and on["completion_satisfied"]
     assert off_executor.prompts == on_executor.prompts
+    assert off_manager.budgets==on_manager.budgets and off_executor.budgets==on_executor.budgets and off_auditor.budgets==on_auditor.budgets
     assert "A002" in on_manager.prompts[2] and "A001" not in on_manager.prompts[2]
     assert "--- Round 1 verifier report ---" in off_manager.prompts[2]
     assert "--- Round 1 verifier report ---" not in on_manager.prompts[2]
@@ -158,6 +180,38 @@ def test_legacy_full_trace_and_protocol_adaptation(tmp_path, tb):
     result = EpisodeResult(status="done", actions_log="truncated", metadata={"claude_stream_path": str(stream)})
     assert bridge.full_result(result).actions_log == "complete trace\n"
     assert result.actions_log == "truncated"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('version',['v1','v2'])
+@pytest.mark.parametrize('retrieval_enabled',[False,True])
+async def test_tb_prompt_equivalence_on_failure_and_same_long_executor_cap(tmp_path,tb,version,retrieval_enabled):
+    _, prompts, types, bridge=tb
+    async def failure(*args,**kwargs): raise ValueError('retrieval unavailable')
+    graph=HistoricalContextGraph(config=HistoricalContextConfig(enabled=True,version=version,root=str(tmp_path),retrieval=retrieval_enabled),benchmark='prompt',task_id='task',run_id='run',llm=failure)
+    from lh_harness.historical_context.schema import ContextNode
+    for source,key,kind,applicable in [('executor','E001','execution_context','auditor'),('auditor','A001','audit_context','manager')]:
+        raw=graph.store.archive.save('round_001',source+'_output.md','Historical hash evidence.\n')
+        ref=graph.store.archive.reference(raw,key,1,1)
+        graph.store.commit([ContextNode(key,kind,{'role':source,'round_id':'round_001','report_id':raw},
+            {'title':'hash','summary':'Historical hash evidence.','search_description':'hash'},
+            {'reliability':'claimed','validity':'active','applicable_roles':[applicable]},raw_refs=[ref]).to_dict()],[])
+    hook=bridge.TBHistoricalContextBridge(graph,None)
+    cfg=types.HarnessConfig(verifier_task_output_chars=100)
+    output='Executor report begin.'+'x'*5000+'Executor report end.'
+    args=dict(task='original task',rounds=[],round_index=2,plan_text='current plan',task_output=output,next_step='cli',task_state='state',task_contract='contract',related_verifier_reports='prior report',config=cfg,env=None,budget=None)
+    original=prompts.build_role_verifier_prompt(**{k:args[k] for k in ['task','rounds','plan_text','task_output','next_step','task_state','task_contract','related_verifier_reports']},max_task_output_chars=100,prompt_variant=cfg.role_prompt_variant)
+    actual=await hook.auditor_prompt(**args)
+    assert actual==original and output not in actual
+    assert prompts._clip_preserve(output,100) in actual
+    manager_args=dict(task='original task',rounds=[],round_index=2,task_state='state',task_contract='contract',max_history_chars=cfg.role_history_chars,prompt_variant=cfg.role_prompt_variant)
+    baseline=prompts.build_role_orchestrator_prompt(**manager_args)
+    actual=await hook.manager_prompt(original=baseline,**{k:manager_args[k] for k in ['task','rounds','round_index','task_state','task_contract']},config=cfg,env=None,budget=None)
+    assert actual==baseline
+    if retrieval_enabled:
+        prompt_records=[r for r in graph.metrics.records if r['kind']=='prompt_equivalence']
+        assert all(r['prompt_hash']==r['original_prompt_hash'] for r in prompt_records)
+        assert next(r for r in prompt_records if r['role']=='auditor')['auditor_executor_report_chars']==len(prompts._clip_preserve(output,100))
 
 
 def test_disabled_config_keeps_original_roles_without_graph_storage(tmp_path):

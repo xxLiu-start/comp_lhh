@@ -1,0 +1,73 @@
+{
+  "real_model": true,
+  "benchmark_executed": false,
+  "benchmark_reward": null,
+  "model": "/data0/liuxule/project/models/Qwen3.8-27B",
+  "sampling": {
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "top_k": 20,
+    "thinking": {
+      "type": "disabled"
+    },
+    "chat_template_kwargs": {
+      "enable_thinking": false
+    },
+    "max_tokens": 2048
+  },
+  "source_report": "runtime/historical_context/terminal-bench-2.0-inspect/code-from-image/a724cbed-d087-47de-a834-4e5a8290fc4d/raw/round_001/executor_output.md",
+  "source_report_sha256": "59169f83af8b659bf1d9e7314d48ec4ba5a01839988972784ed879320c2b37c3",
+  "task_id": "code-from-image",
+  "report_lines": [
+    30,
+    34
+  ],
+  "audit_lines": [
+    24,
+    24
+  ],
+  "nodes": 4,
+  "relations": 3,
+  "graph_root": "/data0/liuxule/project/LHH/llh/LongHorizon-Harness/output/historical-context-v2-smoke-20261209-05/history/v2-real-model-smoke/code-from-image/d4bce193a31a4a73aeeca3719aaeb1ce",
+  "injected_nodes": {},
+  "actual_provider_costs": {
+    "graph_maintenance_tokens": 6314,
+    "graph_retrieval_tokens": 1949,
+    "graph_utility_tokens": 0,
+    "graph_total_tokens": 8263,
+    "agent_tokens": 0,
+    "total_tokens": 8263,
+    "graph_provider_tokens_known": 8263,
+    "graph_unknown_usage_calls": 0,
+    "graph_estimated_tokens": 5113
+  },
+  "failure_records": [
+    {
+      "kind": "retrieval_failure",
+      "role": "auditor",
+      "round_id": "round_002",
+      "error": "no available primary historical source; use exact original prompt",
+      "fallback": "original_history",
+      "original_history_tokens": 0,
+      "injected_history_tokens": 0
+    },
+    {
+      "kind": "active_retrieval_failure",
+      "role": "manager",
+      "round_id": "round_002",
+      "elapsed_seconds": 75.1073637008667,
+      "error": "JSONDecodeError",
+      "retrieval_fallback_count": 1,
+      "status": "failed"
+    },
+    {
+      "kind": "retrieval_failure",
+      "role": "manager",
+      "round_id": "round_002",
+      "error": "Expecting value: line 1 column 1 (char 0)",
+      "fallback": "original_history",
+      "original_history_tokens": 0,
+      "injected_history_tokens": 0
+    }
+  ]
+}

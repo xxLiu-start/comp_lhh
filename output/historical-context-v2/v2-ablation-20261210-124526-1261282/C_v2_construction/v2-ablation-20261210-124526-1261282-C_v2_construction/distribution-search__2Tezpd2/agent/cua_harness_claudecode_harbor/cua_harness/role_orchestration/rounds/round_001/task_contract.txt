@@ -1,0 +1,21 @@
+任务契约:
+- 目标解释校准: 原始任务要求在词表大小 150,000 上构造一个有效概率分布 P，使得 KL(P||U)=10.0 且 KL(U||P)=10.0，两者容差均为 0.001（|KL-10.0| ≤ 0.001），其中 U 为均匀分布；并将该分布以 NumPy 数组形式精确保存到 `/app/dist.npy`。这是单目标交付：一个同时满足两个 KL 等式的有效分布文件。
+- 已验证环境事实: 无（尚无 verifier round 或真实环境证据）。
+- 待验证假设: `/app` 目录存在且可写；numpy 与 scipy 已安装且可 import；`/app/dist.npy` 当前不存在或为旧内容（需覆盖）；均匀分布 U(i)=1/150000 的定义与任务一致。
+- 最终成功状态: `/app/dist.npy` 存在，加载后为形状 (150000,) 的实数数组，全部元素 ≥0 且和为 1（有效概率分布），且以 U=uniform(1/150000) 计算得 |KL(P||U)-10.0| ≤ 0.001 且 |KL(U||P)-10.0| ≤ 0.001。
+- 验收约束:
+  - C1 [blocking] 交付物路径与格式: 原题依据="Save the results in the exact file: /app/dist.npy: NumPy array"; 必须成立=文件精确位于 `/app/dist.npy` 且可被 `np.load` 读为 NumPy 数组; 验证方式=CLI 检查文件存在并 `np.load` 成功; 阻断条件=路径不同、非 .npy、或无法加载。
+  - C2 [blocking] 词表大小: 原题依据="the vocabulary size is 150,000"; 必须成立=数组长度为 150000; 验证方式=检查 `arr.shape == (150000,)`（或元素数=150000）; 阻断条件=长度不等于 150000。
+  - C3 [blocking] 有效概率分布: 原题依据="the distribution should be a valid probability distribution"; 必须成立=所有元素 ≥0 且 sum 等于 1（数值容差内）; 验证方式=CLI 检查 `min>=0` 且 `abs(sum-1)` 极小; 阻断条件=出现负值或和不为 1。
+  - C4 [blocking] Forward KL 精度: 原题依据="forward KL divergence KL(P||U) is 10.0, tolerance 0.001"; 必须成立=|KL(P||U)-10.0| ≤ 0.001，其中 KL(P||U)=Σ P·log(P/U); 验证方式=CLI 用 numpy 独立重算; 阻断条件=超出容差。
+  - C5 [blocking] Backward KL 精度: 原题依据="backward KL divergence KL(U||P) is 10.0, tolerance 0.001"; 必须成立=|KL(U||P)-10.0| ≤ 0.001，其中 KL(U||P)=Σ U·log(U/P); 验证方式=CLI 用 numpy 独立重算; 阻断条件=超出容差。注意 KL(U||P) 对 P 中零元素敏感，P 中零元素会使该项为 +∞，因此分布不得含零（或零的处理必须使 KL(U||P) 有限且达标）。
+  - C6 [blocking] 权威输入闭包: 原题依据="We provide numpy and scipy"; 必须成立=计算基于任务给定的定义（U 为 150000 维均匀分布，KL 定义如题）; 验证方式=重算所用公式与题面一致; 阻断条件=使用不同 U 或不同 KL 定义导致数值不具可比性。
+  - C7 [blocking] 禁止捷径/污染: 原题依据=精确文件与精确数值要求; 必须成立=不得通过修改验证公式、放宽容差、只满足其中一个 KL、或写入非概率数组来"通过"; 验证方式=verifier 独立重算两项 KL 与有效性; 阻断条件=任一被篡改。
+  - C8 [blocking] 不遗漏/不多做: 原题依据=单一交付物; 必须成立=仅要求 `/app/dist.npy` 一个文件满足全部性质，不要求额外产物; 验证方式=检查该文件即足够; 阻断条件=核心文件缺失。
+- 状态载体: `/app/dist.npy`（NumPy 数组，形状 (150000,)）。
+- 权威输入闭包: 词表大小 150000；U(i)=1/150000；KL(P||U) 与 KL(U||P) 的题面定义；目标值 10.0 与容差 0.001；numpy/scipy 可用。
+- 状态产生流程: 由 CLI task agent 编写并运行 Python 脚本，在 150000 维上求解/构造满足两 KL 等式的有效分布，写入 `/app/dist.npy`；随后由 verifier 用独立 numpy 重算验证。
+- 提交/持久化边界: 持久化终点为 `/app/dist.npy` 文件本身；不要求 git 提交、不要求额外目录或副本；文件内容即为最终交付。
+- 候选选择与污染边界: 只评估写入 `/app/dist.npy` 的分布；不得以临时文件、stdout 打印或修改验证器来替代；分布必须同时满足 C3/C4/C5，缺一不可。
+- 可接受证据: verifier 用 numpy 从 `/app/dist.npy` 独立加载并重算 shape、min、sum、KL(P||U)、KL(U||P)，全部落在 C1–C5 约束内。
+- 不可接受捷径: 只满足一个 KL；把容差改大；写入非归一化或非负数组；用 log 的常数偏移技巧使两个 KL 形式上相等但实际偏离 10.0；在 P 含零时忽略 KL(U||P) 的 +∞ 项。

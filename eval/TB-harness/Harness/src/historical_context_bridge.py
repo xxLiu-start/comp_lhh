@@ -7,8 +7,9 @@ from pathlib import Path
 
 from lh_harness.historical_context.context_manager import HistoricalContextGraph
 from lh_harness.types import ManagedRound
+from lh_harness.historical_context.timing import graph_work
 from role_prompts import (build_role_orchestrator_prompt, build_role_verifier_prompt,
-                          format_verified_intermediate_context)
+                          format_verified_intermediate_context, _clip_preserve)
 from verifier_agent import parse_verify_report
 
 
@@ -52,6 +53,11 @@ class TBHistoricalContextBridge:
         self.graph, self.graph_agent = graph, graph_agent
         self.exclude_graph_time = False
 
+    @property
+    def execution_clock(self):
+        return self.graph.execution_clock
+
+    @graph_work('retrieval')
     async def manager_prompt(self, *, original, task, rounds, round_index, task_state, task_contract, config, env, budget):
         if not self.graph.role_enabled("manager"):
             return original
@@ -69,34 +75,48 @@ class TBHistoricalContextBridge:
         mandatory = build_role_orchestrator_prompt(**arguments, historical_context="", latest_audit_gate=gate)
         original_history = format_verified_intermediate_context(rounds, max_chars=config.role_history_chars)
         query_context = json.dumps(dict(task=task, task_state=task_state, task_contract=task_contract), ensure_ascii=False) + gate
+        renderer = lambda history: build_role_orchestrator_prompt(**arguments, historical_context=history, latest_audit_gate=gate)
         selected = await self.graph.choose("manager", mandatory, original_history, f"round_{round_index:03d}",
-            normalized_rounds(rounds), self.graph_agent, env, budget, query_context=query_context)
+            normalized_rounds(rounds), self.graph_agent, env, budget, query_context=query_context, render_prompt=renderer)
         if selected is None:
+            self.graph.record_assembly('manager', f'round_{round_index:03d}', original, original)
             return original
-        return build_role_orchestrator_prompt(**arguments, historical_context=selected, latest_audit_gate=gate)
+        prompt = renderer(selected)
+        self.graph.record_assembly('manager', f'round_{round_index:03d}', prompt, original)
+        return prompt
 
+    @graph_work('retrieval')
     async def auditor_prompt(self, *, task, rounds, round_index, plan_text, task_output, next_step, task_state,
                              task_contract, related_verifier_reports, config, env, budget):
         arguments = dict(task=task, rounds=rounds, plan_text=plan_text, task_output=task_output, next_step=next_step,
             task_state=task_state, task_contract=task_contract, prompt_variant=config.role_prompt_variant,
-            max_task_output_chars=max(config.verifier_task_output_chars, len(task_output)))
+            max_task_output_chars=config.verifier_task_output_chars)
         original = build_role_verifier_prompt(**arguments, related_verifier_reports=related_verifier_reports)
         if not self.graph.role_enabled("auditor"):
             return original
         mandatory = build_role_verifier_prompt(**arguments, related_verifier_reports="")
-        query_context = json.dumps({k: arguments[k] for k in ("task", "plan_text", "task_state", "task_contract", "task_output")}, ensure_ascii=False)
+        query_context = json.dumps({**{k:arguments[k] for k in ('task','plan_text','task_state','task_contract')},
+            'task_output':_clip_preserve(task_output.rstrip(),config.verifier_task_output_chars)},ensure_ascii=False)
         selected = await self.graph.choose("auditor", mandatory, related_verifier_reports, f"round_{round_index:03d}",
-            normalized_rounds(rounds), self.graph_agent, env, budget, query_context=query_context)
+            normalized_rounds(rounds), self.graph_agent, env, budget, query_context=query_context,
+            render_prompt=lambda history: mandatory + ('\n\n' + history if history else ''))
+        chars = len(_clip_preserve(task_output.rstrip(), config.verifier_task_output_chars))
         if selected is None:
+            self.graph.record_assembly('auditor', f'round_{round_index:03d}', original, original, executor_report_chars=chars)
             return original
-        return mandatory + ("\n\n" + selected if selected else "")
+        prompt = mandatory + ("\n\n" + selected if selected else "")
+        self.graph.record_assembly('auditor', f'round_{round_index:03d}', prompt, original, executor_report_chars=chars)
+        return prompt
 
+    @graph_work('maintenance')
     async def record(self, role, round_index, prompt, output, result, env, budget, *, original_only=False):
         result = full_result(result)
         self.graph.record_episode(role, prompt, result)
         await self.graph.archive(role, f"round_{round_index:03d}", output, result, self.graph_agent, env, budget,
             archive_name="auditor_original_output.md" if original_only else None, extract=not original_only)
 
+    @graph_work('maintenance')
     async def audit_report(self, round_index, report, result, env, budget):
         await self.graph.archive("auditor", f"round_{round_index:03d}", report, full_result(result), self.graph_agent, env, budget,
             extraction_raw_file=f"raw/round_{round_index:03d}/auditor_original_output.md")
+        await self.graph.audit_utilities(self.graph_agent,env,budget)

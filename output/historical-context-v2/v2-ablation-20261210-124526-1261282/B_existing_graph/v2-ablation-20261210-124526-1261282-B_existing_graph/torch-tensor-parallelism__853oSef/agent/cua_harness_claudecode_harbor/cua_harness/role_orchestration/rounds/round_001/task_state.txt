@@ -1,0 +1,10 @@
+当前任务状态:
+
+- 已完成: 无（第一轮，尚无 verifier 证据）。
+- 未完成:
+  - 交付物 `/app/parallel_linear.py` 尚未创建（待验证）。
+  - `ColumnParallelLinear` 与 `RowParallelLinear` 两个类尚未实现（待验证）。
+  - 权重/偏置的分片逻辑、前向输出（all_gather / all_reduce 语义）、梯度正确性均未验证（待验证）。
+- 阻塞/风险:
+  - 运行环境是否具备 PyTorch 及 `torch.distributed` 可用、测试如何拉起多进程（world_size=1/2/4）尚不清楚（待验证）。
+- 不可信/不可复用: 无。

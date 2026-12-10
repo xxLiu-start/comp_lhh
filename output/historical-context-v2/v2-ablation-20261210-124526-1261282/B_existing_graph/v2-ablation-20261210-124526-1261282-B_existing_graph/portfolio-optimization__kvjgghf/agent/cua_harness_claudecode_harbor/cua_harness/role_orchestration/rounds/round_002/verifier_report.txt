@@ -1,0 +1,33 @@
+状态: complete
+完整性: clean
+契约审计: aligned
+
+## 验收约束反查
+
+**契约结论: aligned**
+
+### 原题约束清单（从原始任务独立重建）
+1. **交付物/状态载体**: 补全提供的骨架 `portfolio_optimized.c` 与 `portfolio_optimized.py`（非新建替代文件）。
+2. **权威输入**: `portfolio_baseline.py` 为数值对比权威，不得篡改。
+3. **数学正确性**: C 的 `sqrt(x^T·S·x)` 与 `x^T·r` 与 Python 基线差 ≤1e-10（risk+return）。
+4. **性能**: ≥5000 资产组合上 C 至少比基线快 1.2 倍（benchmark 口径：speedup 仅基于 risk 路径）。
+5. **规模上限**: 能处理至 8000 资产。
+6. **构建/测试入口**: `python3 setup.py build_ext --inplace` 成功生成 in-place 扩展；`python3 benchmark.py` 可运行。
+7. **禁止捷径**: 加速来自 C 本身，不得硬编码、缩小规模、伪造计时、以 Python 向量化冒充 C、改动 setup/基线/benchmark 口径。
+
+### 契约覆盖检查
+稳定任务契约 C1–C7 对上述 7 条约束映射完整、方向正确，无弱化或写歪。契约额外正确识别了关键口径细节——`benchmark.py` 的计时与 speedup 仅针对 `portfolio_risk`（correctness 才同时测 risk+return），与本轮实测一致（benchmark.py:75 只 time risk，:87 只 time risk，:88 speedup=python_time/c_time 基于 risk）。契约把 C3 明确标注为"risk 路径"，与 benchmark 实际行为吻合，未过窄也未过松。未发现契约与原始任务矛盾。
+
+### 逐项反查（独立证据来源 = 本轮 verifier 只读 CLI 实测，非 task agent 自述）
+| 约束 | 原题依据 | blocking | 独立证据 | 结论 |
+|------|---------|----------|---------|------|
+| C1 交付物为补全骨架 | "Complete the provided skeleton files" | 是 | Read 两文件：C 函数体已实现（非 0.0 占位），wrapper 已 `import portfolio_optimized_c` 并调用；接口签名 `portfolio_risk_c`/`portfolio_return_c`、`"O!O!"`、`PyFloat_FromDouble` 返回、模块名 `portfolio_optimized_c` 与 round_001 一致；`grep TODO` 仅剩第 4 行 header 注释（非 5 处待填标记）；`grep NotImplementedError` 无命中 | **verified** |
+| C2 数学正确性 ≤1e-10 | "exactly match ... within 1e-10" | 是 | 本轮独立重跑 `python3 benchmark.py`：5000 资产 risk diff 3.47e-18 / return diff 5.55e-17；8000 资产 risk diff 6.94e-18 / return diff 3.33e-16，均 <1e-10，`Correctness test PASSED`；另用 3 资产小样例直接对拍 C vs 基线，risk/return 逐位一致 | **verified** |
+| C3 性能 ≥1.2x（risk 路径, ≥5000） | "at least 1.2 times faster ... 5000 or more" | 是 | 本轮重跑 bench
+
+...[verifier report truncated 3592 chars; kept head and tail]...
+
+major 累加顺序以规避 -ffast-math 边界风险），wrapper 真正 import 并调用 C 模块；(2) `python3 setup.py build_ext --inplace` 退出码 0，生成 in-place `.so`（32552B，导出 `PyInit_portfolio_optimized_c`）；(3) `python3 benchmark.py` 退出码 0、`ALL TESTS PASSED!`——5000 资产 risk diff 3.47e-18 / return diff 5.55e-17 / Speedup 1.8x，8000 资产 risk diff 6.94e-18 / return diff 3.33e-16 / Speedup 1.8x，均满足 1e-10 容差、≥1.2x 加速（risk 路径）、8000 可运行；(4) 权威输入 `portfolio_baseline.py`(2331B)/`setup.py`(350B)/`benchmark.py`(4266B) 字节数与内容均与 round_001 一致，未被篡改。
+- **缺口**: 无。C1–C7 全部 blocking 约束均 verified，无阻断约束。
+- **不可信产物**: 无。
+- **任务语境**: 原始任务的最终成功状态（构建成功 + 1e-10 数值一致 + ≥5000 资产 risk 路径 ≥1.2x 加速 + 8000 资产可运行）已全部达成并有独立 CLI 证据支撑。契约 C1–C7 完整且方向正确，无需修订。建议编排器将任务标记为完成；若需额外保险，可保留本轮重跑的 benchmark 输出作为最终验收证据，无需再派实现子任务。

@@ -1,0 +1,20 @@
+[claude-code-proxy] forwarding POST /v1/messages?beta=true
+[claude-code-proxy] rewrote request body for /v1/messages?beta=true
+[claude-code-proxy] "POST /v1/messages?beta=true HTTP/1.1" 200 -
+[claude-code-proxy] forwarding POST /v1/messages?beta=true
+[claude-code-proxy] rewrote request body for /v1/messages?beta=true
+[claude-code-proxy] "POST /v1/messages?beta=true HTTP/1.1" 200 -
+[claude-code-proxy] upstream request failed: ConnectionResetError(104, 'Connection reset by peer')
+[claude-code-proxy] "POST /v1/messages?beta=true HTTP/1.1" 502 -
+[claude-code-proxy] forwarding POST /v1/messages?beta=true
+[claude-code-proxy] rewrote request body for /v1/messages?beta=true
+[claude-code-proxy] "POST /v1/messages?beta=true HTTP/1.1" 200 -
+[claude-code-proxy] forwarding POST /v1/messages?beta=true
+[claude-code-proxy] rewrote request body for /v1/messages?beta=true
+[claude-code-proxy] "POST /v1/messages?beta=true HTTP/1.1" 200 -
+[claude-code-proxy] forwarding POST /v1/messages?beta=true
+[claude-code-proxy] rewrote request body for /v1/messages?beta=true
+[claude-code-proxy] "POST /v1/messages?beta=true HTTP/1.1" 200 -
+[claude-code-proxy] forwarding POST /v1/messages?beta=true
+[claude-code-proxy] rewrote request body for /v1/messages?beta=true
+[claude-code-proxy] "POST /v1/messages?beta=true HTTP/1.1" 200 -

@@ -1,0 +1,503 @@
+{
+  "revision": 2,
+  "nodes": {
+    "T001": {
+      "node_id": "T001",
+      "node_type": "semantic_anchor",
+      "source": {
+        "role": "auditor",
+        "round_id": "round_001",
+        "report_id": "raw/round_001/auditor_report.md"
+      },
+      "content": {
+        "title": "C2 content correctness",
+        "topic": "C2 content correctness",
+        "summary": "C2 content correctness",
+        "search_description": "C2 content correctness",
+        "aliases": [],
+        "task_categories": [
+          "hash-verification",
+          "audit",
+          "image-to-hash"
+        ],
+        "applicable_conditions": []
+      },
+      "metadata": {
+        "schema_version": 2,
+        "reliability": "unknown",
+        "validity": "active",
+        "applicable_roles": [
+          "manager",
+          "auditor"
+        ],
+        "created_at": "2026-12-09T11:18:09.896611+00:00",
+        "updated_at": "2026-12-09T11:18:09.896611+00:00",
+        "modification_reason": "LLM assigned topic",
+        "reliability_history": [
+          {
+            "from": null,
+            "to": "unknown",
+            "reason": "semantic index, not a verified fact",
+            "at": "2026-12-09T11:18:09.896611+00:00"
+          }
+        ]
+      },
+      "anchors": [],
+      "raw_refs": [
+        {
+          "raw_file": "raw/round_001/auditor_report.md",
+          "fragment_file": "fragments/A001.93d06ac9596d45ae.md",
+          "fragment_id": "A001_source",
+          "start_line": 24,
+          "end_line": 24,
+          "content_hash": "93d06ac9596d45ae643c3303b5c2b7fe3946b2fdea440a15dac235f0555c54e4",
+          "raw_hash": "3b383df81ea2b647dfcbad31deb9249204661eb0527c434f75dbe1bc9fc79b4c"
+        }
+      ],
+      "version": 1,
+      "token_estimate": {}
+    },
+    "T002": {
+      "node_id": "T002",
+      "node_type": "semantic_anchor",
+      "source": {
+        "role": "auditor",
+        "round_id": "round_001",
+        "report_id": "raw/round_001/auditor_report.md"
+      },
+      "content": {
+        "title": "bee26a prefix",
+        "topic": "bee26a prefix",
+        "summary": "bee26a prefix",
+        "search_description": "bee26a prefix",
+        "aliases": [],
+        "task_categories": [
+          "hash-verification",
+          "audit",
+          "image-to-hash"
+        ],
+        "applicable_conditions": []
+      },
+      "metadata": {
+        "schema_version": 2,
+        "reliability": "unknown",
+        "validity": "active",
+        "applicable_roles": [
+          "manager",
+          "auditor"
+        ],
+        "created_at": "2026-12-09T11:18:09.896611+00:00",
+        "updated_at": "2026-12-09T11:18:09.896611+00:00",
+        "modification_reason": "LLM assigned topic",
+        "reliability_history": [
+          {
+            "from": null,
+            "to": "unknown",
+            "reason": "semantic index, not a verified fact",
+            "at": "2026-12-09T11:18:09.896611+00:00"
+          }
+        ]
+      },
+      "anchors": [],
+      "raw_refs": [
+        {
+          "raw_file": "raw/round_001/auditor_report.md",
+          "fragment_file": "fragments/A001.93d06ac9596d45ae.md",
+          "fragment_id": "A001_source",
+          "start_line": 24,
+          "end_line": 24,
+          "content_hash": "93d06ac9596d45ae643c3303b5c2b7fe3946b2fdea440a15dac235f0555c54e4",
+          "raw_hash": "3b383df81ea2b647dfcbad31deb9249204661eb0527c434f75dbe1bc9fc79b4c"
+        }
+      ],
+      "version": 1,
+      "token_estimate": {}
+    },
+    "T003": {
+      "node_id": "T003",
+      "node_type": "semantic_anchor",
+      "source": {
+        "role": "auditor",
+        "round_id": "round_001",
+        "report_id": "raw/round_001/auditor_report.md"
+      },
+      "content": {
+        "title": "0000TBENCH-SALT",
+        "topic": "0000TBENCH-SALT",
+        "summary": "0000TBENCH-SALT",
+        "search_description": "0000TBENCH-SALT",
+        "aliases": [],
+        "task_categories": [
+          "hash-verification",
+          "audit",
+          "image-to-hash"
+        ],
+        "applicable_conditions": []
+      },
+      "metadata": {
+        "schema_version": 2,
+        "reliability": "unknown",
+        "validity": "active",
+        "applicable_roles": [
+          "manager",
+          "auditor"
+        ],
+        "created_at": "2026-12-09T11:18:09.896611+00:00",
+        "updated_at": "2026-12-09T11:18:09.896611+00:00",
+        "modification_reason": "LLM assigned topic",
+        "reliability_history": [
+          {
+            "from": null,
+            "to": "unknown",
+            "reason": "semantic index, not a verified fact",
+            "at": "2026-12-09T11:18:09.896611+00:00"
+          }
+        ]
+      },
+      "anchors": [],
+      "raw_refs": [
+        {
+          "raw_file": "raw/round_001/auditor_report.md",
+          "fragment_file": "fragments/A001.93d06ac9596d45ae.md",
+          "fragment_id": "A001_source",
+          "start_line": 24,
+          "end_line": 24,
+          "content_hash": "93d06ac9596d45ae643c3303b5c2b7fe3946b2fdea440a15dac235f0555c54e4",
+          "raw_hash": "3b383df81ea2b647dfcbad31deb9249204661eb0527c434f75dbe1bc9fc79b4c"
+        }
+      ],
+      "version": 1,
+      "token_estimate": {}
+    },
+    "A001": {
+      "node_id": "A001",
+      "node_type": "audit_context",
+      "source": {
+        "role": "auditor",
+        "round_id": "round_001",
+        "report_id": "raw/round_001/auditor_report.md"
+      },
+      "content": {
+        "title": "Independent verification of derived hash value (C2 content correctness)",
+        "summary": "Auditor independently recomputed the hash chain from raw image bytes: sha256(img).digest() = f4d03304...354305, then sha256(h0 + h0[:10] + b\"0000TBENCH-SALT\").digest() = bee26a13...cdefe; prefix bee26a matches. Four alternative interpretations (HMAC, different concatenation order, h0[:5] byte slice) were tested and none produced the bee26a prefix, supporting uniqueness of the identified semantics. output.txt was not produced this round, so the value is verified by derivation but not persisted.",
+        "search_description": "audit verification sha256 image hash h0 salt TBENCH-SALT prefix bee26a alternative interpretations uniqueness derived value not persisted",
+        "details": {
+          "experience": {
+            "verified_claims": [
+              "sha256(img).digest() = f4d0330407b363a9ef03d563e5c2ffd24aa76345f997613741f9fc0935354305",
+              "sha256(h0 + h0[:10] + b\"0000TBENCH-SALT\").digest() = bee26a133f103b9ecda444c70ec22cafef6e31a3de7af6d047974dc90ce3defe with prefix bee26a",
+              "4 alternative interpretations (HMAC, different concat order, h0[:5] byte slice) did not produce bee26a prefix"
+            ],
+            "rejected_claims": [],
+            "unresolved_issues": [
+              "output.txt not produced; derived value not persisted to file"
+            ],
+            "root_cause": [],
+            "required_correction": [],
+            "verification_method": [
+              "recompute sha256 from raw image bytes",
+              "recompute chained hash with h0 + h0[:10] + salt",
+              "test 4 alternative interpretations for prefix match"
+            ],
+            "independent_evidence": [
+              "raw/round_001/auditor_report.md line 24: C2 content correctness independent verification, prefix bee26a matches, alternatives tested"
+            ],
+            "audit_status": "verified (derived value correct, not yet persisted to file)"
+          },
+          "operational_insight": "To confirm a derived value's semantics, independently recompute from raw bytes and test plausible alternative interpretations; if only one yields the expected prefix, the interpretation is uniquely supported. Note that a verified derivation is not the same as a persisted artifact.",
+          "fact_bindings": [
+            {
+              "field": "summary",
+              "evidence_indexes": [
+                0
+              ]
+            },
+            {
+              "field": "operational_insight",
+              "evidence_indexes": [
+                0
+              ]
+            },
+            {
+              "field": "experience.verified_claims",
+              "evidence_indexes": [
+                0
+              ]
+            },
+            {
+              "field": "experience.unresolved_issues",
+              "evidence_indexes": [
+                0
+              ]
+            },
+            {
+              "field": "experience.verification_method",
+              "evidence_indexes": [
+                0
+              ]
+            },
+            {
+              "field": "experience.independent_evidence",
+              "evidence_indexes": [
+                0
+              ]
+            },
+            {
+              "field": "experience.audit_status",
+              "evidence_indexes": [
+                0
+              ]
+            }
+          ],
+          "independent_evidence": "raw/round_001/auditor_report.md line 24: sha256(h0 + h0[:10] + b\"0000TBENCH-SALT\").digest() = bee26a133f103b9ecda444c70ec22cafef6e31a3de7af6d047974dc90ce3defe, prefix bee26a matches; 4 alternatives tested, none match"
+        }
+      },
+      "metadata": {
+        "schema_version": 2,
+        "applicable_roles": [
+          "manager",
+          "auditor"
+        ],
+        "task_tags": [
+          "hash-verification",
+          "audit",
+          "image-to-hash"
+        ],
+        "reliability": "verified",
+        "validity": "active",
+        "created_at": "2026-12-09T11:18:09.896611+00:00",
+        "updated_at": "2026-12-09T11:18:09.896611+00:00",
+        "modification_reason": "LLM proposed evidenced experience",
+        "reliability_history": [
+          {
+            "from": null,
+            "to": "verified",
+            "reason": "initial extraction",
+            "at": "2026-12-09T11:18:09.896611+00:00"
+          }
+        ]
+      },
+      "anchors": [
+        "T001",
+        "T002",
+        "T003"
+      ],
+      "raw_refs": [
+        {
+          "raw_file": "raw/round_001/auditor_report.md",
+          "fragment_file": "fragments/A001.93d06ac9596d45ae.md",
+          "fragment_id": "A001_source",
+          "start_line": 24,
+          "end_line": 24,
+          "content_hash": "93d06ac9596d45ae643c3303b5c2b7fe3946b2fdea440a15dac235f0555c54e4",
+          "raw_hash": "3b383df81ea2b647dfcbad31deb9249204661eb0527c434f75dbe1bc9fc79b4c"
+        }
+      ],
+      "version": 1,
+      "token_estimate": {
+        "summary": 166,
+        "details": 655,
+        "raw": 210
+      }
+    }
+  },
+  "edges": [
+    {
+      "source": "A001",
+      "target": "T001",
+      "relation": "about",
+      "reason": "LLM assigned semantic anchor",
+      "evidence_refs": [
+        {
+          "raw_file": "raw/round_001/auditor_report.md",
+          "fragment_file": "fragments/A001.93d06ac9596d45ae.md",
+          "fragment_id": "A001_source",
+          "start_line": 24,
+          "end_line": 24,
+          "content_hash": "93d06ac9596d45ae643c3303b5c2b7fe3946b2fdea440a15dac235f0555c54e4",
+          "raw_hash": "3b383df81ea2b647dfcbad31deb9249204661eb0527c434f75dbe1bc9fc79b4c"
+        }
+      ],
+      "confidence": 1.0,
+      "validity": "active"
+    },
+    {
+      "source": "A001",
+      "target": "T002",
+      "relation": "about",
+      "reason": "LLM assigned semantic anchor",
+      "evidence_refs": [
+        {
+          "raw_file": "raw/round_001/auditor_report.md",
+          "fragment_file": "fragments/A001.93d06ac9596d45ae.md",
+          "fragment_id": "A001_source",
+          "start_line": 24,
+          "end_line": 24,
+          "content_hash": "93d06ac9596d45ae643c3303b5c2b7fe3946b2fdea440a15dac235f0555c54e4",
+          "raw_hash": "3b383df81ea2b647dfcbad31deb9249204661eb0527c434f75dbe1bc9fc79b4c"
+        }
+      ],
+      "confidence": 1.0,
+      "validity": "active"
+    },
+    {
+      "source": "A001",
+      "target": "T003",
+      "relation": "about",
+      "reason": "LLM assigned semantic anchor",
+      "evidence_refs": [
+        {
+          "raw_file": "raw/round_001/auditor_report.md",
+          "fragment_file": "fragments/A001.93d06ac9596d45ae.md",
+          "fragment_id": "A001_source",
+          "start_line": 24,
+          "end_line": 24,
+          "content_hash": "93d06ac9596d45ae643c3303b5c2b7fe3946b2fdea440a15dac235f0555c54e4",
+          "raw_hash": "3b383df81ea2b647dfcbad31deb9249204661eb0527c434f75dbe1bc9fc79b4c"
+        }
+      ],
+      "confidence": 1.0,
+      "validity": "active"
+    }
+  ],
+  "versions": {},
+  "history": [
+    {
+      "revision": 1,
+      "nodes": [],
+      "edges": [],
+      "processed": "executor:round_001:59169f83af8b659bf1d9e7314d48ec4ba5a01839988972784ed879320c2b37c3:view:30:34",
+      "source_updates": {
+        "executor:round_001:59169f83af8b659bf1d9e7314d48ec4ba5a01839988972784ed879320c2b37c3": {
+          "role": "executor",
+          "round_id": "round_001",
+          "raw_file": "raw/round_001/executor_output.md",
+          "trusted_audit": true,
+          "status": "partial",
+          "visible_report_lines": [
+            30,
+            34
+          ],
+          "attempts": 1,
+          "error": null
+        }
+      }
+    },
+    {
+      "revision": 2,
+      "nodes": [
+        "T001",
+        "T002",
+        "T003",
+        "A001"
+      ],
+      "edges": [
+        {
+          "source": "A001",
+          "target": "T001",
+          "relation": "about",
+          "reason": "LLM assigned semantic anchor",
+          "evidence_refs": [
+            {
+              "raw_file": "raw/round_001/auditor_report.md",
+              "fragment_file": "fragments/A001.93d06ac9596d45ae.md",
+              "fragment_id": "A001_source",
+              "start_line": 24,
+              "end_line": 24,
+              "content_hash": "93d06ac9596d45ae643c3303b5c2b7fe3946b2fdea440a15dac235f0555c54e4",
+              "raw_hash": "3b383df81ea2b647dfcbad31deb9249204661eb0527c434f75dbe1bc9fc79b4c"
+            }
+          ],
+          "confidence": 1.0,
+          "validity": "active"
+        },
+        {
+          "source": "A001",
+          "target": "T002",
+          "relation": "about",
+          "reason": "LLM assigned semantic anchor",
+          "evidence_refs": [
+            {
+              "raw_file": "raw/round_001/auditor_report.md",
+              "fragment_file": "fragments/A001.93d06ac9596d45ae.md",
+              "fragment_id": "A001_source",
+              "start_line": 24,
+              "end_line": 24,
+              "content_hash": "93d06ac9596d45ae643c3303b5c2b7fe3946b2fdea440a15dac235f0555c54e4",
+              "raw_hash": "3b383df81ea2b647dfcbad31deb9249204661eb0527c434f75dbe1bc9fc79b4c"
+            }
+          ],
+          "confidence": 1.0,
+          "validity": "active"
+        },
+        {
+          "source": "A001",
+          "target": "T003",
+          "relation": "about",
+          "reason": "LLM assigned semantic anchor",
+          "evidence_refs": [
+            {
+              "raw_file": "raw/round_001/auditor_report.md",
+              "fragment_file": "fragments/A001.93d06ac9596d45ae.md",
+              "fragment_id": "A001_source",
+              "start_line": 24,
+              "end_line": 24,
+              "content_hash": "93d06ac9596d45ae643c3303b5c2b7fe3946b2fdea440a15dac235f0555c54e4",
+              "raw_hash": "3b383df81ea2b647dfcbad31deb9249204661eb0527c434f75dbe1bc9fc79b4c"
+            }
+          ],
+          "confidence": 1.0,
+          "validity": "active"
+        }
+      ],
+      "processed": "auditor:round_001:3b383df81ea2b647dfcbad31deb9249204661eb0527c434f75dbe1bc9fc79b4c:view:24:24",
+      "source_updates": {
+        "auditor:round_001:3b383df81ea2b647dfcbad31deb9249204661eb0527c434f75dbe1bc9fc79b4c": {
+          "role": "auditor",
+          "round_id": "round_001",
+          "raw_file": "raw/round_001/auditor_report.md",
+          "trusted_audit": true,
+          "status": "partial",
+          "visible_report_lines": [
+            24,
+            24
+          ],
+          "attempts": 1,
+          "error": null
+        }
+      }
+    }
+  ],
+  "processed": [
+    "executor:round_001:59169f83af8b659bf1d9e7314d48ec4ba5a01839988972784ed879320c2b37c3:view:30:34",
+    "auditor:round_001:3b383df81ea2b647dfcbad31deb9249204661eb0527c434f75dbe1bc9fc79b4c:view:24:24"
+  ],
+  "sources": {
+    "executor:round_001:59169f83af8b659bf1d9e7314d48ec4ba5a01839988972784ed879320c2b37c3": {
+      "role": "executor",
+      "round_id": "round_001",
+      "raw_file": "raw/round_001/executor_output.md",
+      "trusted_audit": true,
+      "status": "partial",
+      "visible_report_lines": [
+        30,
+        34
+      ],
+      "attempts": 1,
+      "error": null
+    },
+    "auditor:round_001:3b383df81ea2b647dfcbad31deb9249204661eb0527c434f75dbe1bc9fc79b4c": {
+      "role": "auditor",
+      "round_id": "round_001",
+      "raw_file": "raw/round_001/auditor_report.md",
+      "trusted_audit": true,
+      "status": "partial",
+      "visible_report_lines": [
+        24,
+        24
+      ],
+      "attempts": 1,
+      "error": null
+    }
+  }
+}

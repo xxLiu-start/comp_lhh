@@ -46,6 +46,7 @@ from .role_prompts import (
     format_related_auditor_reports,
     format_management_history,
     parse_role_manager_next_step,
+    _clip_preserve,
 )
 from .types import (
     MAX_ROUNDS,
@@ -262,8 +263,11 @@ async def _run_impl(
     started = time.monotonic()
 
     history_graph = None
+    history_clock_observer=False
     try:
         history_graph = historical_context_from_harness(config, task)
+        if history_graph is not None and history_graph.config.version=='v2':
+            history_clock_observer=history_graph.execution_clock.start_observation(started,time.monotonic()-started)
     except Exception:
         logger.warning("historical context initialization failed; using original history", exc_info=True)
 
@@ -418,7 +422,7 @@ async def _run_impl(
         _append_event(
             events_path,
             "manager_round_start",
-            {"round": round_index, "prompt_chars": len(manager_prompt)},
+            {"round": round_index, "prompt_chars": len(manager_prompt), "prompt_hash": hashlib.sha256(manager_prompt.encode()).hexdigest()},
         )
         emit("role_start", round=round_index, role="manager")
 
@@ -820,13 +824,13 @@ async def _run_impl(
             language=config.prompt_language,
         )
         if history_graph is not None:
-            # Keep the current execution report complete, including on graph
-            # retrieval fallback. The disabled path retains the legacy cap.
+            # The current report uses exactly the original character cap.
+            # Graph retrieval must not change this independent input variable.
             auditor_args = dict(
                 task=task, plan_text=plan_text, executor_output=executor_output,
                 next_step=next_step, task_state=current_task_state,
                 task_contract=current_task_contract, workspace_path=config.workspace_path,
-                max_executor_output_chars=max(config.auditor_output_chars, len(executor_output)),
+                max_executor_output_chars=config.auditor_output_chars,
                 language=config.prompt_language,
             )
             auditor_prompt = build_role_auditor_prompt(**auditor_args, related_auditor_reports=related_auditor_reports)
@@ -836,14 +840,15 @@ async def _run_impl(
                 original_history=related_auditor_reports, rounds=rounds,
                 round_id=f"round_{round_index:03d}", agent=graph_agent,
                 env=env, budget=manager_budget,
-                query_context=json.dumps({key: auditor_args[key] for key in ("task", "plan_text", "task_state", "task_contract", "executor_output")}, ensure_ascii=False),
+                query_context=json.dumps({**{key: auditor_args[key] for key in ("task", "plan_text", "task_state", "task_contract")},'executor_output':_clip_preserve(executor_output.rstrip(),config.auditor_output_chars)}, ensure_ascii=False),
+                executor_report_chars=len(_clip_preserve(executor_output.rstrip(), config.auditor_output_chars)),
             )
         _write_local(round_dir / "auditor_input.txt", auditor_prompt)
         await _write_remote_round_text(env, config, round_index, "auditor_input.txt", auditor_prompt)
         _append_event(
             events_path,
             "auditor_role_start",
-            {"round": round_index, "role": next_step, "prompt_chars": len(auditor_prompt), "budget": _budget_to_dict(auditor_budget)},
+            {"round": round_index, "role": next_step, "prompt_chars": len(auditor_prompt), "prompt_hash": hashlib.sha256(auditor_prompt.encode()).hexdigest(), "executor_report_chars": len(_clip_preserve(executor_output.rstrip(), config.auditor_output_chars)), "budget": _budget_to_dict(auditor_budget)},
         )
         emit("role_start", round=round_index, role=f"{next_step}_auditor")
 
@@ -994,6 +999,7 @@ async def _run_impl(
         if history_graph is not None:
             await history_graph.archive("auditor", f"round_{round_index:03d}", auditor_report, auditor_result, graph_agent, env, manager_budget,
                 extraction_raw_file=f"raw/round_{round_index:03d}/auditor_original_output.md")
+            await history_graph.audit_utilities(graph_agent,env,manager_budget)
         await _write_remote_round_text(env, config, round_index, "auditor_report.txt", auditor_report)
 
         record = ManagedRound(
@@ -1054,6 +1060,13 @@ async def _run_impl(
     )
     if history_graph is not None:
         final["historical_context"] = history_graph.metrics.report()
+        if history_graph.config.version=='v2':
+            if history_clock_observer:
+                history_graph.execution_clock.finished=time.monotonic()
+            final['graph_time']=history_graph.execution_clock.report()
+            final['wall_elapsed_seconds']=elapsed
+            final['agent_execution_seconds']=final['graph_time']['agent_execution_seconds']
+            final['elapsed_seconds']=round(final['agent_execution_seconds'],3)
     _write_local(role_dir / "report.json", json.dumps(final, ensure_ascii=False, indent=2) + "\n")
     _write_local(log_dir / "report.json", json.dumps(final, ensure_ascii=False, indent=2) + "\n")
     transcript = format_management_history(rounds, include_empty=True, max_chars=200_000)

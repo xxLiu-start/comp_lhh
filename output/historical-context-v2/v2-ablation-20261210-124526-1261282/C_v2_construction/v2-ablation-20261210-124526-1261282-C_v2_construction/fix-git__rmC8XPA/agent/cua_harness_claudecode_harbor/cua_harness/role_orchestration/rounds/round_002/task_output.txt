@@ -1,0 +1,53 @@
+合并任务已完成。以下是真实执行过程与证据：
+
+## 执行过程
+
+1. **前置确认**：`git status` 显示 master 干净（仅未跟踪的 `.cua_harness/`，与任务无关）；`git log` 确认 HEAD 为 `d7d3e4b`。
+2. **分叉关系验证**：`git merge-base c4e38a1 650dba4` 返回 `c4e38a1`，确认 `650dba4` 与 `d7d3e4b` 是同一父的兄弟分叉。
+3. **内容比对**：查看 `650dba4`（Stanford 博后变更，含 about.md 身份字段 + default.html 标题/格式）和 `d7d3e4b`（"off the job market"，仅改 about.md）的完整 diff，确认 default.html 在 `d7d3e4b` 侧无改动，只有 about.md 会冲突。
+4. **执行合并**：`git merge 650dba4` → 如预期在 `_includes/about.md` 产生冲突，`_layouts/default.html` 自动合并成功。
+5. **冲突解决**：按"以用户 Stanford 变更为准"原则，用 `git show 650dba4:_includes/about.md > _includes/about.md` 取 `650dba4` 版本（"Postdoctoral Researcher at Stanford CS."），`git add` 标记解决。
+6. **完成合并**：`git commit` 生成 merge commit `de50490`。
+
+## 验收证据
+
+- **历史**：`git log master --oneline` 同时包含 `d7d3e4b` 和 `650dba4`（merge commit `de50490` 的两个 parent 分别为 `d7d3e4b` 和 `650dba4`，经 `git cat-file -p master` 验证）。
+- **about.md**：`git show master:./_includes/about.md` 包含 "Postdoctoral Researcher at Stanford"（grep 命中 1 次），不含 "looking for a full time job"（grep 命中 0 次）。
+- **default.html**：标题行 43 为 "Postdoc @ Stanford"。
+- **工作区**：`git status` 显示 clean（仅无关的未跟踪 `.cua_harness/`）；`_includes/` 和 `_layouts/` 下无冲突标记残留。
+- **无内容丢失**：merge commit 的 tree（`74b33db`）与 `650dba4` 的 tree 完全一致，且 `git diff master 650dba4` 为空——`d7d3e4b` 唯一的改动（删除 job market 文案）与 `650dba4` 的改动作用在同一行，按冲突原则以用户变更为准，未丢失任何非冲突内容。
+
+## 边界遵守
+
+- 使用 `git merge`（非 cherry-pick），保全了 master 原有历史。
+- 未引入 `650dba4` 之外的任何 commit。
+- 未修改任务范围外的文件。
+
+无剩余问题。
+
+合并任务已完成。以下是真实执行过程与证据：
+
+## 执行过程
+
+1. **前置确认**：`git status` 显示 master 干净（仅未跟踪的 `.cua_harness/`，与任务无关）；`git log` 确认 HEAD 为 `d7d3e4b`。
+2. **分叉关系验证**：`git merge-base c4e38a1 650dba4` 返回 `c4e38a1`，确认 `650dba4` 与 `d7d3e4b` 是同一父的兄弟分叉。
+3. **内容比对**：查看 `650dba4`（Stanford 博后变更，含 about.md 身份字段 + default.html 标题/格式）和 `d7d3e4b`（"off the job market"，仅改 about.md）的完整 diff，确认 default.html 在 `d7d3e4b` 侧无改动，只有 about.md 会冲突。
+4. **执行合并**：`git merge 650dba4` → 如预期在 `_includes/about.md` 产生冲突，`_layouts/default.html` 自动合并成功。
+5. **冲突解决**：按"以用户 Stanford 变更为准"原则，用 `git show 650dba4:_includes/about.md > _includes/about.md` 取 `650dba4` 版本（"Postdoctoral Researcher at Stanford CS."），`git add` 标记解决。
+6. **完成合并**：`git commit` 生成 merge commit `de50490`。
+
+## 验收证据
+
+- **历史**：`git log master --oneline` 同时包含 `d7d3e4b` 和 `650dba4`（merge commit `de50490` 的两个 parent 分别为 `d7d3e4b` 和 `650dba4`，经 `git cat-file -p master` 验证）。
+- **about.md**：`git show master:./_includes/about.md` 包含 "Postdoctoral Researcher at Stanford"（grep 命中 1 次），不含 "looking for a full time job"（grep 命中 0 次）。
+- **default.html**：标题行 43 为 "Postdoc @ Stanford"。
+- **工作区**：`git status` 显示 clean（仅无关的未跟踪 `.cua_harness/`）；`_includes/` 和 `_layouts/` 下无冲突标记残留。
+- **无内容丢失**：merge commit 的 tree（`74b33db`）与 `650dba4` 的 tree 完全一致，且 `git diff master 650dba4` 为空——`d7d3e4b` 唯一的改动（删除 job market 文案）与 `650dba4` 的改动作用在同一行，按冲突原则以用户变更为准，未丢失任何非冲突内容。
+
+## 边界遵守
+
+- 使用 `git merge`（非 cherry-pick），保全了 master 原有历史。
+- 未引入 `650dba4` 之外的任何 commit。
+- 未修改任务范围外的文件。
+
+无剩余问题。

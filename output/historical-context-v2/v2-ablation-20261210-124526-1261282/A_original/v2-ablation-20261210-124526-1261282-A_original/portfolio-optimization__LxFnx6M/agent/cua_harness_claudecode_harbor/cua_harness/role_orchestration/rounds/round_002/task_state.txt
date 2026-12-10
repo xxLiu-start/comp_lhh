@@ -1,0 +1,10 @@
+当前任务状态:
+- 已完成: 无（round_001 中 C1–C5 全部 `unknown`，实现/构建/验证均未发生）。
+- 已验证（round_001）:
+  - C6 权威输入不可篡改（勘察边界内成立）: `benchmark.py` 含 `tolerance=1e-10`、`test_sizes=[5000,8000]`、`required_speedup=1.2`；`portfolio_baseline.py` 含 `random.seed(42)`；`setup.py` 配置原样；五文件字节数与勘察一致、无改动。
+  - C7 禁止捷径（勘察边界内成立）: round_001 纯读取，无削弱验收的改动。
+  - 环境事实（round_001 CLI 只读确认）: 五文件均存在可读；`portfolio_optimized.c` 有 5 处 TODO（行 4/24/26/36/38），C 函数体为返回 0.0 的桩，`portfolio_risk_c`/`portfolio_return_c` 均以 `PyArg_ParseTuple(args,"O!O!",&PyArray_Type,...)` 接收两个 NumPy 数组并返回 `PyFloat_FromDouble`；`portfolio_optimized.py` 有 4 处 TODO（行 16/18/30/32），wrapper 当前 `raise NotImplementedError`，需实现为“输入转 NumPy 数组 → 调 C 扩展”；工具链齐全（gcc 12.2.0、Python 3.13.7 头文件、NumPy 2.3.2 C 头文件）。
+  - 验收口径（round_001）: `benchmark.py` 测 `[5000,8000]`，正确性 `abs(diff) < 1e-10`（严格小于），计时 perf_counter×3 取 min，**加速比 = python_time/c_time 仅基于 risk**，要求 ≥1.2x。
+- 未完成: C1 补全两骨架 TODO（待验证）；C2 数学正确性（待验证）；C3 ≥1.2x 加速（待验证）；C4 8000 规模（待验证）；C5 `build_ext --inplace` 构建（待验证，当前无 `.so`、无 `build/`）。
+- 阻塞/风险: 无硬阻塞（round_001 确认工具链齐全、接口明确）。风险点（round_001 提示）: (a) 编译用 `-ffast-math`，8000 资产下浮点累加误差累积是 1e-10 容差的主要风险，C 侧宜保持与基线一致的 i→j 累加顺序或足够精度；(b) 加速比仅测 risk，risk 路径必须真正快于 Python 双重循环 ≥1.2x。
+- 不可信/不可复用: 无（round_001 为只读勘察，无 task agent 自述实现）。

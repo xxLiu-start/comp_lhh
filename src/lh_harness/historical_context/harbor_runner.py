@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from functools import wraps
+import logging
 
 
 def install_time_accounting(trial_class=None, timeout_error=None):
@@ -33,8 +34,29 @@ def install_time_accounting(trial_class=None, timeout_error=None):
     trial_class._run_agent_phase = run_agent_phase
 
 
+def install_utility_feedback(trial_class=None):
+    if trial_class is None:
+        from harbor.trial.trial import Trial as trial_class
+    original = trial_class._run_shared_verifier
+    if getattr(original, '_graph_utility_feedback', False):
+        return
+    @wraps(original)
+    async def verify(self, *args, **kwargs):
+        result = await original(self, *args, **kwargs)
+        feedback = getattr(self.agent, 'graph_utility_feedback', None)
+        if feedback is not None:
+            try:
+                await feedback(result.rewards)
+            except Exception:
+                logging.getLogger(__name__).warning('optional graph utility feedback failed; original verifier result retained', exc_info=True)
+        return result
+    verify._graph_utility_feedback = True
+    trial_class._run_shared_verifier = verify
+
+
 def main():
     install_time_accounting()
+    install_utility_feedback()
     from harbor.cli.main import app
     app()
 

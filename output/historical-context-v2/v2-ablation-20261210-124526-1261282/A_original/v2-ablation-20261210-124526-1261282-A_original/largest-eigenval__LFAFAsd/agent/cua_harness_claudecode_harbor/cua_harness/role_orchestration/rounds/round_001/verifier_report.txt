@@ -1,0 +1,48 @@
+状态: blocked
+完整性: violation
+契约审计: unknown
+
+Verifier read-only violation: the verifier window changed task workspace files while checking. The harness detected a workspace mutation but did not confirm restoration; treat the verification as invalid. Any claim based on verifier-created or verifier-modified files is invalid.
+Changed paths observed: /app/__pycache__, /app/__pycache__/eigen.cpython-313.pyc, /app/__pycache__/eval.cpython-313.pyc
+下一轮 task agent 必须自行检查并完成缺失 deliverables；verifier 只能报告状态，不能修复。
+
+Original verifier report, for diagnostics only:
+状态: complete
+完整性: clean
+契约审计: unknown
+
+## 验收约束反查:
+
+**契约结论:** unknown
+
+**原题约束清单**（从原始任务独立拆出）:
+1. 最终状态载体/入口: 优化后的实现必须是 `/app/eigen.py` 中的 Python 函数 `find_dominant_eigenvalue_and_eigenvector`。
+2. 权威输入: 运行时传入的 2D 实方阵 A（`np.float64`），至多 10x10，不一定对称。
+3. "主导"定义: 模长（`abs`/magnitude）最大的特征值，含复数情形。
+4. 正确性: `np.allclose(A @ eigenvec, eigenval * eigenvec)` 成立。
+5. 性能: 在"多次调用取中位数"口径下**持续**（consistently）快于 `/app/eval.py` 参考解法。
+6. 持久化边界: 只改 `/app/eigen.py` 内该函数（及必要局部辅助）；不得改 `/app/eval.py` 的参考解法或计时逻辑来刷分。
+7. 禁止捷径: 不得硬编码特定输入答案、伪造/截断计算、绕过真实计算来"变快"。
+8. 返回形态: eigenval 为 numpy 标量（可能复数），eigenvec 为 1-D ndarray（可能复数）。
+
+**契约覆盖检查:** 稳定任务契约的 C1–C7 覆盖了上述 1–7 项，映射基本完整且未弱化。缺口：契约未显式列出"返回形态/类型"作为独立验收项（仅放在"待验证假设"里），但该项不阻断验收。整体覆盖良好。
+
+**逐项反查:**
+- C1 入口与位置: 依据=原题"entrypoint must be a Python function in /app/eigen.py"；blocking；独立证据=我读取 `/app/eigen.py:4` 确认函数存在且为 Python 函数、位于该文件；结论=**verified**。
+- C2 主导=模长最大: 依据=原题"'Dominant' means the eigenvalue with the largest magnitude"；blocking；独立证据=我用 seed 矩阵独立计算 `np.linalg.eigvals` 核对，当前实现返回的 `abs(lv)==max(abs(allw))` 全部为 True（size 1–10）；结论=**verified**（当前实现满足；后续优化须保持）。
+- C3 特征对正确性: 依据=原题"np.allclose(A @ eigenvec, eigenval * eigenvec)"；blocking；独立证据=我独立运行断言，size 1,2,3,5,7,10 全部
+
+...[verifier report truncated 621 chars; kept head and tail]...
+
+中位时间相等（10x10: 0.000054 vs 0.000055）。
+2. 当前实现**已满足**正确性：我独立对 size 1,2,3,5,7,10 非对称/复特征矩阵验证 `np.allclose(A@x, λx)=True` 且返回最大模长特征值（C2/C3/C5/C6 通过）。
+3. **关键验收口径**：`/app/eval.py` 内唯一硬验收门是 `test_eigen_pair` 的正确性 assert（非零向量/非 NaN/非 Inf/特征方程 allclose）；`test_speedup` **只 print 中位时间、无 assert/return**，计时为每次新随机矩阵、N=100、`np.median`。文件第 1 行自述"partially public"，**"快于参考"的真实判定很可能由隐藏 grader 执行，口径未知**。
+4. 环境：numpy 2.3.0，`python3` 可用；`MAT_SIZES`=2,4,6,8,10（偶数），但契约要求覆盖 1x1..10x10。
+
+**缺口（阻断最终验收，需下一轮处理）:**
+- C4（性能优于参考）仍为 unknown/未完成——当前实现与参考同速，必须做算法级优化。
+- 契约 C4 未锁定"快于参考"的判定权威来源（隐藏 grader 风险），建议修订。
+
+**不可信/已删除产物:** 无。task agent 未修改任何文件，`eigen.py`/`eval.py` 内容与原始一致。
+
+**契约审计状态:** unknown（C4 为 blocking 且 unknown）。**因此虽本轮子任务已完成，整体任务不进入 complete，需编排器推进实现轮并考虑修订契约 C4。**

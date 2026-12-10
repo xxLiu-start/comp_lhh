@@ -1,6 +1,0 @@
-当前任务状态:
-- 已完成（round_001 取证）: `/app/a.out` 存在，15960 字节，ELF64 x86-64 小端 PIE(DYN)；`node` v18.19.1 可用；节区布局已确认——`.data`(VA 0x4000 / off 0x3000 / 0x10)、`.rodata`(VA 0x2000)、`.bss`(VA 0x4010 / NOBITS)；`.data` 的 4 个 32 位小端值 = 0x4000→0, 0x4004→0, 0x4008→0x4008, 0x400c→0；verifier 额外确认可写数据段 `.init_array`(0x3db8=0x1140)、`.fini_array`(0x3dc0=0x1100)、`.dynamic`(0x3dc8, 0x1f0)、`.got`(0x3fb8, 0x48)，RW LOAD 段总范围 0x3db8–0x4017。
-- 未完成: 交付物 `/app/extract.js` 尚未创建；`node extract.js /app/a.out > out.json` 的 JSON 输出尚未产出；输出与参考解的逐地址值正确性（C3）与覆盖率（C4）均未验证。
-- 阻塞/风险: 参考解不在任务输入中，其确切语义（提取哪些段、32 位还是 64 位粒度、运行时 VA 还是文件偏移作键）仍为 unknown；round_001 指出示例地址 0x400000 与本 PIE 实际 `.data` VA(0x4000) 不符，不能作为语义锚点，契约此前"仅 .data 32 位值"的校准过窄。C3、C4 均 blocking 且 unknown。
-- 不可信/不可复用: 无（round_001 完整性 clean，无伪造产物）。
-- 待验证: 参考解"内存值"集合边界（哪些地址计入 75% 分母）；32 位 vs 64 位粒度；运行时 VA vs 文件偏移作键。

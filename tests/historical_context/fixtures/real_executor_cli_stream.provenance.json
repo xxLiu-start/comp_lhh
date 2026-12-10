@@ -1,0 +1,6 @@
+{
+  "source_file": "runtime/historical_context/terminal-bench-2.0-inspect/code-from-image/a724cbed-d087-47de-a834-4e5a8290fc4d/raw/round_001/executor_tool_trace.jsonl",
+  "source_sha256": "2b7ea36c2c9bd57c1fbe88f6e7a127831b31cd648a02415c72dca162f209c3c8",
+  "scope": "Actual historical executor CLI final text/result envelopes; natural-language report, not a V2 model evaluation",
+  "records": 2
+}

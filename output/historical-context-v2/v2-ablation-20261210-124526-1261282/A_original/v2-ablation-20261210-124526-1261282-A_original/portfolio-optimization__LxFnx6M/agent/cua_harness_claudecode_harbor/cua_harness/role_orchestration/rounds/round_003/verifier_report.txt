@@ -1,0 +1,34 @@
+状态: incomplete
+完整性: clean
+契约审计: unknown
+
+## 验收约束反查:
+
+**契约结论: unknown**
+
+**原题约束清单**（从原始任务独立重建，影响最终验收/评分）:
+1. 交付物 = 补全 `portfolio_optimized.c` 与 `portfolio_optimized.py` 两骨架（路径/名称不变，TODO 全替换为真实实现）。
+2. 数学口径：风险 = sqrt(x^T·S·x)，收益 = x^T·r，须与 `portfolio_baseline.py` 逐值一致，容差 1e-10（benchmark 实为严格 `<`）。
+3. 性能：≥5000 资产组合上 C 实现至少快 1.2 倍（benchmark 实为仅基于 risk 计时）。
+4. 规模：须能处理至 8000 资产。
+5. 构建：`python3 setup.py build_ext --inplace` 成功产出可导入扩展。
+6. 权威输入不可篡改：`portfolio_baseline.py`、`benchmark.py`、`setup.py` 保持不变。
+7. 禁止捷径：加速须来自 C 实现本身，不得改小 benchmark 规模、放宽容差、硬编码结果或绕过计时。
+8. 持久化边界：仅允许改两骨架；`.so`/`build/` 为流程副产物；不得移动/重命名任何文件。
+
+**契约覆盖检查**: 稳定任务契约 C1–C7 对上述 8 项覆盖完整、方向正确，无漏项/弱化/矛盾。C2 措辞"逐值差 ≤1e-10"与 benchmark 实际 `abs(diff) < 1e-10`（严格小于）在边界有一处极细微差异，但 1e-10 为硬性容差、真实实现不会恰好落在其上，不构成实质弱化。契约本身质量良好，无需修订。
+
+**逐项反查**（本轮为"构建 C 扩展"子任务；独立证据 = 我本轮 CLI 只读检查 + 独立重跑 `build_ext`，非 task agent 自述）:
+- C1 补全骨架文件：**verified（沿用 round_002 + 本轮复核）**。本轮 md5 复核 `portfolio_optimized.c`=`110fe577…`、`portfolio_optimized.py`=`292e3d57…`，与 round_002 记录一致，字节未变；`.so` 暴露 `portfolio_risk_c`/`portfolio_return_c` 均为 `builtin_function_or_method`（非桩），佐证 C 函数体为真实实现。路径/名称未变。
+- C2 数学正确性：**unknown（本轮边界内无执行证据）**。本轮仅构建，未运行 benchmark，无 risk/return diff 实测。源码累加顺序 round_002 已确认与基线一致，`-ffast-math` 重结合误差量级 ~1e-16（应通过），但须 benchmark 确认。
+- C3 性能加速：**unknown**。无计时证据（本轮边界禁止运行 benchmark）。
+- C4 规模上限：**unknown**。无 8000 资产运行证据。
+- C5 构建流程：**verified（本轮边界内）**。我独立重跑 `python3 setup.py build_ext --inplace`，`EXIT_CODE=0`；工作目录生成 `portfolio_optimized_c.cpython-313-x86_64-linux-gnu.so`（33368 字节，magic `\x7fELF` 确认真实 ELF）；`import portfolio_optimized` → `IMPORT_OK /app/portfolio_optimized.py`，`import portfolio_optimized_c` → `SO_IMPORT_OK` 且两函数为 builtin。构建日志编译行确认 `setup.py:7` 的 `-O3 -ffast-math -funroll-loops` 被应用，无编译告警/
+
+...[verifier report truncated 2242 chars; kept head and tail]...
+
+节），`import portfolio_optimized` 与 `import portfolio_optimized_c` 均成功，`portfolio_risk_c`/`portfolio_return_c` 为真实 builtin 函数（非桩）。权威输入 `setup.py`/`benchmark.py`/`portfolio_baseline.py` md5 与 Oct 24 时间戳未变（C6 本轮复核 verified），两骨架 md5 与 round_002 一致未被改动（C1 沿用 verified），未运行 benchmark、未改编译标志（C7 本轮 verified）。完整性 clean，无不可信产物。
+
+**仍存缺口（均 blocking、`unknown`，属后续 round）**：C2 数学正确性（须实测 risk/return diff 严格 `< 1e-10`，重点防 `-ffast-math` 下 8000 资产浮点误差）、C3 risk-only 加速比 ≥1.2x、C4 8000 规模可正确运行——三者均需 `python3 benchmark.py` 执行证据，本轮边界内未执行。
+
+**下一步建议**：派"benchmark 验证"子任务，运行 `python3 benchmark.py`，确认输出 `ALL TESTS PASSED!`、5000 与 8000 两档 risk/return diff 均 `< 1e-10`、risk speedup ≥1.2x，以闭合 C2/C3/C4。本轮 C5 已闭合，扩展可导入，benchmark 的 import 路径不会失败，验证可安全进行。契约无需修订（C1–C7 完整覆盖、方向正确）。

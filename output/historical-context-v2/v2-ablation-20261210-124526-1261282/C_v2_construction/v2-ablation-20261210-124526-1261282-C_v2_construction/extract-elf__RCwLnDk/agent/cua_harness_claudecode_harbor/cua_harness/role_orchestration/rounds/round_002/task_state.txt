@@ -1,0 +1,5 @@
+当前任务状态:
+- 已完成: 无（就最终验收而言）。round_001 确认本轮只读诊断子任务本身达成（诊断目标 verified），但 C1–C6 全部 blocking 且结论 unknown，最终交付物 `/app/extract.js` 仍不存在（round_001: `ls /app/extract.js` → No such file）。
+- 未完成: 待验证。`/app/extract.js` 未创建；其值正确性（C2）、覆盖率（C3）、格式（C4）、输入闭包（C5）、候选唯一（C6）均无 verifier 证据。
+- 阻塞/风险: 关键未知项由 round_001 锚定：(1) 参考解“内存值”的**来源/读取时机**未被任何 CLI 证据确定——示例值 1784774249/1718378344 在 a.out 整文件（LE+BE、对齐+未对齐）零命中，0x400000 处实为全零，直接推翻了“value 可从静态文件字节推导”的假设；(2) 静态可解析事实（round_001 已确认）：a.out 为 x86-64 小端 64-bit **PIE**，15960 字节；`.data` vaddr 0x4000/offset 0x3000/size 0x10，`.bss` vaddr 0x4010/size 0x8(NOBITS)，`.rodata` 0x2000/0x10，`.text` 0x1060/0x107；`/app/hi.c` 是 a.out 源码，仅 `printf("Hello world\n")`，无用户变量——强佐证静态 .data/.bss 无用户数据；node v18.19.1 可用。
+- 不可信/不可复用: 无（round_001 确认 task agent 未造假、未提前写 extract.js、未改 a.out）。

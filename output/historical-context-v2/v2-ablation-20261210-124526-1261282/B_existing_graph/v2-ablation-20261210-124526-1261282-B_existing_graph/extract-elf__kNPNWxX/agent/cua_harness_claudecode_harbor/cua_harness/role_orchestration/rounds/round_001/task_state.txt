@@ -1,0 +1,5 @@
+当前任务状态:
+- 已完成: (无 verifier 证据，暂无)
+- 未完成: 交付物 `/app/extract.js` 尚未创建，待验证；`node extract.js /app/a.out > out.json` 能否产出符合格式与覆盖率要求的 JSON 输出，待验证。
+- 阻塞/风险: 参考解（reference solution）的具体内存值与地址集合未知，75% 覆盖率与逐值正确性依赖它，待验证；`/app/a.out` 是否为可解析的 ELF 二进制、其内存值承载在哪些段，待验证。
+- 不可信/不可复用: (无)

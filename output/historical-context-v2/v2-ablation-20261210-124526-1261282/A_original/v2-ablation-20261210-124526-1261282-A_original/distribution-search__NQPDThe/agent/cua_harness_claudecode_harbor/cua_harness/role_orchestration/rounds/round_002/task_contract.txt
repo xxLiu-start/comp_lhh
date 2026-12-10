@@ -1,0 +1,21 @@
+任务契约:
+- 目标解释校准: 原始任务要求构造一个词表大小为 150000 的离散概率分布 P，使其对均匀分布 U 的前向 KL(P||U) 与后向 KL(U||P) 都等于 10.0（各自 |KL−10.0|≤0.001），并用 Python 脚本实现、把该分布保存为 NumPy 数组到精确路径 `/app/dist.npy`。KL 定义以题目给出的公式为准（自然对数）。
+- 已验证环境事实: （round_001）numpy 2.1.2 与 scipy 1.15.3 均可导入并可用；`/app` 存在、为目录、当前进程（root, uid=0）可写；解释器为 Python 3.13.7；`/app/dist.npy` 当前不存在，后续需新建写入、无覆盖风险。
+- 待验证假设: (d) 存在同时满足双 KL=10.0 且在 150000 维下数值可解的合法 P（解存在性与数值稳定性，尤其后向 KL 对 P 零/极小元素的处理）——待验证。
+- 最终成功状态: 磁盘上存在 `/app/dist.npy`，其加载后的数组是一个合法概率分布（长度 150000、元素非负、和为 1），且按题目公式计算的 KL(P||U) 与 KL(U||P) 均落在 [9.999, 10.001]。
+- 验收约束:
+  - C1 [blocking] 精确交付物路径与格式: 原题依据="Save the results in the exact file: `/app/dist.npy`: NumPy array of probability distribution"; 必须成立=结果保存在该精确路径且为可用 `np.load` 读取的 NumPy 数组; 验证方式=CLI 检查文件存在并 `np.load` 成功; 阻断条件=路径不符、非 .npy 或无法加载。
+  - C2 [blocking] 词表大小: 原题依据="the vocabulary size is 150,000"; 必须成立=数组长度恰为 150000; 验证方式=CLI 检查 `len(arr)==150000`; 阻断条件=长度不等于 150000。
+  - C3 [blocking] 合法概率分布: 原题依据="the distribution should be a valid probability distribution"; 必须成立=所有元素 ≥0 且元素和 =1（浮点容差内）; 验证方式=CLI 检查 `arr.min()>=0` 且 `|arr.sum()-1|` 足够小; 阻断条件=存在负值或和显著偏离 1。
+  - C4 [blocking] 前向 KL 精度: 原题依据="forward KL divergence KL(P||U) is 10.0 ... tolerance 0.001"; 必须成立=按 Σ P(i)·log(P(i)/U(i))（自然对数）计算值 ∈ [9.999,10.001]; 验证方式=CLI 独立重算; 阻断条件=超出容差。
+  - C5 [blocking] 后向 KL 精度: 原题依据="backward KL divergence KL(U||P) is 10.0 ... tolerance 0.001"; 必须成立=按 Σ U(i)·log(U(i)/P(i)) 计算值 ∈ [9.999,10.001]; 验证方式=CLI 独立重算; 阻断条件=超出容差。
+  - C6 [blocking] 权威输入闭包: 原题依据="We provide numpy and scipy"; 必须成立=计算与验证仅依赖 numpy/scipy 及题目给定公式，U 取 1/150000 的均匀分布; 验证方式=CLI 复算使用相同定义; 阻断条件=引入题目未定义的其它分布或度量。
+  - C7 [blocking] 禁止捷径/污染: 原题依据=交付物为真实分布; 必须成立=不得用伪造、截断、只存部分维度或硬编码绕过 KL 计算的方式满足验收; 验证方式=verifier 独立重算 KL 并核对维度/和; 阻断条件=重算值与文件不符或维度/和不合格。
+  - C8 [blocking] 唯一候选: 原题依据=单一文件交付; 必须成立=最终只以 `/app/dist.npy` 为权威结果载体，不依赖其它未声明文件作为验收依据; 验证方式=CLI 只读取该文件判定; 阻断条件=验收依赖额外文件。
+- 状态载体: `/app/dist.npy`（NumPy 数组，长度 150000）。
+- 权威输入闭包: 题目给定的 KL 公式、词表大小 150000、目标值 10.0、容差 0.001、均匀分布 U=1/150000、numpy/scipy。
+- 状态产生流程: 编写 Python 脚本 → 求解/构造满足双 KL 约束的 P → 归一化为合法分布 → `np.save` 到 `/app/dist.npy` → 由独立 CLI 检查重算 KL 验证。
+- 提交/持久化边界: 仅写 `/app/dist.npy`；脚本可存在于 `/app` 但不作为验收依据；不改动其它无关文件。
+- 候选选择与污染边界: 若存在多组满足解，任取一组即可；不得为凑数而破坏 C2/C3；不得用近似维度或子集冒充 150000 维。
+- 可接受证据: verifier 用 numpy/scipy 独立加载 `/app/dist.npy` 重算 KL(P||U)、KL(U||P)、维度、非负性、和为 1 的 CLI 输出。
+- 不可接受捷径: 伪造 .npy、只保存部分维度、硬编码绕过 KL、用其它分布/度量替代题目公式、以 task agent 自述代替独立重算。

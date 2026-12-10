@@ -15,24 +15,45 @@ class GraphExecutionClock:
         self._depth = 0
         self._excluded = 0.0
         self._by_kind = {}
+        self._kinds=[]
+        self._segment_started=None
         self._changed = None
+
+    def start_observation(self, started, initial_graph_seconds=0.0):
+        """Standalone has per-role budgets, no outer deadline to replace."""
+        if self.started is not None:
+            return False
+        if initial_graph_seconds<0:
+            raise ValueError('negative graph initialization duration')
+        self.started=started
+        self._excluded+=initial_graph_seconds
+        self._by_kind['maintenance']=self._by_kind.get('maintenance',0.0)+initial_graph_seconds
+        return True
 
     @contextmanager
     def exclude(self, kind):
+        entered=time.monotonic()
         outer = self._depth == 0
         if outer:
-            self._pause_started = time.monotonic()
+            self._pause_started = entered
+        if self._kinds:
+            previous=self._kinds[-1]
+            self._by_kind[previous]=self._by_kind.get(previous,0.0)+entered-self._segment_started
+        self._kinds.append(kind);self._segment_started=entered
         self._depth += 1
         if self._changed is not None:
             self._changed.set()
         try:
             yield
         finally:
+            ended=time.monotonic()
+            current=self._kinds.pop()
+            self._by_kind[current]=self._by_kind.get(current,0.0)+ended-self._segment_started
+            self._segment_started=ended if self._kinds else None
             self._depth -= 1
             if outer:
-                elapsed = time.monotonic() - self._pause_started
+                elapsed = ended - self._pause_started
                 self._excluded += elapsed
-                self._by_kind[kind] = self._by_kind.get(kind, 0.0) + elapsed
                 self._pause_started = None
             if self._changed is not None:
                 self._changed.set()
@@ -43,9 +64,16 @@ class GraphExecutionClock:
         excluded = self._excluded
         if self._pause_started is not None:
             excluded += now - self._pause_started
+        kinds=dict(self._by_kind)
+        if self._kinds and self._segment_started is not None:
+            kind=self._kinds[-1];kinds[kind]=kinds.get(kind,0.0)+now-self._segment_started
         return {"wall_elapsed_seconds": wall, "graph_overhead_seconds": excluded,
                 "task_elapsed_seconds": max(0.0, wall - excluded),
-                "graph_overhead_by_kind": dict(self._by_kind),
+                "agent_execution_seconds": max(0.0, wall-excluded), "end_to_end_seconds": wall,
+                "graph_maintenance_seconds": kinds.get('maintenance',0.0),
+                "graph_retrieval_seconds": kinds.get('retrieval',0.0),
+                "graph_utility_seconds": kinds.get('utility',0.0),
+                "graph_overhead_by_kind": kinds,
                 "task_timeout_seconds": self.timeout_seconds}
 
     async def run(self, operation, timeout_seconds):
@@ -99,3 +127,11 @@ def graph_work(kind):
                 return await function(self, *args, **kwargs)
         return wrapped
     return decorate
+
+
+def graph_bookkeeping(function):
+    @wraps(function)
+    def wrapped(self,*args,**kwargs):
+        with self.execution_clock.exclude('maintenance'):
+            return function(self,*args,**kwargs)
+    return wrapped

@@ -52,6 +52,7 @@ class GraphHistoricalHarborAgent(OriginalHarnessHarborAgent):
         self._history_exclude_graph_time = historical_context_exclude_graph_time
         self._history_clock = GraphExecutionClock()
         self._history_budget_bound = False
+        self._history_init_error=None
 
     @property
     def excludes_graph_time(self):
@@ -62,6 +63,7 @@ class GraphHistoricalHarborAgent(OriginalHarnessHarborAgent):
             return await super().run(instruction, environment, context)
         if self.excludes_graph_time and not self._history_budget_bound:
             raise RuntimeError("graph time exclusion requires the historical_context.harbor_runner entry point")
+        self._history_context = context
         try:
             return await self._history_clock.run(
                 super().run(instruction, environment, context),
@@ -70,6 +72,8 @@ class GraphHistoricalHarborAgent(OriginalHarnessHarborAgent):
             timing = self._history_clock.report()
             timing["time_accounting"] = "exclude_graph" if self.excludes_graph_time else "wall"
             timing["budget_elapsed_seconds"] = timing["task_elapsed_seconds"] if self.excludes_graph_time else timing["wall_elapsed_seconds"]
+            if getattr(self,'_history_bridge',None) is not None:
+                timing['graph_root']=str(self._history_bridge.graph.store.root)
             # Also persist on timeout/cancellation, when the original agent
             # cannot reach its normal final-report/usage aggregation path.
             try:
@@ -79,6 +83,33 @@ class GraphHistoricalHarborAgent(OriginalHarnessHarborAgent):
             context.metadata = {**(context.metadata or {}), "graph_time": timing}
             if self.excludes_graph_time:
                 context.metadata["elapsed_seconds"] = timing["task_elapsed_seconds"]
+
+    async def graph_utility_feedback(self, rewards):
+        if not self._history_options.enabled or not self._history_options.utility_auditor or self._history_bridge is None:
+            return
+        graph = self._history_bridge.graph
+        if graph._utility_runtime is None:
+            return
+        clock, extra = graph.execution_clock, GraphExecutionClock()
+        before = dict(self._history_graph_agent.usage_totals)
+        graph.execution_clock = extra
+        try:
+            await extra.run(graph.audit_utilities(*graph._utility_runtime,final_reward=rewards), None)
+        finally:
+            graph.execution_clock = clock
+        context = self._history_context
+        timing = dict(context.metadata['graph_time'])
+        overhead = extra.report()['wall_elapsed_seconds']
+        for field in ['wall_elapsed_seconds','end_to_end_seconds','graph_overhead_seconds','graph_utility_seconds']:
+            timing[field] += overhead
+        timing['post_verifier_utility_seconds'] = timing.get('post_verifier_utility_seconds',0) + overhead
+        timing['graph_overhead_by_kind'] = {**timing['graph_overhead_by_kind'], 'utility': timing['graph_utility_seconds']}
+        context.metadata['graph_time'] = timing
+        for field in ('n_input_tokens','n_output_tokens','n_cache_tokens'):
+            delta = self._history_graph_agent.usage_totals[field] - before[field]
+            setattr(context, field, (getattr(context,field) or 0) + delta)
+        context.metadata['historical_context_final_metrics'] = graph.metrics.report()
+        atomic_json(Path(self.logs_dir)/'graph_time.json',timing)
 
     def _make_role_agents(self, **kwargs):
         roles = super()._make_role_agents(**kwargs)
@@ -102,19 +133,27 @@ class GraphHistoricalHarborAgent(OriginalHarnessHarborAgent):
     def _build_harness_config(self, **kwargs):
         config = super()._build_harness_config(**kwargs)
         if self._history_options.enabled:
-            task_id, run_id = trial_identity(Path(self.logs_dir), self.context_id)
-            graph = HistoricalContextGraph(config=self._history_options,
-                benchmark=self._history_benchmark, task_id=task_id, run_id=run_id)
-            graph.execution_clock = self._history_clock
-            self._history_bridge = TBHistoricalContextBridge(graph, self._history_graph_agent)
-            self._history_bridge.exclude_graph_time = self.excludes_graph_time
-            config.historical_context_graph_bridge = self._history_bridge
+            try:
+                with self._history_clock.exclude('maintenance'):
+                    task_id, run_id = trial_identity(Path(self.logs_dir), self.context_id)
+                    graph = HistoricalContextGraph(config=self._history_options,
+                        benchmark=self._history_benchmark, task_id=task_id, run_id=run_id)
+                    graph.execution_clock = self._history_clock
+                    self._history_bridge = TBHistoricalContextBridge(graph, self._history_graph_agent)
+                    self._history_bridge.exclude_graph_time = self.excludes_graph_time
+                    config.historical_context_graph_bridge = self._history_bridge
+            except Exception as exc:
+                self._history_init_error=str(exc)
+                logger.warning('historical graph initialization failed; unchanged original role flow continues',exc_info=True)
         return config
 
     def _backend_context_metadata(self):
         metadata = super()._backend_context_metadata()
         if self._history_bridge is not None:
             metadata["historical_context"] = {"enabled": True,
+                "version": self._history_options.version,
                 "root": str(self._history_bridge.graph.store.root),
                 "usage_included_in_harbor_totals": True}
+        elif self._history_options.enabled and self._history_init_error:
+            metadata['historical_context']={'enabled':True,'version':self._history_options.version,'initialization_error':self._history_init_error,'fallback':'original_history'}
         return metadata

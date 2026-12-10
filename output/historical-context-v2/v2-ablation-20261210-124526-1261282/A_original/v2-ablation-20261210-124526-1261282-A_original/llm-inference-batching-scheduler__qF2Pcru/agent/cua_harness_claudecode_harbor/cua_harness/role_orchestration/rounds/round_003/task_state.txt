@@ -1,0 +1,11 @@
+当前任务状态:
+- 已完成:
+  - 只读勘察事实基线（round_001）：两输入文件各 800 行、request_id 无重复、每行恰好 `request_id`/`prompt_len`/`gen_len` 三字段且 prompt/gen 为 int 非 bool；b1 prompt 32/2038/345423、gen 16/1021/122503，b2 prompt 36/677/140476、gen 16/1200/46597。
+  - cost_model 评估口径（round_001，round_002 复算确认）：主入口 `plan_metrics(requests, plan)`，返回键 `cost,pad_tokens,real_tokens,latencies,pad_ratio,p95_latency_ms,sequential_timecost`；cost 含逐批 prefill/decode + 每唯一 shape `500·s²` compile + `1e7×批数`；pad_ratio=pad/real；p95 用 `ceil(0.95n)-1` 且每 shape 首批首请求 +1500ms；seq 按 batch_id 排序累加批内 max。
+  - baseline 结构（round_001）：逐请求 JSONL，含 `request_id/batch_id/shape{seq_align,heads_align,hidden_align}`，batch_id `b-%04d`，GRAN=64、MAX_SHAPES=8。
+  - 输入不可变基线（round_001）：两输入文件 sha256 已锁定，作为 C8 判据。
+  - 评估粒度=64（round_001 建议、round_002 以 `CostModel(64)` 实测确认）。
+  - 两 plan 交付物已生成并全部约束达标（round_002，verifier 从磁盘独立重算）：C1 存在（各 800 行）、C2 覆盖唯一（无缺失/重复/多余）、C3 形状合法（bad_shape=0）、C4 batch 内一致（nonuniform_batches=0）、C5 合并唯一形状=6≤8、C6 b1 四指标全达标（cost 2.8910e11<3.0e11、pad 0.0529<0.055、p95 2.0359e6<2.1e6、seq 2.5838e8<2.7e8）、C7 b2 四指标全达标（cost 4.5686e10<4.8e10、pad 0.1364<0.15、p95 1.9534e5<2.1e5、seq 2.9855e7<3.2e7）、C8 输入 sha256 与 round_001 基线逐字节一致、C9 记录格式贴合原题三字段。
+- 未完成: 无（全部 blocking 验收约束 C1–C9 均已 verifier verified）。
+- 阻塞/风险: 无阻断约束；round_002 报告无缺口、无不可信产物。最紧裕度为 b2 pad（90.9%）与 b1 cost/pad/p95（约 96%），均在阈值内且由权威 cost_model 副本实测，无需再迭代。
+- 不可信/不可复用: 无（round_002 为 verifier 从磁盘独立重算，可复用；审计产生的 `cost_model.cpython-313.pyc` 已删除）。

@@ -20,6 +20,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+historical-context = ["tokenizers"]
 # starlette>=1.6 imports httpx2 in its TestClient and only falls back to the
 # deprecated httpx; pinning httpx2 keeps the suite warning-free.
 test = [

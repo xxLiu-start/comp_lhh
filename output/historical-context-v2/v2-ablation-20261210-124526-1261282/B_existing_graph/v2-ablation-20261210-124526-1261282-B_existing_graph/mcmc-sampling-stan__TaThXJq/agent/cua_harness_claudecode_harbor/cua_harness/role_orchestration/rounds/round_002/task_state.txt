@@ -1,0 +1,10 @@
+当前任务状态:
+- 已完成（verifier 已确认）:
+  - C2 数据权威输入 verified：`/app/data.csv` 存在（351 字节、可读），列名恰为 `y, n`，68 数据行、均 numeric、0 NA，`y∈[0,16]`、`n∈[10,52]`，且 `y>=0` 与 `y<=n` 全为 TRUE（round_001）。
+  - 环境基础 verified：R 4.3.3 可用，`g++` 13.3.0 与 `make` 4.3 编译链就绪（round_001）。
+- 未完成（待验证）:
+  - C1 RStan 2.32.7 安装状态：round_001 确认 RStan 未安装（`rstan`/`RStan`/`StanHeaders`/`Stan` 均 FALSE），版本 2.32.7 无法核对 —— 待安装并验证。
+  - C3/C4/C5/C6/C7/C8：模型文件、R 脚本、采样设置、后验均值计算、txt 落盘、交付物路径、禁止捷径 —— 全部待验证（round_001 确认 4 个交付文件均不存在）。
+- 阻塞/风险:
+  - C1 为 blocking 且结论 unknown（round_001）：RStan 未安装，采样无法进行；若完整编译依赖缺失导致 `install.packages("rstan","2.32.7")` 失败，将转为硬阻塞。
+- 不可信/不可复用: 无（round_001 完整性 clean，task agent 自述经独立 CLI 复核属实，无未审计自述进入状态）。

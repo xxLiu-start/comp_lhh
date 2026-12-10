@@ -1,0 +1,33 @@
+任务契约:
+- 目标解释校准: 原始任务要求在 `/app/parallel_linear.py` 中实现 Megatron-LM 风格的张量并行线性层。`ColumnParallelLinear` 按列（out 维度）切分权重，前向输出等价于对完整输出做 all_gather（本 rank 只计算 out 维度的一个切片，`bias` 按 out 维度同样切片）；`RowParallelLinear` 按行（in 维度）切分权重，前向输出为各 rank 部分和的 all_reduce（本 rank 计算 `x_shard @ W_shard^T` 的部分结果，`bias` 在每个 rank 上保持完整）。两个类的 `__init__` 签名严格为 `(self, in_features, out_features, bias, master_weight)`，`master_weight` 是已初始化的完整未切分权重张量，需按 `torch.distributed.get_rank()`/`get_world_size()` 切分，每个 rank 只保留自己的分区；若启用 `bias`，`bias` 初始化为零。实现需通过针对权重/偏置初始化与分片、前向输出、权重/偏置梯度的测试，测试使用 world_size=1、2、4。
+- 已验证环境事实:
+  - 唯一可用 torch 解释器为缓存 venv 的 `python3.11`（Python 3.11.14，torch 2.5.1+cpu，CPU-only，无 nccl/mpi）；系统默认 `python3`（3.12.3）无 torch 且无 pip——`round_001`。
+  - gloo 后端可用；`mp.get_context("spawn")` 多进程 + 各自不同端口可非交互跑通 world_size=1/2/4 的 all_reduce/all_gather（verifier 独立重跑 PASS，非单进程伪造）——`round_001`。
+  - 可复用最小分布式驱动脚本 `/tmp/dist_probe/min_dist_check.py` 存在且可重复运行——`round_001`。
+  - `/app` 当前仅含 `.cua_harness/`，交付文件 `parallel_linear.py` ABSENT——`round_001`。
+- 待验证假设:
+  - `master_weight` 形状约定为 `[out_features, in_features]`（与 `nn.Linear` 一致，`forward` 为 `x @ W^T + b`）；若测试采用 `[in_features, out_features]` 则 C3/C4/C6/C7/C11 需整体调整——待实现 round 用真实前向/梯度对齐。
+  - 测试对“输出/梯度”的判定方式（收集各 rank 后拼接/求和与参考 `nn.Linear(master_weight)` 对比，或单进程内模拟）——待验证。
+  - 缓存 venv 的 `python3.11` 路径跨轮是否稳定可用——待本轮使用前重新确认。
+- 最终成功状态: `/app/parallel_linear.py` 存在且可导入，定义且仅定义符合签名的 `ColumnParallelLinear`、`RowParallelLinear`（继承 `torch.nn.Module`）；在 world_size=1/2/4 下，权重/偏置按规则分片、前向输出与参考线性层一致、权重/偏置梯度正确；`bias=True` 时偏置零初始化；未启用 bias 时行为正确。
+- 验收约束:
+  - C1 [blocking] 交付文件与路径: 原题依据="Create the file /app/parallel_linear.py"; 必须成立=该路径存在可导入的 Python 模块; 验证方式=CLI 检查文件存在并用 venv 解释器 `import parallel_linear`; 阻断条件=文件缺失或路径错误。
+  - C2 [blocking] 类与签名精确: 原题依据=给定 `__init__(self, in_features, out_features, bias, master_weight)`; 必须成立=两个类名、继承 `torch.nn.Module`、构造参数名与顺序完全一致; 验证方式=CLI 反射检查 `__init__` 形参; 阻断条件=类名/参数名/顺序不符。
+  - C3 [blocking] Column 权重按列切分: 原题依据="ColumnParallelLinear splits the weight matrix by columns"; 必须成立=本 rank 的 `weight` 是 `master_weight` 沿 out 维度的对应切片，形状 `[out_features/world_size, in_features]`; 验证方式=各 rank 比较 `weight` 与 `master_weight` 切片; 阻断条件=切分维度或范围错误。
+  - C4 [blocking] Column 输出 all_gather 等价: 原题依据="output should be concatenated along the last dimension as if using all_gather"; 必须成立=各 rank 前向输出为完整输出的一个 out 切片，拼接后等于参考 `nn.Linear(master_weight)` 输出; 验证方式=多进程收集各 rank 输出拼接后与参考对比; 阻断条件=输出不是对应切片或拼接后不一致。
+  - C5 [blocking] Column 偏置按 out 维度切分: 原题依据="bias should be sharded in the same way as the output dimension"; 必须成立=`bias=True` 时本 rank `bias` 形状 `[out_features/world_size]`，为完整零偏置的对应切片; 验证方式=各 rank 检查 bias 形状与值; 阻断条件=bias 未按 out 维度切分。
+  - C6 [blocking] Row 权重按行切分: 原题依据="RowParallelLinear splits the weight matrix by rows"; 必须成立=本 rank 的 `weight` 是 `master_weight` 沿 in 维度的对应切片，形状 `[out_features, in_features/world_size]`; 验证方式=各 rank 比较 weight 与切片; 阻断条件=切分维度或范围错误。
+  - C7 [blocking] Row 输出 all_reduce 等价: 原题依据="partial outputs should be summed together as if using all_reduce"; 必须成立=各 rank 前向输出为部分和，求和后等于参考线性层输出; 验证方式=多进程求和各 rank 输出与参考对比; 阻断条件=部分和定义错误或求和不一致。
+  - C8 [blocking] Row 偏置保持完整: 原题依据="the bias remains full on each rank"; 必须成立=`bias=True` 时每 rank `bias` 形状 `[out_features]`（完整，非切片）; 验证方式=各 rank 检查 bias 形状; 阻断条件=bias 被错误切分。
+  - C9 [blocking] master_weight 为权威输入并据此切分: 原题依据="receive an initialized master_weight ... and split it across ranks so each rank gets its partition"; 必须成立=权重分区严格来自传入的 `master_weight`，不得自行随机初始化; 验证方式=用已知 `master_weight` 构造并核对各 rank 分区; 阻断条件=权重与 master_weight 无关。
+  - C10 [blocking] 启用 bias 时零初始化: 原题依据="If bias is used, initialize the bias to zero"; 必须成立=`bias=True` 时偏置全为 0; 验证方式=检查 bias 张量值; 阻断条件=偏置非零。
+  - C11 [blocking] 梯度正确（权重与偏置）: 原题依据="tested for ... gradients for weights and bias"; 必须成立=各 rank `weight.grad`/`bias.grad` 与参考线性层对应分片的梯度一致; 验证方式=反向传播后比较梯度; 阻断条件=梯度缺失或不匹配。
+  - C12 [blocking] world_size 1/2/4 均正确: 原题依据="The tests will use world_size values of 1, 2, and 4"; 必须成立=三种规模下 C3–C11 全部成立（world_size=1 时退化为完整层）; 验证方式=分别以 1/2/4 进程运行核对; 阻断条件=任一规模失败。
+  - C13 [blocking] 仅使用指定分布式 API 获取 rank/world_size: 原题依据="fetch the world_size and rank ... using torch.distributed.get_world_size() and torch.distributed.get_rank()"; 必须成立=分片逻辑基于这两个调用; 验证方式=代码审查 + 行为核对; 阻断条件=硬编码 rank 或用其它来源。
+  - C14 [blocking] 不改变/不遗漏/不额外交付: 原题依据=仅要求创建该文件并实现两个类; 必须成立=不修改其它文件、不引入额外交付物或改变任务范围; 验证方式=CLI 检查 `/app` 变更集; 阻断条件=改动交付文件之外的内容。
+- 状态载体: `/app/parallel_linear.py`（唯一交付文件）；运行时状态为各 rank 进程内模块的 `weight`/`bias` 参数张量及其 `.grad`。
+- 权威输入闭包: 测试提供的 `in_features`、`out_features`、`bias` 标志、`master_weight`（完整未切分权重张量）；`torch.distributed` 的 `get_rank()`/`get_world_size()`；参考行为为标准 `nn.Linear(master_weight)` 的输出与梯度；运行解释器为 round_001 确认的 venv `python3.11`（torch 2.5.1+cpu）。
+- 状态产生流程: task agent 先确认 venv 解释器可用并复用 round_001 的 spawn 多进程驱动模式，再实现两个类（按列/行切分 master_weight、零初始化 bias、前向按 all_gather/all_reduce 等价计算、保证梯度可回传），最后以 world_size=1/2/4 非交互自测前向/分片/梯度；verifier 独立复核。
+- 提交/持久化边界: 仅写入 `/app/parallel_linear.py`；自测脚本若需创建应放在临时/非交付位置（如 `/tmp/`）且不污染 `/app` 交付边界；不得改动 `.cua_harness` 编排文件。
+- 可接受证据: CLI 可复核的输出——venv 解释器可用性确认、`/app/parallel_linear.py` 存在且可导入、反射得到的类名与 `__init__` 形参、各 rank 权重/偏置分区与 `master_weight` 切片的比对、world_size=1/2/4 下前向输出（拼接/求和）与参考 `nn.Linear` 的一致性、反向后权重/偏置梯度与参考分片的一致性；自测脚本路径与真实运行输出。
+- 不可接受捷径: 不得用单进程伪造 rank 来“验证”多进程行为；不得硬编码 world_size/rank；不得以随机权重替代 master_weight 切分；不得在未以真实多进程确认 world_size=2/4 通过时宣称通过；不得修改交付文件之外的内容；不得用系统默认 `python3`（无 torch）运行任何 torch 命令。

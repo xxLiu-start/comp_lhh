@@ -1,0 +1,19 @@
+{
+  "wall_elapsed_seconds": 1885.655115565285,
+  "graph_overhead_seconds": 85.13601419515908,
+  "task_elapsed_seconds": 1800.519101370126,
+  "agent_execution_seconds": 1800.519101370126,
+  "end_to_end_seconds": 1885.655115565285,
+  "graph_maintenance_seconds": 85.12330057751387,
+  "graph_retrieval_seconds": 0.012693321332335472,
+  "graph_utility_seconds": 2.0296312868595123e-05,
+  "graph_overhead_by_kind": {
+    "maintenance": 85.12330057751387,
+    "retrieval": 0.012693321332335472,
+    "utility": 2.0296312868595123e-05
+  },
+  "task_timeout_seconds": 1800.0,
+  "time_accounting": "exclude_graph",
+  "budget_elapsed_seconds": 1800.519101370126,
+  "graph_root": "/data0/liuxule/project/LHH/llh/LongHorizon-Harness/runtime/historical_context/terminal-bench-2.0-inspect/mcmc-sampling-stan/3a1d5b87-0104-4b55-bf6a-8fcfd21b89a3"
+}

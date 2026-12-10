@@ -1,0 +1,11 @@
+当前任务状态:
+- 已完成（verifier 确认）:
+  - 环境事实 H1 已验证（round_001）: `/app` 下现有 8 项文件，`cli_tool`、`weights.json`、`prediction.txt` 三者均不存在；基线干净、未被污染。
+  - 环境事实 H2 已验证（round_001）: 无任何 C/C++/Go/Rust 编译器、无 make/cmake；唯一运行时为 Python 3.13.7 + pip 25.2，torch/numpy/PIL 均未安装。
+  - 环境事实 H3 已验证（round_001）: `model.pth` 为 zip 容器，含 6 个 float32 blob（50176/64/1024/64/640/40 字节），`model.py` 为三层 Linear+ReLU，推断 input=784、hidden=16、classes=10。
+  - 环境事实 H4 已验证（round_001）: `image.png` 为 28×28、bitdepth 8、colortype 0（灰度）、含 IEND。
+- 未完成: 全部最终交付物——`/app/cli_tool`（可执行）、`/app/weights.json`、`/app/prediction.txt`（仅含预测数字 0-9）、`./cli_tool weights.json image.png` 调用、stdout 仅输出数字、权重真实加载、对 `image.png` 真实前向推理，均尚未建立（round_001 确认三者不存在）。
+- 阻塞/风险:
+  - 契约级阻断（round_001 验收约束反查）: 原 C1 要求 `cli_tool` 为"可执行 ELF/二进制而非脚本别名"，与真实环境（无 C 编译器）冲突，已在本轮修订为可执行文件形态（见任务契约 C1）。
+  - 关键未决事实（round_001 标注 unknown）: 输入归一化方式（/255 vs mean/std）未确认，直接影响预测正确性；`data.pkl` 的 key→tensor 精确映射需 torch 才能独立确认。
+- 不可信/不可复用: 无（round_001 为只读探索，未产生任何 task agent 交付物自述）。

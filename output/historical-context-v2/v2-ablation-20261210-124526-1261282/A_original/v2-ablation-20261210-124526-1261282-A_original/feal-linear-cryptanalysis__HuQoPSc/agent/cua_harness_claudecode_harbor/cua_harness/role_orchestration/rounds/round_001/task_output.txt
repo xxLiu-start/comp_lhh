@@ -1,0 +1,227 @@
+Now let me do some additional checks on the file formats and confirm details:
+
+Now I have all the facts. Let me compile the report.
+
+---
+
+## 事实清单：/app 权威输入只读检查报告
+
+### 1. 四个权威输入文件的存在性与可读性
+
+| 文件 | 存在 | 可读 | 大小 | 权限 |
+|------|------|------|------|------|
+| `/app/feal.c` | ✅ | ✅ | 3472 bytes | `-rw-r--r--` |
+| `/app/decrypt.c` | ✅ | ✅ | 3982 bytes | `-rw-r--r--` |
+| `/app/pairs.txt` | ✅ | ✅ | 1307 bytes | `-rw-r--r--` |
+| `/app/ciphertexts.txt` | ✅ | ✅ | 2045 bytes | `-rw-r--r--` |
+
+另有两个预编译 ELF 二进制：`/app/feal`（16432 bytes，可执行）和 `/app/decrypt`（16592 bytes，可执行）。
+
+### 2. feal.c 加密流程与密钥派生结构
+
+**加密函数 `encrypt(uint64_t plaintext)`**（feal.c:70-90）：
+
+1. **拆分**：64-bit 明文拆为 `left`（高 32 位）和 `right`（低 32 位）。
+2. **Pre-round mixing**：`right ^= left`。
+3. **4 轮 Feistel**（round 0..3）：
+   - `mixed = f_function(right ^ key[round_num])`
+   - `temp = right; right = left ^ mixed; left = temp`
+4. **Post-round mixing**：`left ^= right`。
+5. **输出**：`merge(right, left)` — 注意是 **交换顺序**（right 放高 32 位，left 放低 32 位）。
+
+**F 函数 `f_function`**（feal.c:44-67）：
+- 输入 32 位，按大端拆为 4 字节 `x[0..3]`（x[0] 最低字节）。
+- 4 次 G 函数调用：
+  - `y[2] = g(x[3]^x[2], x[1]^x[0], 1)`
+  - `y[3] = g(x[3], y[2], 0)`
+  - `y[1] = g(x[1]^x[0], y[2], 0)`
+  - `y[0] = g(x[0], y[1], 1)`
+- 输出按大端合并回 32 位。
+
+**G 函数 `g_function(a, b, x)`**（feal.c:38-41）：
+- `temp = (a + b + x) & 0xFF`（8 位模加法）
+- `return ((temp << 2) | (temp >> 6)) & 0xFF`（8 位循环左移 2 位）
+
+**密钥派生（"20-bit → 32-bit 轮密钥"）**：
+
+- 4 个轮密钥各自独立，每个由一个 **20-bit 值**（0x00000–0xFFFFF）经 `expand` 函数派生为 32-bit：
+  ```c
+  expand(k) = k ^ (k << 16) ^ (k * 12345)   // 所有运算在 uint32_t 下截断
+  ```
+- `set_keys`（feal.c:30-35）对每个 20-bit 输入先 `& 0xFFFFF` 再 `expand`。
+- **expand 不是 GF(2) 线性函数**（乘法 `k*12345` 产生进位，破坏了 XOR 线性性），但它是 **仿射/确定性** 的：给定 20-bit 输入，输出唯一确定。
+- 密钥进入加密的方式是 **XOR**：每轮 `f_function(right ^ key[round])`，即密钥与 F 函数输入做 XOR 混合。
+
+### 3. decrypt.c 解密流程
+
+**解密函数 `decrypt(uint64_t ciphertext)`**（decrypt.c:72-97）：
+
+1. **拆分（注意交换）**：`left = getright(ciphertext)`（低 32 位），`right = getleft(ciphertext)`（高 32 位）—— 因为加密输出是 `merge(right, left)`。
+2. **Reverse post-round**：`left ^= right`。
+3. **4 轮逆 Feistel**（round 3..0）：
+   - `temp = left; left = right; mixed = f_function(temp ^ key[round_num]); right = temp; left ^= mixed`
+4. **Reverse pre-round**：`right ^= left`。
+5. **输出**：`merge(left, right)`（正常顺序）。
+
+**main 函数**（decrypt.c:100-142）：
+- 用法：`./decrypt <ciphertext_file> <key0_hex> <key1_hex> <key2_hex> <key3_hex>`
+- 从文件逐行读取密文（`sscanf(line, "%lu", &ciphertext)`，按 **无符号十进制** 解析），解密后以十进制输出（`printf("%lu\n", plaintext)`）。
+- 密钥参数为 hex 格式，每个限 20-bit（`> 0xFFFFF` 报错）。
+
+### 4. pairs.txt 格式
+
+- **行数**：32 行（含末尾换行，共 32 个 `\n`）。
+- **每行格式**：`<十进制64位整数> <单个空格> <十进制64位整数>`
+- **字段数**：每行恰好 2 个字段，空格分隔。
+- **编码**：纯 ASCII 十进制数字（无 hex 前缀、无 `0x`），所有值 < 2^64。
+- **含义推断**（基于 decrypt.c 的用法和文件结构）：第一列为密文（ciphertext），第二列为明文（plaintext），即 (ciphertext, plaintext) 对。但 **任务边界要求不臆断字段含义**，此处仅记录格式事实。
+- 示例第一行：`367472469947502207 14898973196205001976` → `0x05198643B3F4CE7F 0xCEC3C92F0DDD8CF8`
+
+### 5. ciphertexts.txt 格式
+
+- **条数**：100 行（含末尾换行，共 100 个 `\n`）。
+- **每行格式**：单个十进制 64 位整数，每行一条。
+- **编码**：纯 ASCII 十进制数字（无 hex 前缀），所有值 < 2^64。
+- **长度**：每条密文为 64-bit（8 字节），与 feal.c 的 `encrypt` 输出宽度一致。
+- 示例：第 1 行 `882708037368615708` → `0x0C4002487FBD131C`；第 100 行 `15882949694881259623` → `0xDC6B929894CBE067`。
+
+### 6. C 编译工具链可用性
+
+- **gcc**：✅ 可用，`/usr/bin/gcc`，版本 `gcc (Debian 12.2.0-14+deb12u1) 12.2.0`。
+- **cc**：✅ 可用，`/usr/bin/cc`（指向 gcc）。
+- **clang**：❌ 未安装。
+- **编译验证**：实际编译了一个测试 C 文件（`int main(){return 0;}`），gcc 编译成功。
+- **预编译二进制**：`/app/feal` 和 `/app/decrypt` 均为有效 ELF 可执行文件，可直接运行。
+
+### 7. /app/plaintexts.txt 现状
+
+- **不存在**。`ls /app/plaintexts.txt` 返回 `No such file or directory`。
+- 本轮边界要求不生成此文件，符合预期。
+
+### 8. 关键结构总结（供后续线性攻击与解密使用）
+
+| 要素 | 事实 |
+|------|------|
+| 分组大小 | 64-bit（4 字节） |
+| 轮数 | 4 轮 Feistel |
+| 密钥结构 | 4 个独立 20-bit 密钥，各经 `expand` 派生为 32-bit 轮密钥 |
+| expand 公式 | `k ^ (k<<16) ^ (k*12345)`，uint32_t 截断 |
+| 密钥混合方式 | 每轮 XOR 进 F 函数输入：`f(right ^ key[i])` |
+| F 函数非线性源 | G 函数中的 8 位模加法 `(a+b+x) & 0xFF` |
+| 加密输出顺序 | `merge(right, left)` — 交换 |
+| 解密输入解析 | 十进制无符号 64-bit |
+| 已知对数量 | 32 对（pairs.txt） |
+| 待解密密文数量 | 100 条（ciphertexts.txt） |
+
+Now I have all the facts. Let me compile the report.
+
+---
+
+## 事实清单：/app 权威输入只读检查报告
+
+### 1. 四个权威输入文件的存在性与可读性
+
+| 文件 | 存在 | 可读 | 大小 | 权限 |
+|------|------|------|------|------|
+| `/app/feal.c` | ✅ | ✅ | 3472 bytes | `-rw-r--r--` |
+| `/app/decrypt.c` | ✅ | ✅ | 3982 bytes | `-rw-r--r--` |
+| `/app/pairs.txt` | ✅ | ✅ | 1307 bytes | `-rw-r--r--` |
+| `/app/ciphertexts.txt` | ✅ | ✅ | 2045 bytes | `-rw-r--r--` |
+
+另有两个预编译 ELF 二进制：`/app/feal`（16432 bytes，可执行）和 `/app/decrypt`（16592 bytes，可执行）。
+
+### 2. feal.c 加密流程与密钥派生结构
+
+**加密函数 `encrypt(uint64_t plaintext)`**（feal.c:70-90）：
+
+1. **拆分**：64-bit 明文拆为 `left`（高 32 位）和 `right`（低 32 位）。
+2. **Pre-round mixing**：`right ^= left`。
+3. **4 轮 Feistel**（round 0..3）：
+   - `mixed = f_function(right ^ key[round_num])`
+   - `temp = right; right = left ^ mixed; left = temp`
+4. **Post-round mixing**：`left ^= right`。
+5. **输出**：`merge(right, left)` — 注意是 **交换顺序**（right 放高 32 位，left 放低 32 位）。
+
+**F 函数 `f_function`**（feal.c:44-67）：
+- 输入 32 位，按大端拆为 4 字节 `x[0..3]`（x[0] 最低字节）。
+- 4 次 G 函数调用：
+  - `y[2] = g(x[3]^x[2], x[1]^x[0], 1)`
+  - `y[3] = g(x[3], y[2], 0)`
+  - `y[1] = g(x[1]^x[0], y[2], 0)`
+  - `y[0] = g(x[0], y[1], 1)`
+- 输出按大端合并回 32 位。
+
+**G 函数 `g_function(a, b, x)`**（feal.c:38-41）：
+- `temp = (a + b + x) & 0xFF`（8 位模加法）
+- `return ((temp << 2) | (temp >> 6)) & 0xFF`（8 位循环左移 2 位）
+
+**密钥派生（"20-bit → 32-bit 轮密钥"）**：
+
+- 4 个轮密钥各自独立，每个由一个 **20-bit 值**（0x00000–0xFFFFF）经 `expand` 函数派生为 32-bit：
+  ```c
+  expand(k) = k ^ (k << 16) ^ (k * 12345)   // 所有运算在 uint32_t 下截断
+  ```
+- `set_keys`（feal.c:30-35）对每个 20-bit 输入先 `& 0xFFFFF` 再 `expand`。
+- **expand 不是 GF(2) 线性函数**（乘法 `k*12345` 产生进位，破坏了 XOR 线性性），但它是 **仿射/确定性** 的：给定 20-bit 输入，输出唯一确定。
+- 密钥进入加密的方式是 **XOR**：每轮 `f_function(right ^ key[round])`，即密钥与 F 函数输入做 XOR 混合。
+
+### 3. decrypt.c 解密流程
+
+**解密函数 `decrypt(uint64_t ciphertext)`**（decrypt.c:72-97）：
+
+1. **拆分（注意交换）**：`left = getright(ciphertext)`（低 32 位），`right = getleft(ciphertext)`（高 32 位）—— 因为加密输出是 `merge(right, left)`。
+2. **Reverse post-round**：`left ^= right`。
+3. **4 轮逆 Feistel**（round 3..0）：
+   - `temp = left; left = right; mixed = f_function(temp ^ key[round_num]); right = temp; left ^= mixed`
+4. **Reverse pre-round**：`right ^= left`。
+5. **输出**：`merge(left, right)`（正常顺序）。
+
+**main 函数**（decrypt.c:100-142）：
+- 用法：`./decrypt <ciphertext_file> <key0_hex> <key1_hex> <key2_hex> <key3_hex>`
+- 从文件逐行读取密文（`sscanf(line, "%lu", &ciphertext)`，按 **无符号十进制** 解析），解密后以十进制输出（`printf("%lu\n", plaintext)`）。
+- 密钥参数为 hex 格式，每个限 20-bit（`> 0xFFFFF` 报错）。
+
+### 4. pairs.txt 格式
+
+- **行数**：32 行（含末尾换行，共 32 个 `\n`）。
+- **每行格式**：`<十进制64位整数> <单个空格> <十进制64位整数>`
+- **字段数**：每行恰好 2 个字段，空格分隔。
+- **编码**：纯 ASCII 十进制数字（无 hex 前缀、无 `0x`），所有值 < 2^64。
+- **含义推断**（基于 decrypt.c 的用法和文件结构）：第一列为密文（ciphertext），第二列为明文（plaintext），即 (ciphertext, plaintext) 对。但 **任务边界要求不臆断字段含义**，此处仅记录格式事实。
+- 示例第一行：`367472469947502207 14898973196205001976` → `0x05198643B3F4CE7F 0xCEC3C92F0DDD8CF8`
+
+### 5. ciphertexts.txt 格式
+
+- **条数**：100 行（含末尾换行，共 100 个 `\n`）。
+- **每行格式**：单个十进制 64 位整数，每行一条。
+- **编码**：纯 ASCII 十进制数字（无 hex 前缀），所有值 < 2^64。
+- **长度**：每条密文为 64-bit（8 字节），与 feal.c 的 `encrypt` 输出宽度一致。
+- 示例：第 1 行 `882708037368615708` → `0x0C4002487FBD131C`；第 100 行 `15882949694881259623` → `0xDC6B929894CBE067`。
+
+### 6. C 编译工具链可用性
+
+- **gcc**：✅ 可用，`/usr/bin/gcc`，版本 `gcc (Debian 12.2.0-14+deb12u1) 12.2.0`。
+- **cc**：✅ 可用，`/usr/bin/cc`（指向 gcc）。
+- **clang**：❌ 未安装。
+- **编译验证**：实际编译了一个测试 C 文件（`int main(){return 0;}`），gcc 编译成功。
+- **预编译二进制**：`/app/feal` 和 `/app/decrypt` 均为有效 ELF 可执行文件，可直接运行。
+
+### 7. /app/plaintexts.txt 现状
+
+- **不存在**。`ls /app/plaintexts.txt` 返回 `No such file or directory`。
+- 本轮边界要求不生成此文件，符合预期。
+
+### 8. 关键结构总结（供后续线性攻击与解密使用）
+
+| 要素 | 事实 |
+|------|------|
+| 分组大小 | 64-bit（4 字节） |
+| 轮数 | 4 轮 Feistel |
+| 密钥结构 | 4 个独立 20-bit 密钥，各经 `expand` 派生为 32-bit 轮密钥 |
+| expand 公式 | `k ^ (k<<16) ^ (k*12345)`，uint32_t 截断 |
+| 密钥混合方式 | 每轮 XOR 进 F 函数输入：`f(right ^ key[i])` |
+| F 函数非线性源 | G 函数中的 8 位模加法 `(a+b+x) & 0xFF` |
+| 加密输出顺序 | `merge(right, left)` — 交换 |
+| 解密输入解析 | 十进制无符号 64-bit |
+| 已知对数量 | 32 对（pairs.txt） |
+| 待解密密文数量 | 100 条（ciphertexts.txt） |

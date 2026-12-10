@@ -27,13 +27,43 @@ class HistoricalContextConfig:
     maintenance_timeout_seconds: int = 60
     retrieval_timeout_seconds: int = 30
     graph_max_output_tokens: int = 4096
+    version: str = "v1"
+    construction: bool = True
+    active_retrieval: bool = True
+    active_retrieval_strategy: str = 'active'
+    cross_role_retrieval: bool = True
+    utility_auditor: bool = False
+    retrieval_cache: bool = False
+    max_retrieval_rounds: int = 5
+    max_tool_calls: int = 12
+    active_max_expansion_depth: int = 3
+    active_timeout_seconds: int = 30
+    active_max_output_tokens: int = 4096
+    safety_margin: int = 256
+    tokenizer_path: str | None = None
+    require_exact_tokens: bool = False
+    max_source_retries: int = 2
+    max_operation_repairs: int = 1
 
     def __post_init__(self) -> None:
-        for name in ("enabled", "maintenance", "retrieval", "manager", "auditor"):
+        for name in ("enabled", "maintenance", "retrieval", "manager", "auditor", "construction", "active_retrieval", "cross_role_retrieval", "utility_auditor", "retrieval_cache", "require_exact_tokens"):
             if type(getattr(self, name)) is not bool:
                 raise ValueError(f"{name} must be boolean")
         if not isinstance(self.root, str) or not self.root.strip():
             raise ValueError("storage root must be a nonempty path string")
+        if self.version not in {"v1", "v2"}:
+            raise ValueError("version must be v1 or v2")
+        if self.active_retrieval_strategy not in {'active', 'legacy'}:
+            raise ValueError('unknown retrieval strategy')
+        if type(self.max_operation_repairs) is not int or not 0 <= self.max_operation_repairs <= 3:
+            raise ValueError('max_operation_repairs must be 0..3')
+        for name in ("max_retrieval_rounds", "max_tool_calls", "active_max_expansion_depth", "active_timeout_seconds", "active_max_output_tokens", "max_source_retries"):
+            if type(getattr(self, name)) is not int or getattr(self, name) < 1:
+                raise ValueError(f"{name} must be a positive integer")
+        if self.active_max_expansion_depth > 8 or type(self.safety_margin) is not int or self.safety_margin < 0:
+            raise ValueError("invalid active retrieval safety limits")
+        if self.tokenizer_path is not None and (not isinstance(self.tokenizer_path, str) or not self.tokenizer_path):
+            raise ValueError("tokenizer_path must be a local path")
         for name in ("max_expansion_depth", "default_expansion_depth", "max_candidates", "max_anchors", "output_reserve"):
             if type(getattr(self, name)) is not int:
                 raise ValueError(f"{name} must be an integer")
@@ -61,7 +91,7 @@ class HistoricalContextConfig:
         h = data["historical_context"]
         if not isinstance(h, dict):
             raise ValueError("historical_context must be a TOML table")
-        allowed = {"enabled", "storage_backend", "storage", "graph", "maintenance", "retrieval", "manager", "executor", "auditor", "token_budget", "fallback"}
+        allowed = {"enabled", "version", "storage_backend", "storage", "graph", "maintenance", "retrieval", "manager", "executor", "auditor", "token_budget", "fallback", "construction", "active_retrieval", "utility_auditor", "roles", "cache"}
         if set(h) - allowed:
             raise ValueError("unknown historical_context configuration")
         sections: dict[str, dict[str, Any]] = {}
@@ -71,8 +101,11 @@ class HistoricalContextConfig:
             "maintenance": {"enabled", "llm_extraction", "llm_summarization", "llm_relation_building", "incremental_update", "timeout_seconds", "max_output_tokens"},
             "retrieval": {"enabled", "llm_query_generation", "llm_selection", "adaptive_detail_retrieval", "deduplicate", "max_candidates", "max_anchors", "timeout_seconds"},
             "manager": {"enabled", "allowed_node_types"}, "auditor": {"enabled", "allowed_node_types"},
-            "executor": {"enabled"}, "token_budget": {"manager", "auditor", "executor", "context_window", "output_reserve"},
+            "executor": {"enabled"}, "token_budget": {"manager", "auditor", "executor", "context_window", "output_reserve", "safety_margin", "tokenizer_path", "require_exact_tokens"},
             "fallback": {"maintenance_failure", "retrieval_failure"},
+            "construction": {"enabled", "max_source_retries", "max_operation_repairs"},
+            "active_retrieval": {"enabled", "strategy", "cross_role", "max_retrieval_rounds", "max_tool_calls", "max_expansion_depth", "timeout_seconds", "max_output_tokens"},
+            "utility_auditor": {"enabled"}, "roles": {"manager", "executor", "auditor"}, "cache": {"enabled"},
         }
         for section, names in keys.items():
             value = h.get(section, {})
@@ -95,11 +128,13 @@ class HistoricalContextConfig:
                 raise ValueError("role whitelist cannot be broadened")
         if sections["executor"].get("enabled", False) is not False or sections["token_budget"].get("executor", 0) != 0:
             raise ValueError("executor history injection is unsupported in v1")
+        if sections["roles"].get("executor", False) is not False:
+            raise ValueError("executor history injection is unsupported")
         if sections["fallback"].get("maintenance_failure", "preserve_raw_and_continue") != "preserve_raw_and_continue":
             raise ValueError("maintenance must preserve raw and continue")
         return cls(enabled=h.get("enabled", False), root=sections["storage"].get("root", "runtime/historical_context"),
             maintenance=sections["maintenance"].get("enabled", True), retrieval=sections["retrieval"].get("enabled", True),
-            manager=sections["manager"].get("enabled", True), auditor=sections["auditor"].get("enabled", True),
+            manager=sections["roles"].get("manager", sections["manager"].get("enabled", True)), auditor=sections["roles"].get("auditor", sections["auditor"].get("enabled", True)),
             max_expansion_depth=sections["graph"].get("max_expansion_depth", 2),
             default_expansion_depth=sections["graph"].get("default_expansion_depth", 1),
             max_candidates=sections["retrieval"].get("max_candidates", 48), max_anchors=sections["retrieval"].get("max_anchors", 64),
@@ -108,4 +143,18 @@ class HistoricalContextConfig:
             retrieval_failure=sections["fallback"].get("retrieval_failure", "original_history"),
             maintenance_timeout_seconds=sections["maintenance"].get("timeout_seconds", 60),
             retrieval_timeout_seconds=sections["retrieval"].get("timeout_seconds", 30),
-            graph_max_output_tokens=sections["maintenance"].get("max_output_tokens", 4096))
+            graph_max_output_tokens=sections["maintenance"].get("max_output_tokens", 4096),
+            version=h.get("version", "v1"), construction=sections["construction"].get("enabled", True),
+            active_retrieval=sections["active_retrieval"].get("enabled", True),
+            active_retrieval_strategy=sections['active_retrieval'].get('strategy','active'),
+            cross_role_retrieval=sections["active_retrieval"].get("cross_role", True),
+            max_retrieval_rounds=sections["active_retrieval"].get("max_retrieval_rounds", 5),
+            max_tool_calls=sections["active_retrieval"].get("max_tool_calls", 12),
+            active_max_expansion_depth=sections["active_retrieval"].get("max_expansion_depth", 3),
+            active_timeout_seconds=sections["active_retrieval"].get("timeout_seconds", 30),
+            active_max_output_tokens=sections["active_retrieval"].get("max_output_tokens", 4096),
+            utility_auditor=sections["utility_auditor"].get("enabled", False), retrieval_cache=sections["cache"].get("enabled", False),
+            safety_margin=sections["token_budget"].get("safety_margin", 256), tokenizer_path=sections["token_budget"].get("tokenizer_path"),
+            require_exact_tokens=sections["token_budget"].get("require_exact_tokens", False),
+            max_source_retries=sections["construction"].get("max_source_retries", 2),
+            max_operation_repairs=sections['construction'].get('max_operation_repairs',1))

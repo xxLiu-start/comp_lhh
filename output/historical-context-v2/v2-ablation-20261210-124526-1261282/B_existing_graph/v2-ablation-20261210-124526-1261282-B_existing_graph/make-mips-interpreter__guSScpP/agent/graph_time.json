@@ -1,0 +1,18 @@
+{
+  "wall_elapsed_seconds": 1805.5641665505245,
+  "graph_overhead_seconds": 5.1049784468486905,
+  "task_elapsed_seconds": 1800.4591881036758,
+  "agent_execution_seconds": 1800.4591881036758,
+  "end_to_end_seconds": 1805.5641665505245,
+  "graph_maintenance_seconds": 5.092302601784468,
+  "graph_retrieval_seconds": 0.012675845064222813,
+  "graph_utility_seconds": 0.0,
+  "graph_overhead_by_kind": {
+    "maintenance": 5.092302601784468,
+    "retrieval": 0.012675845064222813
+  },
+  "task_timeout_seconds": 1800.0,
+  "time_accounting": "exclude_graph",
+  "budget_elapsed_seconds": 1800.4591881036758,
+  "graph_root": "/data0/liuxule/project/LHH/llh/LongHorizon-Harness/runtime/historical_context/terminal-bench-2.0-inspect/make-mips-interpreter/808ee23e-801b-4efb-95ea-0be3b57f72ca"
+}

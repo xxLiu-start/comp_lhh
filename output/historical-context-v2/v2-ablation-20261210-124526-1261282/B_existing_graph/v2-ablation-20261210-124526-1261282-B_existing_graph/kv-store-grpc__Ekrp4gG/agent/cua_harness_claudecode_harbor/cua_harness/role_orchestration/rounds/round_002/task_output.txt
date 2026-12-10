@@ -1,0 +1,117 @@
+I'll start by verifying the environment baseline, then attempt the system-level install.
+
+Environment confirmed: Python 3.13.7, pip 25.2 at `/usr/local/lib/python3.13/site-packages` (system-level, not `--user`), both packages absent. Now let me attempt the install.
+
+Precompiled wheels (`cp313-cp313-manylinux_2_17_x86_64`) were found and installed — no source compilation was needed. Now let me verify with the required `pip show` and import checks.
+
+All acceptance criteria are met. Here is my report.
+
+## 执行结果
+
+**任务：系统级安装 grpcio==1.73.0 与 grpcio-tools==1.73.0 — 已完成，全部验收标准通过。**
+
+### 实际执行的命令
+
+1. **环境基线核对**（复用 round_001 已验证状态，并二次确认）：
+   - `python3 --version` → Python 3.13.7
+   - `pip --version` → pip 25.2，指向 `/usr/local/lib/python3.13/site-packages`（系统级，非 `--user`）
+   - `pip show grpcio` / `pip show grpcio-tools` → 均 `Package(s) not found`，确认安装前未安装。
+
+2. **安装**：`pip install grpcio==1.73.0 grpcio-tools==1.73.0`
+   - 结果：`Successfully installed grpcio-1.73.0 grpcio-tools-1.73.0 protobuf-6.33.6 setuptools-84.2.1`
+
+3. **验证**：`pip show grpcio`、`pip show grpcio-tools`、`python3 -c "import grpc, grpc_tools"`。
+
+### 关于 wheel / 源码编译（任务要求如实报告）
+
+**1.73.0 存在预编译 wheel，无需源码编译。** pip 实际下载并安装的是：
+- `grpcio-1.73.0-cp313-cp313-manylinux_2_17_x86_64.manylinux2014_x86_64.whl`（6.0 MB）
+- `grpcio_tools-1.73.0-cp313-cp313-manylinux_2_17_x86_64.manylinux2014_x86_64.whl`（2.7 MB）
+
+即针对当前 Python 3.13（cp313）+ manylinux x86_64 的官方预编译二进制。因此 gcc / protobuf 头文件等构建工具链**未被触发、无需检查**。未发生任何版本降级。
+
+### 安装后两包的实际 Version 与 Location（真实 `pip show` 输出）
+
+| 包 | Version | Location |
+|---|---|---|
+| grpcio | **1.73.0** | `/usr/local/lib/python3.13/site-packages` |
+| grpcio-tools | **1.73.0** | `/usr/local/lib/python3.13/site-packages` |
+
+两者均精确 1.73.0，且 Location 落在系统级 site-packages（`/usr/local/lib/python3.13/site-packages`），**非** `~/.local` 用户级路径。
+
+### import 验证
+
+`python3 -c "import grpc, grpc_tools"` 无异常，输出：
+- `grpc version: 1.73.0`
+- `grpc location: /usr/local/lib/python3.13/site-packages/grpc/__init__.py`
+- `grpc_tools location: /usr/local/lib/python3.13/site-packages/grpc_tools/__init__.py`
+- `IMPORT OK`
+
+### 附带依赖（安装过程自动拉取，位于同一系统 site-packages）
+
+- `protobuf 6.33.6`（满足 grpcio-tools 的 `protobuf>=6.30.0,<7.0.0`）
+- `setuptools 84.2.1`（grpcio-tools 依赖）
+
+### 边界遵守
+
+未创建 `/app/kv-store.proto`、未生成任何 `*_pb2*.py`、未编写 `server.py`、未启动任何后台进程。本轮仅完成“系统级安装两包”这一项状态变化。
+
+### 剩余问题
+
+无。唯一提示：pip 输出了 `Running pip as the 'root' user` 的常规 WARNING（root 安装的系统级预期行为，不影响验收），以及 pip 25.2 → 26.3.1 的升级提示（与任务无关，未执行）。
+
+All acceptance criteria are met. Here is my report.
+
+## 执行结果
+
+**任务：系统级安装 grpcio==1.73.0 与 grpcio-tools==1.73.0 — 已完成，全部验收标准通过。**
+
+### 实际执行的命令
+
+1. **环境基线核对**（复用 round_001 已验证状态，并二次确认）：
+   - `python3 --version` → Python 3.13.7
+   - `pip --version` → pip 25.2，指向 `/usr/local/lib/python3.13/site-packages`（系统级，非 `--user`）
+   - `pip show grpcio` / `pip show grpcio-tools` → 均 `Package(s) not found`，确认安装前未安装。
+
+2. **安装**：`pip install grpcio==1.73.0 grpcio-tools==1.73.0`
+   - 结果：`Successfully installed grpcio-1.73.0 grpcio-tools-1.73.0 protobuf-6.33.6 setuptools-84.2.1`
+
+3. **验证**：`pip show grpcio`、`pip show grpcio-tools`、`python3 -c "import grpc, grpc_tools"`。
+
+### 关于 wheel / 源码编译（任务要求如实报告）
+
+**1.73.0 存在预编译 wheel，无需源码编译。** pip 实际下载并安装的是：
+- `grpcio-1.73.0-cp313-cp313-manylinux_2_17_x86_64.manylinux2014_x86_64.whl`（6.0 MB）
+- `grpcio_tools-1.73.0-cp313-cp313-manylinux_2_17_x86_64.manylinux2014_x86_64.whl`（2.7 MB）
+
+即针对当前 Python 3.13（cp313）+ manylinux x86_64 的官方预编译二进制。因此 gcc / protobuf 头文件等构建工具链**未被触发、无需检查**。未发生任何版本降级。
+
+### 安装后两包的实际 Version 与 Location（真实 `pip show` 输出）
+
+| 包 | Version | Location |
+|---|---|---|
+| grpcio | **1.73.0** | `/usr/local/lib/python3.13/site-packages` |
+| grpcio-tools | **1.73.0** | `/usr/local/lib/python3.13/site-packages` |
+
+两者均精确 1.73.0，且 Location 落在系统级 site-packages（`/usr/local/lib/python3.13/site-packages`），**非** `~/.local` 用户级路径。
+
+### import 验证
+
+`python3 -c "import grpc, grpc_tools"` 无异常，输出：
+- `grpc version: 1.73.0`
+- `grpc location: /usr/local/lib/python3.13/site-packages/grpc/__init__.py`
+- `grpc_tools location: /usr/local/lib/python3.13/site-packages/grpc_tools/__init__.py`
+- `IMPORT OK`
+
+### 附带依赖（安装过程自动拉取，位于同一系统 site-packages）
+
+- `protobuf 6.33.6`（满足 grpcio-tools 的 `protobuf>=6.30.0,<7.0.0`）
+- `setuptools 84.2.1`（grpcio-tools 依赖）
+
+### 边界遵守
+
+未创建 `/app/kv-store.proto`、未生成任何 `*_pb2*.py`、未编写 `server.py`、未启动任何后台进程。本轮仅完成“系统级安装两包”这一项状态变化。
+
+### 剩余问题
+
+无。唯一提示：pip 输出了 `Running pip as the 'root' user` 的常规 WARNING（root 安装的系统级预期行为，不影响验收），以及 pip 25.2 → 26.3.1 的升级提示（与任务无关，未执行）。

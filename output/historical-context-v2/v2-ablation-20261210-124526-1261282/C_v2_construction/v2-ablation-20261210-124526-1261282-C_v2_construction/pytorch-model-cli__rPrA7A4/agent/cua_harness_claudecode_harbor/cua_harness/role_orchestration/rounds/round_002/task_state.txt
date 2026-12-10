@@ -1,0 +1,9 @@
+当前任务状态:
+- 已完成: 无（尚无任何最终交付物被 verifier 确认）。
+- 未完成（均待验证，仅以下环境事实已被 round_001 确认）:
+  - `/app` 目录内容: 已确认仅 `image.png`、`model.pth`、`model.py` 及 cJSON/lodepng C/C++ 源码存在；`weights.json`、`cli_tool`、`prediction.txt` 均缺失（round_001）。
+  - `weights.json`: 待生成；真实权威权重源为 `model.pth`（PyTorch checkpoint，已确认 schema 完整，结构 784→16→16→10、ReLU）（round_001）。
+  - `image.png`: 已确认存在且为 28×28 灰度 8-bit PNG，可直接作推理输入（round_001）。
+  - 构建工具链: 已确认本机无 C/C++ 编译器/链接器（gcc/g++/clang/cc/ld/make/cmake 全部 NOT FOUND），`/app` 提供的 C/C++ 源码不可编译；唯一可用运行时为 `python3` 3.13.7，无 torch/numpy/PIL，pip 仅基础包（round_001）。
+  - 可执行 `cli_tool`、`prediction.txt`: 待验证（尚未创建）。
+- 不可信/不可复用: 无（round_001 为真实、完整、干净的取证基线，可复用）。

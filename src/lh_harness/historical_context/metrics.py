@@ -9,6 +9,15 @@ from .storage import atomic_json, estimate_tokens
 
 
 def provider_usage(result: Any) -> dict[str, int] | None:
+    if result.status in {'timeout','cancelled'}:
+        return None
+    for line in result.actions_log.splitlines():
+        try:terminal=json.loads(line)
+        except (ValueError,TypeError):continue
+        if isinstance(terminal,dict) and terminal.get('type')=='result' and terminal.get('is_error') and terminal.get('subtype')!='error_max_turns':
+            # Synthetic CLI API errors often carry all-zero usage, which is
+            # not evidence that an interrupted/retried provider call was free.
+            return None
     def normalized(value: Any) -> dict[str, int] | None:
         if not isinstance(value, dict):
             return None
@@ -18,6 +27,18 @@ def provider_usage(result: Any) -> dict[str, int] | None:
             inp += sum(value.get(key, 0) for key in ("cache_read_input_tokens", "cache_creation_input_tokens") if type(value.get(key, 0)) is int)
             return {"input_tokens": inp, "output_tokens": out, "total_tokens": inp + out}
         return None
+    aggregates=[]
+    for line in result.actions_log.splitlines():
+        try:record=json.loads(line)
+        except (ValueError,TypeError):continue
+        if not isinstance(record,dict) or record.get('type')!='result' or not isinstance(record.get('modelUsage'),dict):continue
+        models=list(record['modelUsage'].values())
+        if models and all(isinstance(m,dict) and type(m.get('inputTokens')) is int and type(m.get('outputTokens')) is int for m in models):
+            inputs=sum(m['inputTokens']+sum(m.get(k,0) for k in ['cacheReadInputTokens','cacheCreationInputTokens'] if type(m.get(k,0)) is int) for m in models)
+            outputs=sum(m['outputTokens'] for m in models)
+            aggregates.append({'input_tokens':inputs,'output_tokens':outputs,'total_tokens':inputs+outputs})
+    if aggregates:
+        return {key:sum(value[key] for value in aggregates) for key in aggregates[0]}
     direct = normalized(result.metadata.get("usage"))
     if direct:
         return direct
@@ -58,6 +79,7 @@ class Metrics:
         output = next((result.metadata[k] for k in VISIBLE_OUTPUT_KEYS if isinstance(result.metadata.get(k), str)), None)
         output = output if output is not None else (visible_output(result.actions_log) or result.actions_log)
         self.add(kind, estimated_input_tokens=estimate_tokens(prompt), estimated_output_tokens=estimate_tokens(output), provider_usage=provider_usage(result), elapsed_seconds=elapsed,
+                 provider_usage_scope='cli_modelUsage_including_background' if '"modelUsage"' in result.actions_log else 'adapter_or_cli_result_usage',
                  **({"purpose": purpose} if purpose is not None else {}))
 
     def report(self) -> dict:
@@ -71,7 +93,30 @@ class Metrics:
             group["elapsed_seconds"] += record.get("elapsed_seconds", 0)
             group["provider_tokens_known"] += (record.get("provider_usage") or {}).get("total_tokens", 0)
             group["calls"] += 1
+        graph_kinds = {'graph_maintenance','retrieval','utility_audit'}
+        def total_usage(records):
+            return sum(r['provider_usage']['total_tokens'] for r in records) if all(r.get('provider_usage') is not None for r in records) else None
+        graph_calls = [r for r in calls if r['kind'] in graph_kinds]
+        agent_calls = [r for r in calls if r['kind'] not in graph_kinds]
+        costs = {'graph_maintenance_tokens':total_usage([r for r in graph_calls if r['kind']=='graph_maintenance']),
+                 'graph_retrieval_tokens':total_usage([r for r in graph_calls if r['kind']=='retrieval']),
+                 'graph_utility_tokens':total_usage([r for r in graph_calls if r['kind']=='utility_audit']),
+                 'graph_total_tokens':total_usage(graph_calls), 'agent_tokens':total_usage(agent_calls),
+                 'total_tokens':total_usage(calls),
+                 'graph_provider_tokens_known':sum((r.get('provider_usage') or {}).get('total_tokens',0) for r in graph_calls),
+                 'graph_unknown_usage_calls':sum(r.get('provider_usage') is None for r in graph_calls),
+                 'graph_estimated_tokens':sum(r['estimated_input_tokens']+r.get('estimated_output_tokens',0) for r in graph_calls)}
+        construction = [r for r in self.records if r['kind'] in {'construction','construction_rejected'}]
+        sessions = [r for r in self.records if r['kind'] in {'active_retrieval','active_retrieval_failure'}]
+        quality = [r for r in self.records if r['kind']=='utility']
+        research = {'construction':{k:sum(r.get(k,0) for r in construction) for k in ['nodes_created','nodes_validated','nodes_rejected','relations_created','relations_validated']},
+            'active_retrieval':{k:sum(r.get(k,0) for r in sessions) for k in ['retrieval_sessions','retrieval_rounds','graph_tool_calls']},
+            'retrieval_fallback_count':sum(r['kind']=='retrieval_failure' for r in self.records),
+            'utility_observations':len(quality), 'context_quality_observed':bool(quality),
+            'useful_context_tokens':sum(r.get('useful_context_tokens',0) for r in quality) if quality else None,
+            'redundant_context_tokens':sum(r.get('redundant_context_tokens',0) for r in quality) if quality else None}
         return {"records": self.records,
+            'costs':costs, 'research':research,
             "by_kind": by_kind,
             "estimated_total_input_tokens": sum(r["estimated_input_tokens"] for r in calls),
             "estimated_total_tokens": sum(r["estimated_input_tokens"] + r.get("estimated_output_tokens", 0) for r in calls),

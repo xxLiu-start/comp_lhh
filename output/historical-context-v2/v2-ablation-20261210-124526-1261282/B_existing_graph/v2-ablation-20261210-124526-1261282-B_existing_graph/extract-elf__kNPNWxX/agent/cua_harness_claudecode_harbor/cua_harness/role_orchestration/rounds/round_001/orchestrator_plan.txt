@@ -1,0 +1,43 @@
+当前任务状态:
+- 已完成: (无 verifier 证据，暂无)
+- 未完成: 交付物 `/app/extract.js` 尚未创建，待验证；`node extract.js /app/a.out > out.json` 能否产出符合格式与覆盖率要求的 JSON 输出，待验证。
+- 阻塞/风险: 参考解（reference solution）的具体内存值与地址集合未知，75% 覆盖率与逐值正确性依赖它，待验证；`/app/a.out` 是否为可解析的 ELF 二进制、其内存值承载在哪些段，待验证。
+- 不可信/不可复用: (无)
+
+任务契约:
+- 目标解释校准: 编写一个 Node.js 程序 `extract.js`，运行 `node extract.js /app/a.out > out.json` 时，从编译好的 C 二进制 `/app/a.out` 中提取“内存值”，输出为 JSON 对象：键为内存地址（十进制整数字符串），值为整数（非字符串）。需与参考解逐值一致，并覆盖参考解中至少 75% 的内存值。
+- 已验证环境事实: (无 verifier round，全部待验证)
+- 待验证假设:
+  - `/app/a.out` 存在且为可解析的 ELF 二进制（待验证）。
+  - 参考解的“内存值”来源于二进制的某些段（如 .data/.bss 或按固定地址布局），地址与值的具体定义需从环境/参考解推断（待验证）。
+  - Node.js 可用且能读取二进制文件（待验证）。
+  - 输出值应为无符号 32 位整数（示例值 1784774249、1718378344 均在 2^31 之上，暗示按 4 字节无符号读取）（待验证）。
+- 最终成功状态: `/app/extract.js` 存在；`node extract.js /app/a.out` 的 stdout 是合法 JSON 对象，键为地址字符串、值为整数；对参考解中任一被包含的地址，值完全一致；包含的地址数 ≥ 参考解地址数的 75%。
+- 验收约束:
+  - C1 [blocking] 交付物存在与可运行: 原题依据="Write me a program extract.js that, when run with `node extract.js /app/a.out > out.json`"; 必须成立=文件名为 `extract.js` 且位于可被该命令调用处（`/app`），能被 node 执行并读取 `/app/a.out`; 验证方式=CLI 运行该命令确认退出码 0 且产生 stdout; 阻断条件=文件缺失、路径错误、node 报错或无输出。
+  - C2 [blocking] 输出为合法 JSON 对象: 原题依据="output them as a JSON object"; 必须成立=stdout 可被 JSON 解析为对象，形如 `{"4194304": 1784774249, ...}`; 验证方式=用 node/JSON.parse 校验; 阻断条件=非法 JSON、非对象、含多余文本。
+  - C3 [blocking] 值为整数而非字符串: 原题依据="The output values should be integers, not strings"; 必须成立=每个 value 是 JSON number（整数）; 验证方式=解析后检查 typeof 为 number 且为整数; 阻断条件=任何 value 为字符串或浮点/非整数。
+  - C4 [blocking] 逐值正确性: 原题依据="For any address you include in your output, the value MUST match the reference solution"; 必须成立=每个被包含地址的值与参考解完全相等; 验证方式=与参考解逐地址比对; 阻断条件=任一包含地址的值不匹配。
+  - C5 [blocking] 覆盖率 ≥75%: 原题依据="You need to extract at least 75% of the memory values that are present in the reference solution"; 必须成立=输出中地址集合覆盖参考解地址集合 ≥75%; 验证方式=计算交集/参考解总数; 阻断条件=覆盖率 <75%。
+  - C6 [blocking] 权威输入闭包: 原题依据=命令固定读取 `/app/a.out`; 必须成立=extract.js 从该二进制真实数据推导地址与值，不得硬编码参考解结果; 验证方式=检查程序逻辑读取文件内容并计算; 阻断条件=直接内嵌参考解 JSON 或写死值。
+  - C7 [blocking] 禁止捷径/污染: 原题依据=C4/C5 依赖参考解; 必须成立=不得通过读取或复制参考解文件来“凑”输出; 验证方式=确认程序仅依赖 `/app/a.out`; 阻断条件=程序引用参考解来源。
+- 状态载体: `/app/extract.js`（程序本体）+ 其运行时 stdout（JSON 结果）。
+- 权威输入闭包: `/app/a.out` 二进制内容；参考解仅作为外部评分基准，不作为程序输入。
+- 状态产生流程: 解析 ELF/二进制 → 定位承载“内存值”的段与地址布局 → 按 4 字节无符号读取 → 组装 {地址: 值} → 打印 JSON。
+- 提交/持久化边界: 仅创建/更新 `/app/extract.js`；不修改 `/app/a.out`；不写入参考解；`out.json` 由重定向产生，非程序职责。
+- 候选选择与污染边界: 地址与值必须来自 `/app/a.out` 的真实字节；不得混入与参考解无关的段导致 C4 失败；覆盖率与正确性冲突时优先保证 C4（宁可少而准）。
+- 可接受证据: CLI 运行命令的输出、JSON 解析校验结果、与参考解的逐值比对与覆盖率统计、程序读取文件的证据。
+- 不可接受捷径: 硬编码参考解、直接复制参考解文件、输出字符串型值、忽略逐值正确性只冲覆盖率。
+
+依赖判断:
+- 目标状态: 确认 `/app/a.out` 为可解析 ELF、其承载“内存值”的段/地址布局、以及 node 环境可用，从而把“内存值”这一抽象落成 extract.js 可读取的具体字节来源（补齐 C1/C6 的环境前置）。
+- 状态创建者: CLI
+- 已满足前置: (无 verifier 证据，均待验证)
+- 未满足前置: `/app/a.out` 存在性与 ELF 结构待验证；内存值所在段与地址定义待验证；node 可用性待验证。
+- 本轮路由理由: 最终交付 extract.js 依赖对二进制结构与“内存值”定义的确认，当前无任何 verifier 证据，必须先补最关键前置（二进制可解析性与内存值来源），不能直接派最终交付任务。
+
+下一步: CLI任务
+任务: 通过 CLI 探查 `/app/a.out`，确认它是否为可解析的 ELF 二进制，并定位其中承载“内存值”的段（如 .data/.rodata/.bss 等）及其地址布局，同时确认 node 可用。产出：`/app/a.out` 的文件类型、ELF 段表（各段名、虚拟地址 vaddr、文件偏移 offset、大小 size）、以及哪一段最可能对应参考解中形如 4194304(0x400000) 起、按 4 字节无符号读取的内存值；给出 node 版本。
+相关验证报告: (无历史 verifier round；本轮为初始化探查，待 round_001 审计)
+相关已验证状态: (无，全部待验证)
+边界: 本轮只做只读探查与诊断，不创建/修改 `extract.js`，不修改 `/app/a.out`；证据必须来自真实命令输出（file/readelf/objdump/od 等）；重点回答“内存值来自哪些字节、按什么宽度与地址读取”，避免直接猜测参考解内容或写死任何值。

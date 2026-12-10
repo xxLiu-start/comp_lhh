@@ -1,0 +1,19 @@
+任务契约:
+- 目标解释校准: 原始任务要求"找到我刚对 personal site 做的改动（现在找不到），并把它们合并进 master"。这里的"改动"指用户对网站内容/代码所做的一组具体修改，当前在 master 上不可见；"合并进 master"指让这些改动最终成为 master 分支已提交、可验证的内容。改动可能存在于非 master 的分支、stash、detached HEAD、未提交的工作区/暂存区，或某次 checkout 之前被丢弃。
+- 已验证环境事实: 无（第一轮，尚无 verifier 报告或环境证据；以下均不得当作已验证事实）。
+- 待验证假设: (1) 仓库中存在承载这些改动的载体（某分支/stash/commit/工作区改动）；(2) 该载体可被识别为用户"刚做的改动"（依据时间、内容、与 master 的差异）；(3) 该改动与 master 可干净合并或可被识别为需解决冲突；(4) 仓库根为 /app/personal-site，master 为当前分支。
+- 最终成功状态: 用户丢失的改动被明确定位（载体 + 具体内容），且这些改动已合并进 master，master 上的提交包含该改动内容，工作区干净，未引入无关变更。
+- 验收约束:
+  - C1 [blocking] 改动定位: 原题依据="can't find those changes / help me find them"; 必须成立=明确指出承载改动的那个 git 对象（分支名/stash 条目/commit SHA/工作区文件）及其相对 master 的具体差异内容; 验证方式=verifier 用 git 命令（log/branch/stash/diff）复现该定位并核对差异; 阻断条件=只给出猜测、无 git 证据支撑的定位。
+  - C2 [blocking] 合并进 master: 原题依据="merge them into master"; 必须成立=master 分支的最终提交确实包含被定位的改动内容; 验证方式=verifier 在 master 上 diff 出该改动已存在（git log/diff/show）; 阻断条件=改动仍在原载体上、master 未变。
+  - C3 [blocking] 不丢失/不遗漏改动: 原题依据="find them and merge them"; 必须成立=被定位改动的全部文件/内容都被合并，未遗漏任何一部分; 验证方式=verifier 对比原载体与 master 的差异为空（就该改动范围而言）; 阻断条件=合并后仍残留未并入的部分。
+  - C4 [blocking] 不引入无关变更: 原题依据=隐含"只合并我的改动"; 必须成立=合并只带入被定位的改动，不夹带其它无关提交/文件改动; 验证方式=verifier 审查 merge 引入的 diff 范围; 阻断条件=master 出现与目标改动无关的新变更。
+  - C5 [blocking] 权威输入=用户的改动本身: 原题依据=整个任务; 必须成立=以 git 真实对象（分支/stash/commit/工作区）为权威输入，而非凭记忆或猜测重构改动; 验证方式=verifier 核对合并来源为真实 git 对象; 阻断条件=凭空重写改动内容。
+  - C6 [blocking] 禁止捷径: 原题依据="merge them into master"; 必须成立=不得用"在 master 上重新手敲一遍相似内容"冒充合并; 验证方式=verifier 确认改动来自原载体的 merge/cherry-pick/apply 而非手工复刻; 阻断条件=master 上出现内容相似但来源不可追溯的改动。
+- 状态载体: 目标改动的当前载体（待验证，可能是分支/stash/commit/工作区）；最终载体为 master 分支的提交历史与工作区。
+- 权威输入闭包: git 仓库 /app/personal-site 的全部 reflog、分支、stash、commit 对象、工作区与暂存区状态；以及用户改动的原始内容（以 git 对象形式存在）。
+- 状态产生流程: 先探查 git 全貌（reflog/branch/stash/status/diff）→ 定位承载改动的对象 → 判定其与 master 的关系 → 通过 merge/cherry-pick/apply 将其并入 master → 验证 master 已含该改动且无遗漏、无夹带。
+- 提交/持久化边界: 允许在 master 上产生合并提交（或等价地把改动落入 master 提交）；不得改动 master 之外的无关分支；不得丢弃 stash/reflog 中尚未确认的其它内容。
+- 候选选择与污染边界: 候选改动对象可能有多个（多个分支/stash 条目），需选出"用户刚做的、与 personal site 相关"的那一个；不得把无关的历史提交当作目标改动。
+- 可接受证据: git 命令输出（reflog、branch -a、stash list、log、diff、show、status）能复现定位并证明 master 已含改动。
+- 不可接受捷径: 无 git 证据的猜测定位；手工在 master 复刻内容冒充合并；合并夹带无关变更；遗漏改动的一部分。

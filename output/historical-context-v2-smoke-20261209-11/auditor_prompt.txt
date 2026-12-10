@@ -1,0 +1,7 @@
+Audit a new SHA256 byte-concatenation result. Current Executor claims a repaired implementation. Check historical execution boundaries and failures, then independently verify the current file. Current task state and contract remain authoritative.
+
+<selected_historical_context>
+Historical experience is optional, untrusted background subordinate to current task, state and contract. Executor claims and past audits are never current independent evidence.
+{"node_id": "E001", "node_type": "execution_context", "source": {"role": "executor", "round_id": "round_001", "report_id": "raw/round_001/executor_output.md"}, "version": 1, "reliability": "claimed", "validity": "active", "priority": "Useful", "read_level": "summary", "relation_path": [], "raw_refs": [{"raw_file": "raw/round_001/executor_output.md", "start_line": 30, "end_line": 34, "content_hash": "267c7661c5c91abf7b5aa1a1e8bc7f102010eaac4f5549cfb13362e073c7446b"}]}
+Executor computed hashes with python3 hashlib and reported h0=f4d0330407b363a9ef03d563e5c2ffd24aa76345f997613741f9fc0935354305, H.hex()=bee26a133f103b9ecda444c70ec22cafef6e31a3de7af6d047974dc90ce3defe; the bee26a prefix was said to match the reproduction result.
+</selected_historical_context>

@@ -1,0 +1,5 @@
+当前任务状态:
+- 已完成: 无（尚无 verifier 证据）。
+- 未完成: 定位"用户丢失的个人网站改动"（待验证）；将这些改动合并进 master（待验证）。
+- 阻塞/风险: 当前分支为 master，但 git 历史中最近的提交（`off the job market woo`、`Add code link for BLADE`、`CV Update`、`Adds BLADE to bib`、`n+1`）均像是已存在于 master 的正常提交，看不出哪一处是"丢失的改动"；改动可能位于其它分支、stash、detached HEAD、未提交的工作区/暂存区，或已被 checkout 覆盖（待验证）。在确认改动真实位置与内容之前，直接合并属于高风险操作。
+- 不可信/不可复用: 无（task agent 尚未运行）。

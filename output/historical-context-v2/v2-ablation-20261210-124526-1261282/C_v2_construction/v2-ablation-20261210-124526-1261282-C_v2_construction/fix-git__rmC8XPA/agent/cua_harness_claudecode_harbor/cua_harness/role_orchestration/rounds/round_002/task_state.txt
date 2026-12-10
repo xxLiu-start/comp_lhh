@@ -1,0 +1,18 @@
+当前任务状态:
+
+已完成:
+- 用户丢失变更已唯一定位为 commit `650dba4`（"Move to Stanford"，父 `c4e38a1`，仅 reflog 可达，非 master 祖先，无其他分支/stash/remote/dangling 候选）— round_001 verified
+- 变更内容已确认：`_includes/about.md` 身份改 Stanford 博后 + `_layouts/default.html` 标题改 "Postdoc @ Stanford" 等，与"个人网站修改"吻合 — round_001 verified
+- master 当前 HEAD = `d7d3e4b`，工作区干净（仅 harness 目录）— round_001 verified
+- 仓库位于 /app/personal-site，是 git 仓库，当前在 master 分支 — round_001 verified
+
+未完成:
+- 将 `650dba4` 合并到 master 分支（C2）— 待验证
+- 合并后 master 历史完整性（C4）— 待验证
+- 合并后工作区干净（C5）— 待验证
+
+阻塞/风险:
+- `650dba4` 与 master HEAD `d7d3e4b` 是同一父 `c4e38a1` 的兄弟分叉，两者都改 about/身份字段。合并方式未定——cherry-pick 会丢 `d7d3e4b` 改动（违反 C4），merge 会引入分叉历史且可能冲突。契约 C2/C4 未固化"以哪个为准/是否结合" — round_001 暴露
+- 契约审计为 unknown，需修订后方可派合并任务 — round_001
+
+不可信/不可复用: 无

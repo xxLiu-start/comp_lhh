@@ -1,0 +1,43 @@
+# F_full_v2: role models, sampling and agent budgets are inherited unchanged.
+[historical_context]
+enabled = true
+version = "v2"
+storage_backend = "filesystem"
+[historical_context.construction]
+enabled = true
+max_source_retries = 2
+[historical_context.maintenance]
+enabled = true
+timeout_seconds = 60
+max_output_tokens = 4096
+[historical_context.retrieval]
+enabled = true
+timeout_seconds = 30
+[historical_context.active_retrieval]
+enabled = true
+strategy = "active"
+cross_role = true
+max_retrieval_rounds = 5
+max_tool_calls = 12
+max_expansion_depth = 3
+timeout_seconds = 30
+max_output_tokens = 4096
+[historical_context.utility_auditor]
+enabled = true
+[historical_context.roles]
+manager = true
+executor = false
+auditor = true
+[historical_context.token_budget]
+manager = "auto"
+auditor = "auto"
+executor = 0
+output_reserve = 4096
+safety_margin = 256
+require_exact_tokens = true
+# Actual tokenizer/window are supplied by verified endpoint/model configuration.
+[historical_context.cache]
+enabled = false
+[historical_context.fallback]
+maintenance_failure = "preserve_raw_and_continue"
+retrieval_failure = "original_history"

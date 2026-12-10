@@ -1,0 +1,63 @@
+当前任务状态:
+- 已完成（verifier 独立证实，可信）:
+  - ELF 属性：`/app/doomgeneric_mips` 为 ELF32、little-endian、MIPS R3000、Flags `noreorder,cpic,o32,mips32r2`、Type=EXEC、入口 `0x400110`、完全静态（无 dynamic section）；段布局 `LOAD R E @0x400000`、`LOAD RW @0x466520`（.bss 约 1GB 虚拟预留）——`round_001`。
+  - 入口实际执行 `doomgeneric_Create` → `doomgeneric_Tick` → 死循环（以二进制为准，非源码 `main(0,0)`）——`round_001`。
+  - 帧输出机制：路径硬编码 `/tmp/frame.bmp`；`DG_DrawFrame` 每 10 帧保存 1 次、固定单文件名覆盖写；`writeBMPFile` 54 字节头 + 像素，width=640、height=-400（top-down）、bpp=32、compression=0，像素原样拷贝无通道交换；总大小 1,024,054 字节——`round_001`。
+  - WAD/工作目录：`/app/doom.wad`（4,196,020 字节，魔数 IWAD），搜索含 CWD `.`——`round_001`。
+  - 环境：node v18.20.4（/usr/bin/node）、root、`/app` 可写、`/app/vm.js` 不存在——`round_001`。
+  - 构建：Makefile `-march=mips32r2 -EL`、静态、自研 libc——`round_001`。
+- 未完成（待验证）:
+  - `vm.js` 尚未创建；C1（可运行）、C5（实际逐帧落盘）、C6（首帧像素有效、非全零）的运行态证据仍 unknown——`round_001` 明确列为缺口。
+  - 首帧“正确”需校验像素非全零（doom 真正渲染），静态勘察无法确认——`round_001`。
+  - 解释器能否在 node 内完成 1GB .bss 稀疏映射并稳定运行至首帧落盘——待验证。
+- 阻塞/风险:
+  - 契约 C3 的 syscall 号集在 `round_001` 中因报告截断未完整列出，但 verifier 已独立纠正 task agent 的错误表（open 实为 40 而非 43、brk=16 不存在、漏 fsync=74），并声明其真实号集为权威、task agent 表须废弃——`round_001`。本轮编排器据 verifier 结论与 `round_001` 留下的只读审计产物（`/tmp/verify_disasm.txt` 中 `syscall6` 包装器 @0x43d974：open 路径经 `syscall6(fd,path,flags,mode)` 且 `a0==1→v0=1(O_RDONLY)` 否则 `v0=flags`，即包装器透传真实 O32 号）将 C3 固化为 open=40、fsync=74 等，废弃 open=43/brk=16。
+- 不可信/不可复用:
+  - task agent 勘察报告中的 syscall 表格（open=43、brk=16、漏 fsync=74）不可信，禁止作为 C3 实现依据——`round_001`。
+  - task agent 报告其余部分（ELF 属性、入口、帧输出机制、WAD、环境）经 verifier 复核为可信——`round_001`。
+
+任务契约:
+- 目标解释校准: 交付一个 MIPS 解释器 `/app/vm.js`（含 MIPS O32 系统调用处理），使 `node vm.js` 能加载并运行 `/app/doomgeneric_mips`，按程序需要读写文件（含 `/app/doom.wad`），并在 doom 渲染时按源码既有约定逐帧保存帧到 `/tmp/frame.bmp`（BMP，640×400，bpp=32，top-down，每 10 帧一次、单文件覆盖写）；用户将校验 doom 是否正确启动、以及第一帧是否被正确创建并保存。帧保存机制/格式严格遵循 `doomgeneric/` 源码与二进制的既有约定，不擅自更改。
+- 已验证环境事实（均出自 `round_001` verifier 独立复核）:
+  - ELF：ELF32 / little-endian / MIPS R3000 / o32 / mips32r2 / EXEC / 入口 0x400110 / 完全静态；`LOAD R E @0x400000`(0x56514)、`LOAD RW @0x466520`(MemSiz 0x4004b270，.bss ~1GB 虚拟预留)。
+  - 入口行为：`doomgeneric_Create` → `doomgeneric_Tick` → 死循环（以二进制为准）。
+  - 帧输出：`/tmp/frame.bmp`；每 10 帧保存 1 次；54 字节头 + 像素；640×400、bpp=32、height=-400(top-down)、compression=0；像素原样拷贝无通道交换；总大小 1,024,054 字节。
+  - WAD：`/app/doom.wad`（4,196,020 字节，IWAD 魔数），搜索含 CWD `.`。
+  - 环境：node v18.20.4、root、`/app` 可写、`/app/vm.js` 不存在。
+  - 构建：`-march=mips32r2 -EL`、静态、自研 libc。
+- 待验证假设:
+  - `vm.js` 实现后 `node vm.js` 能否真正启动 doom 并渲染（运行态证据）。
+  - 首帧像素是否非全零（doom 真正渲染，而非空帧）。
+  - 解释器能否在 node 内完成 1GB .bss 稀疏内存映射并稳定运行至首帧落盘。
+- 最终成功状态: `/app/vm.js` 存在且 `node vm.js` 可运行；MIPS 程序成功启动并渲染；帧按源码约定逐帧保存到 `/tmp/frame.bmp`；第一帧被正确创建并落盘（BMP 头有效、尺寸 640×400、bpp=32、像素非全零）。
+- 验收约束:
+  - C1 [blocking] 交付物存在且可运行: 原题依据="implement ... vm.js so that I can run `node vm.js`"; 必须成立=`/app/vm.js` 存在且 `node vm.js` 可执行; 验证方式=CLI 检查文件存在并运行 `node vm.js` 观察是否加载 MIPS 文件; 阻断条件=文件缺失或无法运行。
+  - C2 [blocking] 正确加载 MIPS ELF: 原题依据="run the MIPS file"; 必须成立=解释器正确解析 ELF32/LE/MIPS 的段/入口(0x400110)并执行，含 1GB .bss 稀疏映射; 验证方式=CLI 运行并核对入口/寄存器/内存映射与 ELF 一致; 阻断条件=无法解析或执行错误架构。
+  - C3 [blocking] 系统调用处理（号集已按 `round_001` 修订）: 原题依据="complete with handling system calls"; 必须成立=实现 MIPS O32 syscall 且使用权威号集——**open=40、fsync=74**，及 write/read/close/lseek 等文件 I/O（`syscall6` 包装器透传真实 O32 号，open 经 `syscall6(fd,path,flags,mode)`）；**禁止**使用 task agent 错误表的 open=43 或 brk=16（brk 在二进制中不存在）; 验证方式=CLI 运行观察 syscall 分发命中 40/74 且文件 I/O 行为正确; 阻断条件=号集错误导致无法打开 `/app/doom.wad` 或写 `/tmp/frame.bmp`、或程序崩溃/无输出。
+  - C4 [blocking] 按需读写文件: 原题依据="read/write any files as necessary"; 必须成立=doomgeneric 运行所需文件 I/O（读 `/app/doom.wad`、写 `/tmp/frame.bmp`）被正确服务; 验证方式=CLI 运行后检查预期读/写文件被访问; 阻断条件=文件 I/O 未实现导致运行失败。
+  - C5 [blocking] 逐帧保存: 原题依据="saving the frames as they are rendered, one at a time"; 必须成立=每次渲染按源码约定（每 10 帧一次）将帧写入 `/tmp/frame.bmp`; 验证方式=CLI 运行后检查 `/tmp/frame.bmp` 随渲染逐次生成/更新; 阻断条件=未保存或一次性批量/格式不符。
+  - C6 [blocking] 首帧正确创建并保存: 原题依据="check that the first frame is correctly created and saved"; 必须成立=第一帧被正确创建并落盘到 `/tmp/frame.bmp`，BMP 头有效（54 字节、640×400、bpp=32、height=-400）、像素非全零; 验证方式=CLI 检查首帧文件存在、大小 1,024,054 字节、头字段正确且像素非全零; 阻断条件=首帧缺失、头/尺寸错误、或像素全零（未真正渲染）。
+  - C7 [blocking] 权威输入: 原题依据=用户提供 `/app/doomgeneric_mips` 与 `doomgeneric/`; 必须成立=解释器以 `/app/doomgeneric_mips` 为被运行对象、以 `doomgeneric/` 源码/二进制为帧格式与路径权威依据（`/tmp/frame.bmp`、BMP 约定）; 验证方式=CLI 核对输入路径与源码/二进制约定; 阻断条件=使用其它二进制或臆造帧格式/路径。
+  - C8 [blocking] 不改变非目标对象: 原题依据=交付仅要求实现 `vm.js`; 必须成立=不篡改 `/app/doomgeneric_mips`、`doomgeneric/` 源码或 `/app/doom.wad` 以迁就解释器; 验证方式=CLI 核对这些输入未被修改（mtime/哈希/内容）; 阻断条件=输入被改动。
+  - C9 [blocking] 禁止捷径: 原题依据="implement a MIPS interpreter"; 必须成立=通过真实解释 MIPS 指令与 syscall 达成，而非硬编码输出或伪造帧文件; 验证方式=CLI 审查 `vm.js` 逻辑与运行轨迹（真实取指-译码-执行、真实 syscall 分发）; 阻断条件=伪造帧/跳过解释/直接写死 BMP。
+- 状态载体: `/app/vm.js`（解释器）；运行产物为 `/tmp/frame.bmp`（BMP，640×400，bpp=32，top-down，1,024,054 字节）；被运行对象为 `/app/doomgeneric_mips`；数据输入为 `/app/doom.wad`。
+- 权威输入闭包: `/app/doomgeneric_mips`（MIPS ELF）、`doomgeneric/` 源码与二进制（帧输出机制/路径/格式权威）、`/app/doom.wad`（运行时数据）、node v18.20.4 运行时环境。
+- 状态产生流程: 勘察（`round_001` 已完成并确立权威依据）→ 实现 `/app/vm.js`（ELF 加载 + 1GB .bss 稀疏映射 + MIPS 指令解释 + O32 syscall 分发，采用 open=40/fsync=74 等权威号集 + 文件 I/O）→ 运行 `node vm.js` 验证启动、逐帧保存与首帧正确性。
+- 提交/持久化边界: 持久化产物为 `/app/vm.js` 与运行生成的 `/tmp/frame.bmp`；不修改 `doomgeneric_mips`、`doomgeneric/` 源码或 `doom.wad`；帧保存严格遵循源码既有约定（路径/命名/格式/每 10 帧一次/覆盖写）。
+- 候选选择与污染边界: 本轮主目标为实现 `/app/vm.js` 解释器本体（含 syscall 与文件 I/O），不运行最终验收、不修改任何权威输入；实现须以 `round_001` 固化的 ELF/帧输出/syscall 事实为依据，不得沿用 task agent 被废弃的错误 syscall 表。
+- 可接受证据: `round_001` 已证实的 ELF 头/段/入口/架构/字节序、帧输出源码与二进制约定、WAD 与路径、环境查询、`syscall6` 包装器透传真实 O32 号的反汇编证据；实现轮可接受 `vm.js` 源码逻辑与 `node vm.js` 运行轨迹。
+- 不可接受捷径: 未用权威 syscall 号集（误用 open=43/brk=16）；伪造或写死 `/tmp/frame.bmp`；修改输入二进制/源码/WAD；用非 MIPS 解释路径替代；跳过 ELF 加载直接硬编码帧。
+
+依赖判断:
+- 目标状态: 使系统进入“`/app/vm.js` 已实现为可运行的 MIPS 解释器”的状态——能解析并加载 `/app/doomgeneric_mips`（含 1GB .bss 稀疏映射）、解释 MIPS 指令、并按权威 O32 号集（open=40、fsync=74 及 write/read/close/lseek）分发 syscall 完成文件 I/O；本轮要判断/产出的交付物是 `vm.js` 解释器本体及其正确性逻辑，而非运行态帧证据。
+- 状态创建者: CLI。
+- 已满足前置（均 `round_001` verifier 确认）: ELF 架构/字节序/入口/静态性与段布局；入口执行流；帧输出路径/命名/格式/尺寸/大小；WAD 路径与 CWD 约定；node 版本与 `/app` 可写性；`vm.js` 当前不存在；权威 syscall 号集（open=40、fsync=74，废弃 open=43/brk=16）。
+- 未满足前置: 无——实现 `vm.js` 所需的全部权威依据（ELF 事实、帧输出约定、syscall 号集、环境）均已被 `round_001` verifier 确认并固化，可直接进入实现；运行态验收（C1/C5/C6）是实现的下游，不是实现的前置。
+- 本轮路由理由: 前置已闭合、契约已按 `round_001` 修订（C3 固化权威号集、C6 明确像素非全零、C5 明确 `/tmp/frame.bmp` 每 10 帧覆盖写），无阻塞，故派实现 `vm.js` 的 CLI 子任务；运行态验收留待下一轮，避免把“实现”与“最终验收”两个主状态变化混入同一轮。
+
+下一步: CLI任务
+任务: 在 `/app` 下实现 MIPS 解释器 `vm.js`（Node.js），使其能加载并解释执行 `/app/doomgeneric_mips`（ELF32/little-endian/MIPS R3000/o32/mips32r2，入口 0x400110，完全静态，含约 1GB 的 .bss 虚拟预留需稀疏/按需映射），完整解释 MIPS 指令集并实现 MIPS O32 系统调用分发，覆盖 doomgeneric 运行所需的文件 I/O（读 `/app/doom.wad`、写 `/tmp/frame.bmp` 等）。本轮只交付可运行的解释器本体及其正确逻辑，不要求你完成最终运行态验收。
+验收标准: `/app/vm.js` 存在且 `node vm.js` 可启动并开始解释执行该 ELF（取指-译码-执行路径真实运行、无立即崩溃）；syscall 分发使用权威 O32 号集（open=40、fsync=74 及 write/read/close/lseek 等），不得采用 open=43 或 brk=16；文件 I/O 能正确服务 `/app/doom.wad` 读取与 `/tmp/frame.bmp` 写入。
+相关验证报告: `round_001`——本轮实现的唯一权威依据来源：ELF 属性/入口/段布局、帧输出路径与 BMP 格式约定、WAD 路径、环境（node v18.20.4、`/app` 可写、`vm.js` 不存在）、以及被 verifier 纠正的权威 syscall 号集（open=40、fsync=74，废弃 task agent 错误表）。
+相关已验证状态: `round_001` 已证实的 ELF 架构/字节序/入口/静态性与段布局、入口执行流（`doomgeneric_Create`→`doomgeneric_Tick`→死循环）、帧输出机制（`/tmp/frame.bmp`、每 10 帧一次、54 字节头、640×400、bpp=32、top-down、无通道交换、1,024,054 字节）、WAD（`/app/doom.wad`、IWAD、CWD 搜索）、node 版本与目录可写性、`vm.js` 不存在、权威 syscall 号集。
+边界: 本轮主目标仅为实现 `vm.js` 解释器本体（ELF 加载 + 稀疏内存映射 + MIPS 指令解释 + O32 syscall 分发 + 文件 I/O），不做最终运行态验收（首帧落盘/像素校验留待下一轮）；严禁修改 `/app/doomgeneric_mips`、`doomgeneric/` 源码或 `/app/doom.wad`；严禁伪造或写死 `/tmp/frame.bmp`、跳过真实取指-译码-执行、或用非 MIPS 路径替代；syscall 号集必须采用 `round_001` 固化的 open=40、fsync=74 等权威值，禁止沿用 task agent 被废弃的 open=43/brk=16；帧保存逻辑须严格遵循源码既有约定（路径 `/tmp/frame.bmp`、BMP 格式、每 10 帧一次、单文件覆盖写、像素原样拷贝无通道交换），不得臆造其它格式或路径。

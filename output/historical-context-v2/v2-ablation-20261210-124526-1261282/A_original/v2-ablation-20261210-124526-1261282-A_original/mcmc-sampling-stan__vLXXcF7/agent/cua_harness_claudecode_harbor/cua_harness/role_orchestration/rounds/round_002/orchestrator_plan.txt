@@ -1,0 +1,41 @@
+当前任务状态:
+- 已完成: 无（尚无 verifier 审计确认任何交付物）。
+- 未完成: 全部原始要求均待推进——rstan 2.32.7 安装与依赖（含 Boehm GC 系统前置）、编写 hierarchical_model.stan、编写 /app/analysis.R、rstan::sampling 采样、计算并保存 alpha/beta 后验均值。
+- 阻塞/风险: round_001 确认 rstan 未安装、依赖包（StanHeaders/BH/Rcpp/loo/inline/pkgbuild）全缺、Boehm GC 头 /usr/include/gc/gc.h 缺失（libgc-dev 未装）；rstan 2.32.7 在 R 4.3.3 + g++13 下的源码编译兼容性待验证。在 rstan 可加载这一硬前置确认前，不得派最终采样/交付任务。
+- 不可信/不可复用: 无（round_001 为只读诊断，无产物生成）。
+- 已验证环境事实（round_001）: R 4.3.3 可用；C++ 工具链齐全（g++ 13.3.0、gcc、make、R.h 存在）；/app/data.csv 存在（69 行含表头、68 行观测、列 y/n、y∈[0,16]、n∈[10,52]、全部 y≥0/n>0/y≤n/整数/无 NA、sum(y)=266、sum(n)=1681）为有效二项计数；四个交付文件当前全部不存在。
+
+任务契约:
+- 目标解释校准: 用 R + Stan 对分层贝叶斯模型做 MCMC 后验采样，估计参数 alpha、beta 的后验均值。模型结构固定为：y_i ~ Binomial(n_i, theta_i)；theta_i ~ Beta(alpha, beta)；(alpha, beta) 的先验正比于 (alpha+beta)^(-5/2)。数据来自 /app/data.csv（列 y=成功数、n=试验数）。最终交付四个文件：/app/hierarchical_model.stan、/app/analysis.R、/app/posterior_alpha_mean.txt（alpha 后验均值，单个数字）、/app/posterior_beta_mean.txt（beta 后验均值，单个数字）。采样设置：4 条链、每链 100,000 次迭代、随机种子 1。
+- 已验证环境事实: （round_001）R 4.3.3 可用；C++ 工具链齐全（g++ 13.3.0、gcc、make、R.h 存在）；/app/data.csv 存在且为有效二项计数（68 行观测，列 y/n，y∈[0,16]、n∈[10,52]，全部 y≥0/n>0/y≤n/整数/无 NA，sum(y)=266、sum(n)=1681）；rstan 未安装、依赖包（StanHeaders/BH/Rcpp/loo/inline/pkgbuild）全缺、Boehm GC 头 /usr/include/gc/gc.h 缺失（libgc-dev 未装）；四个交付文件当前全部不存在。
+- 待验证假设: rstan 2.32.7 能否在 R 4.3.3 + g++13 下源码编译成功并加载（需先补 libgc-dev/Boehm GC 头）；安装后 rstan 版本是否精确为 2.32.7。
+- 最终成功状态: 四个交付文件均存在于指定路径；hierarchical_model.stan 正确实现上述模型与先验；analysis.R 用 rstan::sampling 以 4 链、每链 100,000 迭代、种子 1 采样并读取 /app/data.csv；两个 txt 文件各含一个由后验样本计算出的 alpha、beta 后验均值数字；结果可复现（种子 1）。
+- 验收约束:
+  - C1 [blocking] 交付物齐全与路径精确: 原题依据=第 4/5/7 条指定文件名与路径; 必须成立=/app/hierarchical_model.stan、/app/analysis.R、/app/posterior_alpha_mean.txt、/app/posterior_beta_mean.txt 四个文件均存在且路径精确; 验证方式=CLI 检查文件存在性与路径; 阻断条件=任一文件缺失或路径不符。
+  - C2 [blocking] 环境依赖: 原题依据=第 1 条; 必须成立=rstan 2.32.7 已安装且 Stan 所需依赖（含 Boehm GC/libgc 系统前置）可用并可在 R 4.3.3 + g++13 下编译加载; 验证方式=CLI 查询 rstan 版本（须精确 2.32.7）与 requireNamespace("rstan") 可加载性; 阻断条件=版本不符、无法加载或编译失败。
+  - C3 [blocking] 权威输入: 原题依据=第 2 条; 必须成立=采样使用 /app/data.csv 的 y、n 两列作为二项数据; 验证方式=CLI 读取 data.csv 确认列与内容（round_001 已确认数据侧就绪），并核对 analysis.R 读取该文件; 阻断条件=数据缺失、列不符或脚本未使用该文件。
+  - C4 [blocking] 模型正确性: 原题依据=第 3 条; 必须成立=stan 文件实现 y_i~Binomial(n_i,theta_i)、theta_i~Beta(alpha,beta)、先验 (alpha,beta)∝(alpha+beta)^(-5/2); 验证方式=CLI 审查 hierarchical_model.stan 内容与结构; 阻断条件=模型结构或先验缺失/错误。
+  - C5 [blocking] 采样设置: 原题依据=第 5 条; 必须成立=analysis.R 用 rstan::sampling，4 链、每链 100,000 迭代、随机种子 1; 验证方式=CLI 审查 analysis.R 的 sampling 调用参数; 阻断条件=链数/迭代数/种子不符或未用 rstan::sampling。
+  - C6 [blocking] 结果正确性: 原题依据=第 6/7 条; 必须成立=两个 txt 各含单个数字，且为 alpha、beta 的后验均值（由后验样本计算）; 验证方式=CLI 读取 txt 确认单数字，并核对 analysis.R 计算逻辑; 阻断条件=非数字、多值、或均值计算错误/来源非后验样本。
+  - C7 [blocking] 禁止捷径: 原题依据=整体任务; 必须成立=不得用硬编码数值、近似解析解或跳过真实 MCMC 采样来填 txt; 验证方式=CLI 审查 analysis.R 是否真实调用 sampling 并提取后验样本; 阻断条件=结果非来自真实采样。
+- 状态载体: /app/hierarchical_model.stan、/app/analysis.R、/app/posterior_alpha_mean.txt、/app/posterior_beta_mean.txt（最终状态由这四个文件承载）。
+- 权威输入闭包: /app/data.csv（y、n 列，round_001 已验证就绪）为唯一数据输入；模型结构、先验与采样设置来自原始任务第 3/5 条。
+- 状态产生流程: 安装 rstan 2.32.7 及依赖（先补 libgc-dev/Boehm GC 系统前置）→ 读取/校验 data.csv（已就绪）→ 编写 hierarchical_model.stan → 编写 analysis.R（rstan::sampling，4 链、100k 迭代、种子 1）→ 运行采样 → 提取后验样本计算 alpha/beta 均值 → 写入两个 txt。
+- 提交/持久化边界: 仅产出并保存上述四个 /app 文件；不修改 data.csv，不引入额外交付物。
+- 候选选择与污染边界: 每轮只推进一个 CLI 主状态变化；环境未确认前不得直接派最终采样/交付任务，避免在错误环境假设上产出不可复用结果。
+- 可接受证据: verifier 对文件存在性、rstan 版本与可加载性、data.csv 内容、stan 模型结构、analysis.R 采样参数、txt 数值与计算来源的 CLI 审计。
+- 不可接受捷径: 硬编码后验均值、伪造采样日志、用非指定文件/路径、跳过 rstan::sampling 或用非二项/非 Beta 结构替代模型。
+
+依赖判断:
+- 目标状态: 系统进入 rstan 2.32.7 已安装、可在 R 4.3.3 + g++13 下编译加载、且 Stan 依赖（含 Boehm GC/libgc 系统前置）齐备的状态，使后续采样具备可执行环境（契约 C2）。
+- 状态创建者: CLI。
+- 已满足前置: R 4.3.3 可用、C++ 工具链齐全（round_001）；/app/data.csv 存在且为有效二项计数（round_001，C3 数据侧已就绪）。
+- 未满足前置: rstan 2.32.7 未安装、依赖包全缺、Boehm GC 头缺失（round_001）；rstan 2.32.7 在 R 4.3.3 + g++13 下的源码编译兼容性待验证。
+- 本轮路由理由: C2 是全部交付物与采样的硬前置，当前明确不满足；数据侧已就绪但 rstan 不可加载，直接派编写 stan/analysis.R 或采样任务会押注错误环境假设。因此本轮只推进 rstan 2.32.7 安装与依赖这一单一主状态变化，安装成功并确认可加载后方可进入模型/脚本编写与采样。
+
+下一步: CLI任务
+任务: 安装 rstan 2.32.7 及其全部依赖，使 rstan 可在当前 R 4.3.3 + g++13 环境下编译并成功加载。需先补齐 round_001 发现的系统前置（Boehm GC / libgc-dev，即 /usr/include/gc/gc.h），再安装 rstan 2.32.7（精确版本）及 StanHeaders/BH/Rcpp 等依赖；若 2.32.7 源码在当前工具链下编译失败，需定位并解决兼容性前置直至 rstan 2.32.7 可加载。产出可被 verifier 复核的“rstan 2.32.7 已安装且可加载”环境事实。
+验收标准: requireNamespace("rstan") 返回 TRUE，且 rstan 包版本精确为 2.32.7（给出实测版本号）。
+相关验证报告: round_001 —— 其环境诊断确认 R 4.3.3 与 C++ 工具链可用、data.csv 就绪，同时确认 rstan 未安装、依赖包全缺、Boehm GC 头缺失，是本轮安装子任务的关键前置依据。
+相关已验证状态: R 4.3.3 可用、C++ 工具链齐全（g++ 13.3.0/gcc/make/R.h，round_001）；/app/data.csv 就绪（round_001）；rstan 未安装、依赖全缺、Boehm GC 头缺失（round_001）。
+边界: 本轮主目标仅为安装并验证 rstan 2.32.7 可加载，不得创建或修改任何交付文件（hierarchical_model.stan、analysis.R、两个 txt），不得运行 MCMC 采样，不得修改 /app/data.csv；证据来源为 CLI 查询（包版本、requireNamespace 可加载性、系统头文件存在性）；特别避免在 rstan 可加载未确认前产出任何最终交付物或基于猜测的采样结果。

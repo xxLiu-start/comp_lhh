@@ -1,0 +1,5 @@
+当前任务状态:
+- 已完成: 无。
+- 未完成: 全部原始要求均为待验证——(1) 阅读并理解 /app/feal.c 加密与 /app/decrypt.c 解密实现（含 20-bit seed 派生 4 个轮密钥的机制、轮函数、字节序/位序约定）；(2) 基于 /app/pairs.txt 的 32 组明文-密文对实施 known-plaintext 线性攻击恢复密钥；(3) 用恢复的密钥解密 /app/ciphertexts.txt 全部密文并写入 /app/plaintexts.txt。以上均无 verifier 证据，标为待验证。
+- 阻塞/风险: 无已知阻塞；但密钥恢复的正确性尚无证据，且 /app/ciphertexts.txt 是否存在、其格式与 /app/pairs.txt 是否一致均待验证。
+- 不可信/不可复用: 无（尚无任何 task agent 自述）。

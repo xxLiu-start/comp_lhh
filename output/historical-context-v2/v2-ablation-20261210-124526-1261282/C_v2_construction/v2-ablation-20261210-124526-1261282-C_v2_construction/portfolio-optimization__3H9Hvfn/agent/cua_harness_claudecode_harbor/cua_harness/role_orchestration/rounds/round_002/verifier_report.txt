@@ -1,0 +1,39 @@
+状态: incomplete
+完整性: clean
+契约审计: unknown
+
+## 验收约束反查:
+
+**契约结论: unknown**
+
+**原题约束清单**（从原始任务独立拆出，影响最终验收/评分）:
+1. 状态载体/交付物 = 补全后的 `portfolio_optimized.c` + `portfolio_optimized.py` + `python3 setup.py build_ext --inplace` 生成的可导入 `.so`。
+2. 权威输入 = `portfolio_baseline.py`，不可篡改。
+3. 数学语义 = risk `sqrt(x^T·S·x)`、return `x^T·r`，不得换公式/近似。
+4. 数值精度 = risk 与 return 逐值差 ≤ `1e-10`（benchmark.py:45-47）。
+5. 性能 = n≥5000 上 ≥1.2x 加速（benchmark.py:92，仅 risk 计时 :88）。
+6. 规模 = 能处理至 8000 资产（benchmark.py:62 `test_sizes=[5000,8000]`）。
+7. 构建方式固定 = `python3 setup.py build_ext --inplace` 成功且生成可导入扩展。
+8. 非目标保持/不多做 = 只补全两骨架 TODO，不改 setup.py/benchmark.py 验收逻辑、不删既有接口、不新增无关交付物。
+9. 禁止捷径 = 不得复制基线 Python 循环冒充优化、不得改基线/benchmark 阈值凑匹配、不得硬编码/单输入调参、不得跳过 8000 验证、不得用纯 Python 路径冒充 C 加速。
+
+**契约覆盖检查**: 契约 C1–C8 对上述 9 项覆盖完整且无弱化/矛盾，与真实环境一致。独立证据确认：
+- C2 容差 `1e-10` ↔ `benchmark.py:45`，判定 `risk_diff<tolerance` 且 `return_diff<tolerance`（:46-47）。
+- C3 `1.2x`/n≥5000 ↔ `benchmark.py:92` `required_speedup=1.2`、:88 `speedup=python_time/c_time`（仅 risk 计时）、:62 `test_sizes=[5000,8000]`。
+- C4 8000 ↔ 同 `test_sizes` 含 8000。
+- C6 构建命令 ↔ `setup.py:4-7` 声明 `Extension('portfolio_optimized_c', sources=['portfolio_optimized.c'])`，含 `-O3 -ffast-math -funroll-loops`。
+- C7 数学公式 ↔ 基线 `portfolio_risk_python`（:11-29 两步：temp=S·x 再 x^T·temp 取 sqrt）、`portfolio_return_python`（:31-36 点积）。
+- C8 骨架边界 ↔ 既有签名 `PyArg_ParseTuple "O!O!"`、模块名 `portfolio_optimized_c`、`PyInit_portfolio_optimized_c`、`import_array()` 均保留。
+- 契约无显式“禁止捷径”验收约束条目，但“不可接受捷径”段已覆盖，C3/C7/C8 间接约束，无遗漏。
+
+**逐项反查**:
+- C1 交付物完整性（blocking）: 真实证据——`grep -n TODO portfolio_optimized.c / portfolio_optimized.py` 均 exit=1（无残留）；`grep NotImplementedError` exit=1；两文件已补全且可构建/导入。结论 = **verified**。
+- C2 数值 1e-10（blocking）: 真实证据——独立比对脚本在 n=10/100/1000 上 risk diff ≤3.
+
+...[verifier report truncated 3989 chars; kept head and tail]...
+
+10 且 wrapper 结果==直接 C 调用，佐证 C 路径真实被行使。可信产物路径：`/app/portfolio_optimized.c`、`/app/portfolio_optimized.py`、`/app/portfolio_optimized_c.cpython-313-x86_64-linux-gnu.so`。
+
+仍存在的 blocking 缺口（均 unknown，须下一轮以 CLI 证据补证）：C2 数值 1e-10 未在 benchmark 要求的 n≥5000 实测；C3 加速比 ≥1.2（risk 计时）未实测；C4 n=8000 未实测。风险提醒：C 实现为纯标量 O(n²) 嵌套循环、未用 BLAS/向量化，且 setup.py 既有 `-ffast-math` 可能在大 n 下放大浮点误差——加速比与 8000 数值稳定性均需 `python3 benchmark.py` 真实输出确认，不得以本轮小 n 抽查冒充最终达标。
+
+下一步建议：派 benchmark 验证轮，运行 `python3 benchmark.py`，取证 n=5000 与 n=8000 的 risk/return 数值差（≤1e-10）、risk 计时加速比（≥1.2）、8000 是否崩溃/越界/超时，并复核 `portfolio_baseline.py` 哈希仍稳定。若加速比 <1.2 或大 n 数值超差，需回 C 实现做向量化/BLAS 优化（仍限两骨架文件内，不得改 setup.py/benchmark.py 阈值）。因 C2/C3/C4 仍 unknown，本轮契约审计记 unknown，状态记 incomplete（子任务本身已完成，但原始任务最终验收未闭合）。

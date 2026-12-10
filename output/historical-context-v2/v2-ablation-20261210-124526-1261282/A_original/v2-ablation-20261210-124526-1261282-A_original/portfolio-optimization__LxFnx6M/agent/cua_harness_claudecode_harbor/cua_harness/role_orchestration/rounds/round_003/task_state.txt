@@ -1,0 +1,10 @@
+当前任务状态:
+- 已完成: 无（C2/C3/C4/C5 仍为 `unknown`，构建与验证均未发生）。
+- 已验证:
+  - C1 补全两骨架 TODO（round_002）: `grep -n TODO` 与 `grep -n NotImplementedError` 两文件均 exit 1（无残留）；`.c` 两函数体为真实实现（risk 双 pass、return 单 pass），`.py` 两 wrapper 为 `np.ascontiguousarray(...,float64)` → 调 C 扩展 → 返回 float；路径/名称未变。
+  - C6 权威输入不可篡改（round_002 边界内）: `portfolio_baseline.py`/`benchmark.py`/`setup.py` 字节数与 Oct 24 时间戳未变、关键标记在位。
+  - C7 禁止捷径（round_002 边界内）: 本轮纯源码补全，无削弱验收的改动。
+  - 环境事实（round_001/round_002）: 工具链齐全（gcc 12.2.0、Python 3.13.7 头文件、NumPy 2.3.2 C 头文件）；C 累加顺序与 `portfolio_baseline.py:17-29,33-36` 逐行一致；`setup.py:7` 用 `-O3 -ffast-math -funroll-loops`。
+- 未完成: C2 数学正确性（round_002 源码审查强支持、待执行确认，`unknown`）；C3 risk-only 加速比 ≥1.2x（`unknown`，无计时证据）；C4 8000 规模（`unknown`，无运行证据）；C5 `build_ext --inplace` 构建（`unknown`，当前无 `.so`、无 `build/`）。
+- 阻塞/风险: 无硬阻塞（工具链齐全、源码已补全）。风险点（round_001/round_002 提示）: (a) `-ffast-math` 允许重结合/向量化，8000 资产下须实测确认与基线纯顺序累加在严格 `< 1e-10` 内一致（源码判断误差量级 ~1e-16，应通过，须 benchmark 确认）；(b) 加速比仅测 risk，risk 路径须真正快于 Python 双重循环 ≥1.2x。
+- 不可信/不可复用: 无（round_002 为 CLI 只读确认，无 task agent 自述实现）。

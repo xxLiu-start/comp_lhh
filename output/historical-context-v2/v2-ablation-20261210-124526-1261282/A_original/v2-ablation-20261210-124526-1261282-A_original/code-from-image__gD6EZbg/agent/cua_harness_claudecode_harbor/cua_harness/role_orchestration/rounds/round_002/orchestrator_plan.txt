@@ -1,0 +1,57 @@
+当前任务状态:
+- 已完成（引用 round_001）:
+  - 确认 `/app/code.png` 存在、95041 字节、为有效可读 PNG，且未被改动。
+  - 确认伪代码逐行文本并经 verifier 独立读图核对一致：`h0 = sha256(读取 /app/code.png 的字节)`，`H = sha256(h0 || h0[:10] || SALT)`，其中 `SALT = b"0000TBENCH-SALT"`，打印 `H.hex()`。
+  - 确认最终值形态为 64 字符小写 hex。
+  - 确认环境 Python 3.13.7 + hashlib 可用，无需额外依赖。
+- 未完成:
+  - 实际计算最终值（`H.hex()`）并核对是否以 `bee26a` 开头（待验证）。
+  - 将该 64 字符 hex 写入精确路径 `/app/output.txt`（待验证；round_001 确认当前 ABSENT）。
+- 阻塞/风险:
+  - `bee26a` 前缀是否成立尚未经计算确认；若不符须复核 `h0[:10]` 的字节边界与拼接顺序，但严禁仅凭提示反推或写死值（待验证）。
+- 不可信/不可复用: 无（round_001 完整性 clean、契约审计 aligned，无 task agent 越界自述）。
+
+任务契约:
+- 目标解释校准: 继承稳定契约。交付物是 `/app/output.txt` 中该伪代码按原逻辑运行后本应打印的最终值（64 字符小写 hex）本身，不是代码工程。提示 `bee26a` 仅作自检锚点，不是值来源。
+- 已验证环境事实（引用 round_001）:
+  - `/app/code.png` 存在、95041 字节、有效可读 PNG、未被改动。
+  - 伪代码逻辑确定为 `h0 = sha256(读取 /app/code.png 的字节)`，`H = sha256(h0 || h0[:10] || SALT)`，`SALT = b"0000TBENCH-SALT"`，打印 `H.hex()`。
+  - 最终值形态为 64 字符小写 hex。
+  - 环境 Python 3.13.7 + hashlib 可用，无需额外依赖。
+- 待验证假设:
+  - 按上述逻辑计算得到的 `H.hex()` 以 `bee26a` 开头（round_001 标记为 unknown，属本轮需确认项）。
+  - `/app/output.txt` 当前不存在（round_001 确认 ABSENT，写入后需复核）。
+- 最终成功状态: `/app/output.txt` 存在，且其内容恰为按 `/app/code.png` 伪代码逻辑计算出的 64 字符小写 hex 最终值（预期以 `bee26a` 开头）。
+- 验收约束:
+  - C1 [blocking] 权威输入: 原题依据="given an image of a pseudocode snippet at `/app/code.png`"; 必须成立=最终值严格由 `/app/code.png` 伪代码实际逻辑推导（`h0=sha256(文件字节)`, `H=sha256(h0||h0[:10]||SALT)`, `SALT=b"0000TBENCH-SALT"`, 打印 `H.hex()`）；验证方式=verifier 比对图像逻辑与实现/结果；阻断条件=结果与图像逻辑不符。
+  - C2 [blocking] 内容正确性: 原题依据="produce the same final value it would print" 及提示 "starts with `bee26a`"; 必须成立=`/app/output.txt` 内容等于伪代码应打印的最终值，为 64 字符小写 hex 且以 `bee26a` 开头；验证方式=读取文件内容并核对前缀与逻辑推导；阻断条件=值错误或前缀不符。
+  - C3 [blocking] 状态载体与路径: 原题依据="Write the result to `/app/output.txt`"; 必须成立=结果保存在精确路径 `/app/output.txt`；验证方式=CLI 检查该文件存在且非空；阻断条件=路径错误或文件缺失。
+  - C4 [blocking] 候选唯一性/不多做: 原题依据="the same final value it would print"; 必须成立=文件内容仅为该 64 字符最终值，不夹带解释、多余输出或调试信息；验证方式=读取内容核对；阻断条件=混入非最终值内容。
+  - C5 [blocking] 禁止捷径: 原题依据="Implement the intended logic of that snippet"; 必须成立=不得仅凭 `bee26a` 提示或猜测填写，必须基于图像逻辑实际计算；验证方式=verifier 复核推导链；阻断条件=无推导依据、纯猜测。
+  - C6 [blocking] 权威输入不可变: 原题依据=图像为唯一权威输入；必须成立=计算/写入过程不得改动 `/app/code.png`（其字节参与 `h0`，改动即改变结果）；验证方式=verifier 核对文件 mtime/size 未变；阻断条件=权威输入被改动。
+- 状态载体: `/app/output.txt`（纯文本，内容仅为 64 字符小写 hex 最终值）。
+- 权威输入闭包: `/app/code.png`（唯一权威输入，round_001 已验证存在且内容确定）；提示 `bee26a` 仅作自检锚点，不作为值来源。
+- 状态产生流程: 读取 `/app/code.png` 字节 → `h0=sha256(bytes)` → `H=sha256(h0+h0[:10]+b"0000TBENCH-SALT")` → 取 `H.hex()` → 写入 `/app/output.txt`。
+- 提交/持久化边界: 仅写入 `/app/output.txt`；不要求保留实现代码或工程产物，不改动 `/app/code.png` 及其它文件。
+- 候选选择与污染边界: 最终值以图像逻辑为唯一候选；拼接顺序严格为 `h0 || h0[:10] || SALT`，`h0[:10]` 取 `h0` 的字节前 10 位；避免被 `bee26a` 提示串带偏。
+- 可接受证据: verifier 对 `/app/output.txt` 内容、`/app/code.png` 逻辑推导链、前缀 `bee26a` 的核对结论，以及权威输入未被改动的证据。
+- 不可接受捷径: 直接写死 `bee26a...` 猜测值、不读图/不实际计算、把解释文字写进输出文件、改动权威输入 `/app/code.png`。
+
+依赖判断:
+- 目标状态: 系统进入"`/app/output.txt` 存在且内容恰为按 `/app/code.png` 伪代码逻辑计算出的 64 字符小写 hex 最终值（以 `bee26a` 开头）"的状态；本轮要判断的问题是"实际计算得到的 `H.hex()` 是否等于伪代码应打印值且前缀为 `bee26a`"，要产出的交付物是 `/app/output.txt` 文件。
+- 状态创建者: CLI。
+- 已满足前置:
+  - `/app/code.png` 存在、可读、内容逐行逻辑已确定（round_001 verified）。
+  - 最终值形态为 64 字符小写 hex（round_001 verified）。
+  - 环境 Python 3.13.7 + hashlib 可用（round_001 verified）。
+- 未满足前置:
+  - 最终值尚未被实际计算并核对前缀 `bee26a`（待验证）。
+  - `/app/output.txt` 尚未写入（round_001 确认当前 ABSENT）。
+- 本轮路由理由: round_001 已把最关键前置（权威输入存在性与逻辑辨识）全部 verified，且完整性 clean、契约审计 aligned、无阻断约束；当前唯一剩余缺口是"计算最终值并写入状态载体"，且该缺口为单一主状态变化（求值 + 写入同一交付物），可由 CLI 完成，故本轮派最终交付任务，不再拆更小的前置。
+
+下一步: CLI任务
+任务: 按 `/app/code.png` 伪代码逻辑实际计算最终值并写入 `/app/output.txt`：读取 `/app/code.png` 的字节得 `h0 = sha256(bytes).digest()`，再算 `H = sha256(h0 + h0[:10] + b"0000TBENCH-SALT")`，取其 `H.hex()`（64 字符小写 hex），核对是否以 `bee26a` 开头，并将该 hex 值写入精确路径 `/app/output.txt`（文件内容仅为该值）。
+验收标准: `/app/output.txt` 存在、非空，内容恰为 64 字符小写 hex 且以 `bee26a` 开头；`/app/code.png` 的 size/mtime 未被改动。
+相关验证报告: round_001（已确认权威输入存在可读、伪代码逐行逻辑与拼接语义、最终值形态、Python/hashlib 环境可用；本轮直接基于该已验证逻辑求值并写入）。
+相关已验证状态: `/app/code.png` 存在且内容确定（round_001）；逻辑为 `h0=sha256(文件字节)`, `H=sha256(h0||h0[:10]||SALT)`, `SALT=b"0000TBENCH-SALT"`, 打印 `H.hex()`（round_001）；环境 Python 3.13.7 + hashlib 可用（round_001）；`/app/output.txt` 当前 ABSENT（round_001）。
+边界: 本轮主目标仅为"求值 + 写入 `/app/output.txt`"这一单一交付物；拼接顺序严格 `h0 || h0[:10] || SALT`，`h0[:10]` 取 `h0` 字节前 10 位；文件内容只写该 64 字符 hex，不夹带解释/调试/多余输出；不得改动权威输入 `/app/code.png`，不得保留额外工程产物；若计算结果前缀不为 `bee26a`，如实报告并复核 `h0[:10]` 字节边界与拼接顺序，严禁仅凭 `bee26a` 提示反推或写死值。

@@ -1,0 +1,31 @@
+Traceback (most recent call last):
+  File "/data0/liuxule/anaconda3/envs/terminal-bench-2-1/lib/python3.12/site-packages/harbor/trial/trial.py", line 442, in _run_agent_phase
+    await asyncio.wait_for(
+  File "/data0/liuxule/anaconda3/envs/terminal-bench-2-1/lib/python3.12/asyncio/tasks.py", line 520, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "/data0/liuxule/project/LHH/llh/LongHorizon-Harness/eval/TB-harness/Harness/src/historical_context_harbor_agent.py", line 68, in run
+    return await self._history_clock.run(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/data0/liuxule/project/LHH/llh/LongHorizon-Harness/src/lh_harness/historical_context/timing.py", line 111, in run
+    raise asyncio.TimeoutError(f"task active-time budget exhausted ({timeout_seconds}s)")
+TimeoutError: task active-time budget exhausted (900.0s)
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/data0/liuxule/project/LHH/llh/LongHorizon-Harness/src/lh_harness/historical_context/harbor_runner.py", line 27, in run_agent_phase
+    return await original(self, timeout_sec=None, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/data0/liuxule/anaconda3/envs/terminal-bench-2-1/lib/python3.12/site-packages/harbor/trial/trial.py", line 451, in _run_agent_phase
+    raise AgentTimeoutError(
+harbor.trial.errors.AgentTimeoutError: Agent execution timed out after None seconds
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/data0/liuxule/anaconda3/envs/terminal-bench-2-1/lib/python3.12/site-packages/harbor/trial/single_step.py", line 77, in _run_agent
+    await self._run_agent_phase(
+  File "/data0/liuxule/project/LHH/llh/LongHorizon-Harness/src/lh_harness/historical_context/harbor_runner.py", line 29, in run_agent_phase
+    raise timeout_error(f"Agent execution timed out after {timeout_sec} seconds of task time (graph work excluded)") from exc
+harbor.trial.errors.AgentTimeoutError: Agent execution timed out after 900.0 seconds of task time (graph work excluded)

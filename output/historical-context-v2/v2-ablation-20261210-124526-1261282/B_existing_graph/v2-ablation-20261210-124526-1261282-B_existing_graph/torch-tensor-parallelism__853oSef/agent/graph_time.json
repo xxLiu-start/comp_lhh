@@ -1,0 +1,19 @@
+{
+  "wall_elapsed_seconds": 1186.2654288951308,
+  "graph_overhead_seconds": 285.8646735837683,
+  "task_elapsed_seconds": 900.4007553113624,
+  "agent_execution_seconds": 900.4007553113624,
+  "end_to_end_seconds": 1186.2654288951308,
+  "graph_maintenance_seconds": 285.85386597551405,
+  "graph_retrieval_seconds": 0.010800446383655071,
+  "graph_utility_seconds": 7.16187059879303e-06,
+  "graph_overhead_by_kind": {
+    "maintenance": 285.85386597551405,
+    "retrieval": 0.010800446383655071,
+    "utility": 7.16187059879303e-06
+  },
+  "task_timeout_seconds": 900.0,
+  "time_accounting": "exclude_graph",
+  "budget_elapsed_seconds": 900.4007553113624,
+  "graph_root": "/data0/liuxule/project/LHH/llh/LongHorizon-Harness/runtime/historical_context/terminal-bench-2.0-inspect/torch-tensor-parallelism/a62bb899-e4a2-4dee-bae9-fb7c17c6f41e"
+}

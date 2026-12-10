@@ -50,8 +50,8 @@ def configure_graph(config: dict, *, tasks: list[str], dataset: Path, concurrenc
     return config
 
 
-def harbor_command(harbor, *, graph_enabled, exclude_graph_time):
-    if graph_enabled and exclude_graph_time:
+def harbor_command(harbor, *, graph_enabled, exclude_graph_time, utility_enabled=False):
+    if graph_enabled and (exclude_graph_time or utility_enabled):
         return [sys.executable, "-m", "lh_harness.historical_context.harbor_runner"]
     return [harbor]
 
@@ -68,6 +68,10 @@ def main(argv=None) -> int:
     parser.add_argument("--dataset-output", "--tasks-dir", type=Path)
     parser.add_argument("--config", type=Path, help="Existing local baseline YAML; model/sampling/timeouts are retained.")
     parser.add_argument("--history-config", type=Path, default=ROOT / "configs/historical_context.toml")
+    parser.add_argument('--history-context-window', type=int, help='Actual serving window; otherwise use the verified endpoint context_length, never a guessed default.')
+    parser.add_argument('--history-tokenizer', type=Path, help='Local tokenizer.json matching the configured role model; otherwise discover it from its actual local model path.')
+    parser.add_argument('--history-retrieval-timeout', type=int, help='Graph-only per-session and backend timeout override in seconds; does not change any task-role budget.')
+    parser.add_argument('--history-maintenance-timeout', type=int, help='Graph-only construction/backend timeout override in seconds; does not change any task-role budget.')
     parser.add_argument("--history-root", type=Path, default=ROOT / "runtime/historical_context")
     parser.add_argument("--jobs-dir", type=Path, default=ROOT / "output/historical-context-21")
     parser.add_argument("--job-name")
@@ -88,6 +92,15 @@ def main(argv=None) -> int:
         tasks = read_tasks(args.task_file)
         config = helpers.resolved_config(source_config, dataset)
         history = replace(HistoricalContextConfig.load(args.history_config), enabled=args.historical_context == "on", root=str(args.history_root.resolve()))
+        if args.history_context_window is not None:
+            history=replace(history,context_window=args.history_context_window)
+        if args.history_retrieval_timeout is not None:
+            history=replace(history,active_timeout_seconds=args.history_retrieval_timeout,retrieval_timeout_seconds=args.history_retrieval_timeout)
+        if args.history_maintenance_timeout is not None:
+            history=replace(history,maintenance_timeout_seconds=args.history_maintenance_timeout)
+        tokenizer = args.history_tokenizer or Path(config['agents'][0].get('model_name',''))/'tokenizer.json'
+        if args.history_tokenizer or tokenizer.is_file():
+            history=replace(history,tokenizer_path=str(tokenizer.resolve()))
         exclude_graph_time = args.graph_time_accounting == "exclude"
         configure_graph(config, tasks=tasks, dataset=dataset, concurrency=args.task_concurrency, history=history,
                         exclude_graph_time=exclude_graph_time)
@@ -116,7 +129,7 @@ def main(argv=None) -> int:
         harbor = str(Path(sys.executable).with_name("harbor"))
         if not Path(harbor).is_file():
             raise ValueError("Harbor is unavailable; use the terminal-bench-2-1 Python environment")
-        launcher = harbor_command(harbor, graph_enabled=history.enabled, exclude_graph_time=exclude_graph_time)
+        launcher = harbor_command(harbor, graph_enabled=history.enabled, exclude_graph_time=exclude_graph_time, utility_enabled=history.utility_auditor)
         if args.print_config:
             import tempfile
             with tempfile.TemporaryDirectory(prefix="lhh-graph-config-") as temporary:
@@ -128,6 +141,9 @@ def main(argv=None) -> int:
         profile = helpers.endpoint_profile(config, require_image=needs_image)
         check = helpers.check_endpoint(url, "claude_code", config["agents"][0]["model_name"], profile,
                                        api_key=key, auth_scheme=args.auth_scheme)
+        if history.version == 'v2' and history.context_window is None and type(check.get('context_length')) is int:
+            history=replace(history,context_window=check['context_length'])
+            configure_graph(config,tasks=tasks,dataset=dataset,concurrency=args.task_concurrency,history=history,exclude_graph_time=exclude_graph_time)
         host = urlsplit(url).hostname
         env["ANTHROPIC_BASE_URL"] = url
         env["NO_PROXY"] = env["no_proxy"] = ",".join(filter(None, [env.get("NO_PROXY"), "127.0.0.1", "localhost", host]))
@@ -145,6 +161,7 @@ def main(argv=None) -> int:
             "model_endpoint_check": check, "docker_model_check": docker_check,
             "time_accounting": "exclude_graph" if history.enabled and exclude_graph_time else "wall",
             "standard_wall_clock_timeout": not (history.enabled and exclude_graph_time),
+            'historical_context_features': asdict(history),
             "credential_source": credential_source, "scoring_scripts_modified": False}
         path.with_suffix(".manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
         command = [*launcher, "run", "-c", str(path), "--allow-agent-host", host]

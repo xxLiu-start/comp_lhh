@@ -1,0 +1,5 @@
+当前任务状态:
+- 已完成: (1) 四权威输入文件存在性与格式已由 round_001 确认——feal.c=130 行、decrypt.c=141 行、pairs.txt=32 行（每行 `<pt_dec> <ct_dec>` 两字段 64-bit 无符号十进制）、ciphertexts.txt=100 行（每行单字段 64-bit 无符号十进制，密文编码与 pairs.txt 密文侧一致，可直接用于 decrypt 流程）；(2) 密钥机制已由 round_001 确认——**非**单一 20-bit seed，而是 4 个独立 20-bit 分量 k0..k3，各自经 `expand(k)=k^(k<<16)^(k*12345)`（32-bit 回绕）派生 32-bit 轮密钥，二进制接受 `k0 k1 k2 k3` 四个 20-bit hex 参数；verifier 已独立复算 4 个 expand 示例值一致；(3) decrypt.c 与 feal.c 的 `expand`/`set_keys`/`g_function`/`f_function` 四函数逐字节相同，仅顶层 encrypt（正向，输出 `merge(right,left)`）/decrypt（反向，输出 `merge(left,right)`）方向不同，decrypt 输出十进制明文、行序跟随输入文件；(4) 字节序约定已由 round_001 确认——`f_function` 注释写 big-endian 但实际为小端拆字节（`x[0]` 为最低字节），攻击与复算须以代码行为为准。
+- 未完成: (1) 用 known-plaintext/线性攻击从 /app/pairs.txt 的 32 组已知对恢复 k0..k3——待验证；(2) 用恢复的密钥经 /app/decrypt.c 逻辑解密 /app/ciphertexts.txt 全部 100 条密文——待验证；(3) 将明文按序写入 /app/plaintexts.txt 且逐条正确——待验证。以上均无 verifier 证据。
+- 阻塞/风险: 无已知阻塞。round_001 契约审计为 aligned，无阻断约束，无 needs_revision/unknown/invalid，无不可信产物。风险点：攻击须以代码行为（小端）而非注释为准，且须覆盖全部 4 个独立分量（非单一 seed）。
+- 不可信/不可复用: 无（round_001 确认 task agent 未留下不可信/伪造中间产物，临时目录已清理，本轮无任何持久化写入）。

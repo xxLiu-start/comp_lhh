@@ -1,0 +1,11 @@
+当前任务状态:
+- 已完成: 无（尚无 verifier 审计证据，所有事实均待验证）。
+- 未完成:
+  - 定位用户丢失的改动（待验证）。
+  - 将丢失改动合并进 master（待验证）。
+  - 确认合并后 master 内容正确且工作区干净（待验证）。
+- 阻塞/风险:
+  - 改动载体不明确：可能是游离 commit、stash、未提交改动或另一分支（待验证）。
+  - 若游离 commit 基于 master 的旧祖先（HEAD~1），合并可能产生冲突，不能假设 fast-forward（待验证）。
+- 不可信/不可复用: 无（无历史 verifier 报告）。
+- 编排器只读侦察（非 verifier 证据，仅供路由参考）: `.git/logs/HEAD` 显示序列 clone→`reset --hard d7d3e4b`→`checkout HEAD~1`(c4e38a1)→`commit 650dba42 "Move to Stanford"`→`checkout master`(d7d3e4b)；`ORIG_HEAD=b0d59cd`；`packed-refs` 为空（无远程跟踪分支）；工作区仅多一个未跟踪 `.cua_harness/`。据此假设丢失改动 = 游离 commit `650dba42`，但需 CLI 证实。

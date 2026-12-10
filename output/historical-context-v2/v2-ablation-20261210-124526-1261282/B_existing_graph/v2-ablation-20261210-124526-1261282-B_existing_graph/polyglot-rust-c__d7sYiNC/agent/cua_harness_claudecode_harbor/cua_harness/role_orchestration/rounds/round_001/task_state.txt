@@ -1,0 +1,5 @@
+当前任务状态:
+- 已完成: 无（尚无 verifier 证据）。
+- 未完成: 交付物 `/app/polyglot/main.rs` 尚不存在（待验证，无 verifier round 支撑）；Rust 路径 `rustc /app/polyglot/main.rs && /app/polyglot/main N` 与 C++ 路径 `g++ -x c++ /app/polyglot/main.rs -o /app/polyglot/cmain && /app/polyglot/cmain N` 的可编译性与正确性均待验证。
+- 阻塞/风险: 环境事实待确认——rustc 是否为 1.75.0、g++ 是否为 13.2.0、`/app/polyglot` 目录是否存在、`/app` 下是否已有同名或冲突文件（待验证）。
+- 不可信/不可复用: 无（尚无 task agent 自述）。

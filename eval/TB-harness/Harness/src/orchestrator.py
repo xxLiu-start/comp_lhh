@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import logging
 import time
 from dataclasses import asdict
@@ -16,6 +17,7 @@ from role_prompts import (
     ORCHESTRATED_NEXT_INVALID,
     build_role_orchestrator_prompt,
     build_role_task_prompt,
+    _clip_preserve,
     build_role_verifier_format_repair_prompt,
     build_role_verifier_prompt,
     extract_role_orchestrator_plan_text,
@@ -146,7 +148,7 @@ async def run(
         _append_event(
             events_path,
             "orchestrator_round_start",
-            {"round": round_index, "prompt_chars": len(orchestrator_prompt)},
+            {"round": round_index, "prompt_chars": len(orchestrator_prompt), "prompt_hash": hashlib.sha256(orchestrator_prompt.encode()).hexdigest()},
         )
 
         orchestrator_result = await orchestrator_agent.run_episode(orchestrator_prompt, env, orchestrator_budget)
@@ -345,7 +347,7 @@ async def run(
         _append_event(
             events_path,
             "verifier_role_start",
-            {"round": round_index, "role": next_step, "prompt_chars": len(verifier_prompt), "budget": _budget_to_dict(verifier_budget)},
+            {"round": round_index, "role": next_step, "prompt_chars": len(verifier_prompt), "prompt_hash": hashlib.sha256(verifier_prompt.encode()).hexdigest(), "executor_report_chars": len(_clip_preserve(task_output.rstrip(), config.verifier_task_output_chars)), "budget": _budget_to_dict(verifier_budget)},
         )
 
         verifier_result = await verifier_for_step.run_episode(verifier_prompt, env, verifier_budget)

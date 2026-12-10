@@ -1,0 +1,10 @@
+当前任务状态:
+- 已完成: 无（尚无任何 verifier 审计证据）。
+- 未完成:
+  - 读取并理解 `/app/eigen.py` 中 `find_dominant_eigenvalue_and_eigenvector` 的现有实现与函数签名（待验证）。
+  - 读取并理解 `/app/eval.py` 中参考 numpy 解法与计时/验收方式（待验证）。
+  - 实现并优化该函数，使其在多次测试取中位数的口径下稳定快于参考解法，且满足 `np.allclose(A @ eigenvec, eigenval * eigenvec)`（待验证）。
+- 阻塞/风险:
+  - 环境当前事实未知：`/app/eigen.py`、`/app/eval.py` 是否真实存在、内容为何、参考解法具体是什么、计时口径如何，均待验证。
+  - 优化方向依赖参考解法形态（待验证）。
+- 不可信/不可复用: 无（尚无 task agent 自述，且未经 verifier 审计，一律不采信）。

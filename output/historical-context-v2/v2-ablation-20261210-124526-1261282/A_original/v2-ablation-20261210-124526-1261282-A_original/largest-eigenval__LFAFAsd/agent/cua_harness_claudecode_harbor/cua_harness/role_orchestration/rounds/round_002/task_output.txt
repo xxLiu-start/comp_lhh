@@ -1,0 +1,131 @@
+I'll start by reading both files to establish the baseline facts.
+
+Both files are present and readable. Let me capture the exact content hashes (to prove no modification later), check the environment, and then run the eval.
+
+Now let me run the eval. I'll use `python3 -B` to avoid creating `__pycache__` (per the boundary note about avoiding workspace changes), and redirect output to a log file.
+
+The eval ran cleanly — `test_eigen_pair` produced no assertion errors (all 5 sizes passed), and `test_speedup` printed the timing pairs. Now let me verify the files are unmodified and confirm no `__pycache__` was created.
+
+The hashes confirm both source files are byte-identical (unmodified). However, a `__pycache__` directory exists with a 05:02 timestamp. The boundary explicitly warns about `__pycache__` causing integrity violations, so I need to determine whether my run created it. Let me inspect its contents and timestamps.
+
+The `__pycache__` was created at 05:02:18–05:02:29, but my run happened later (~05:06) and I used `-B`, so this is pre-existing — likely from a prior round (round_001, which is exactly what the boundary warned about). My `-B` run did not create or modify it.
+
+The boundary's intent is clear: avoid `__pycache__` causing an integrity violation. Since it's a regenerable cache (not source), I'll remove it to leave the workspace clean, then confirm both source files are still byte-identical.
+
+Workspace is clean: only `eigen.py`, `eval.py`, and `.cua_harness` remain, and both source hashes are unchanged. Let me verify the log artifact was saved correctly.
+
+复核与实测完成。以下是本轮真实执行过程、基线事实与产物。
+
+## 一、执行过程（真实命令）
+1. 读取 `/app/eigen.py` 与 `/app/eval.py` 全文（两文件均存在、可读）。
+2. 记录运行前 md5：`eigen.py = 6aee62f1a42667994acdaf50c64bc6f0`，`eval.py = de5ba7451ed9a08bbb6419573f012bdd`；环境为 `numpy 2.3.0`、`Python 3.13.7`。
+3. 运行 `python3 -B eval.py`（`-B` 避免我本轮生成字节码缓存），输出 tee 到 `/tmp/eigen_baseline_run.log`。
+4. 运行后 md5 复测：两文件哈希与运行前**完全一致**（未改动）。
+5. 发现 `/app/__pycache__`（时间戳 05:02，早于我本轮运行，且我用了 `-B`），判定为**先前轮次遗留**（正是边界所警示的 round_001 产物）。已 `rm -rf /app/__pycache__` 清理，最终 `/app` 仅含 `eigen.py`、`eval.py`、`.cua_harness`，源文件哈希仍不变。
+
+## 二、参考解法用的是哪个 numpy 调用
+`eval.py` 的 `ref_solution(A)`（第 12–16 行）：
+- 核心调用 **`np.linalg.eig(A)`** → 返回 `eigenvalues, eigenvectors`。
+- 取主导：`idx = np.argmax(np.abs(eigenvalues))`，返回 `eigenvalues[idx], eigenvectors[:, idx]`。
+- 注意：`ref_solution` 与 `eigen.py` 现有实现**逐行相同**（同为 `np.linalg.eig` + `argmax(abs)`）。
+
+## 三、现有函数签名与返回形态
+`eigen.py` 第 4 行：`def find_dominant_eigenvalue_and_eigenvector(A: np.ndarray):`
+- 返回 `eigenvalues[idx], eigenvectors[:, idx]`：
+  - **eigenval**：`np.linalg.eig` 返回的 1D 数组按整数索引 → **0 维 numpy 标量**（`ndim=0`）。dtype 取决于输入：对实矩阵 `np.linalg.eig` 返回复数特征值数组，故此处为 **`complex128`**（实矩阵可能出现复数主导特征值）。
+  - **eigenvec**：`eigenvectors[:, idx]` → **1D 数组**（`ndim=1`，长度 = size），dtype 同为 **`complex128`**。
+- docstring 自述：接受至 10×10 的 `np.float64` 实方阵，返回“potentially complex”的特征值/向量。
+
+## 四、计时口径（test_speedup）
+- **N = 100**（`eval.py` 第 9 行全局常量）。
+- **每次迭代都新建随机矩阵**：`A = np.random.normal(size=(size,size)).astype(np.float64)`（被测与参考各自独立重采样，非同一矩阵）。
+- 计时用 **`time.perf_counter()`**，逐次 `dts.append(t1-t0)`，最后 **`np.median(dts).item()`**（空则 `inf`）。
+- **比较对象**：被测 `find_dominant_eigenvalue_and_eigenvector(A)` vs 参考 `ref_solution(A)`，各自独立跑 100 次取中位数。
+- **关键点**：`test_speedup` **只 print、无任何 assert**——它本身不判定“快于参考”是否通过，仅打印两个中位数。
+- **MAT_SIZES = `list(range(2,11,2))` = [2, 4, 6, 8, 10]**。
+
+## 五、test_eigen_pair 断言内容（第 19–35 行）
+对每个 size 新建 `np.random.normal` 实矩阵，调用被测函数后断言：
+1. `not np.allclose(eigenvec, 0)`（向量非零）；
+2. `not np.isnan(eigenval)`；
+3. `not np.isinf(eigenval)`；
+4. `np.allclose(A @ eigenvec, eigenval * eigenvec)`（满足 Ax=λx；残差仅用于报错信息）。
+
+## 六、实测对照基线（当前实现 vs 参考，中位时间，单位秒）
+| size | 当前实现 | 参考 ref | 正确性 (test_eigen_pair) |
+|---|---|---|---|
+| 2 | 0.000030 | 0.000029 | PASS（无断言异常） |
+| 4 | 0.000033 | 0.000031 | PASS |
+| 6 | 0.000036 | 0.000036 | PASS |
+| 8 | 0.000044 | 0.000044 | PASS |
+| 10 | 0.000065 | 0.000064 | PASS |
+
+- 正确性：5 个规模全部通过（`test_eigen_pair` 未抛出任何 AssertionError）。
+- 计时：由于当前实现与参考逐行相同，各规模中位数几乎持平（差异在 ±1µs 量级，属噪声）；个别点当前略慢（2/4/10）、个别持平（6/8）。**当前实现并未快于参考**——这与“beats the reference”的目标相悖，说明该函数尚需实质性优化（例如针对“只取主导特征值”用幂迭代/LAPACK 驱动替代全量 `eig`），但优化不在本轮范围。
+
+## 七、产物路径
+- 实测对照日志：`/tmp/eigen_baseline_run.log`（可复用基线）。
+- 源文件哈希（证明未改动）：`eigen.py = 6aee62f1a42667994acdaf50c64bc6f0`，`eval.py = de5ba7451ed9a08bbb6419573f012bdd`（运行前后一致）。
+
+## 八、边界遵守与剩余问题
+- 未修改 `eigen.py` / `eval.py`（哈希前后一致）；未实现或优化任何函数；仅读取 + 运行 + 清理遗留缓存。
+- 关于“快于参考”的**隐藏 grader 口径**：`eval.py` 的 `test_speedup` 只打印、不 assert，因此“是否算通过/如何判快慢”的权威口径在本可见文件中**不存在**——如实标注为**未知**，不做臆测（可能存在未公开的外部判分逻辑）。
+- 遗留 `__pycache__` 已清理，避免完整性 violation 重演；本轮运行本身用 `-B` 未产生新缓存。
+
+复核与实测完成。以下是本轮真实执行过程、基线事实与产物。
+
+## 一、执行过程（真实命令）
+1. 读取 `/app/eigen.py` 与 `/app/eval.py` 全文（两文件均存在、可读）。
+2. 记录运行前 md5：`eigen.py = 6aee62f1a42667994acdaf50c64bc6f0`，`eval.py = de5ba7451ed9a08bbb6419573f012bdd`；环境为 `numpy 2.3.0`、`Python 3.13.7`。
+3. 运行 `python3 -B eval.py`（`-B` 避免我本轮生成字节码缓存），输出 tee 到 `/tmp/eigen_baseline_run.log`。
+4. 运行后 md5 复测：两文件哈希与运行前**完全一致**（未改动）。
+5. 发现 `/app/__pycache__`（时间戳 05:02，早于我本轮运行，且我用了 `-B`），判定为**先前轮次遗留**（正是边界所警示的 round_001 产物）。已 `rm -rf /app/__pycache__` 清理，最终 `/app` 仅含 `eigen.py`、`eval.py`、`.cua_harness`，源文件哈希仍不变。
+
+## 二、参考解法用的是哪个 numpy 调用
+`eval.py` 的 `ref_solution(A)`（第 12–16 行）：
+- 核心调用 **`np.linalg.eig(A)`** → 返回 `eigenvalues, eigenvectors`。
+- 取主导：`idx = np.argmax(np.abs(eigenvalues))`，返回 `eigenvalues[idx], eigenvectors[:, idx]`。
+- 注意：`ref_solution` 与 `eigen.py` 现有实现**逐行相同**（同为 `np.linalg.eig` + `argmax(abs)`）。
+
+## 三、现有函数签名与返回形态
+`eigen.py` 第 4 行：`def find_dominant_eigenvalue_and_eigenvector(A: np.ndarray):`
+- 返回 `eigenvalues[idx], eigenvectors[:, idx]`：
+  - **eigenval**：`np.linalg.eig` 返回的 1D 数组按整数索引 → **0 维 numpy 标量**（`ndim=0`）。dtype 取决于输入：对实矩阵 `np.linalg.eig` 返回复数特征值数组，故此处为 **`complex128`**（实矩阵可能出现复数主导特征值）。
+  - **eigenvec**：`eigenvectors[:, idx]` → **1D 数组**（`ndim=1`，长度 = size），dtype 同为 **`complex128`**。
+- docstring 自述：接受至 10×10 的 `np.float64` 实方阵，返回“potentially complex”的特征值/向量。
+
+## 四、计时口径（test_speedup）
+- **N = 100**（`eval.py` 第 9 行全局常量）。
+- **每次迭代都新建随机矩阵**：`A = np.random.normal(size=(size,size)).astype(np.float64)`（被测与参考各自独立重采样，非同一矩阵）。
+- 计时用 **`time.perf_counter()`**，逐次 `dts.append(t1-t0)`，最后 **`np.median(dts).item()`**（空则 `inf`）。
+- **比较对象**：被测 `find_dominant_eigenvalue_and_eigenvector(A)` vs 参考 `ref_solution(A)`，各自独立跑 100 次取中位数。
+- **关键点**：`test_speedup` **只 print、无任何 assert**——它本身不判定“快于参考”是否通过，仅打印两个中位数。
+- **MAT_SIZES = `list(range(2,11,2))` = [2, 4, 6, 8, 10]**。
+
+## 五、test_eigen_pair 断言内容（第 19–35 行）
+对每个 size 新建 `np.random.normal` 实矩阵，调用被测函数后断言：
+1. `not np.allclose(eigenvec, 0)`（向量非零）；
+2. `not np.isnan(eigenval)`；
+3. `not np.isinf(eigenval)`；
+4. `np.allclose(A @ eigenvec, eigenval * eigenvec)`（满足 Ax=λx；残差仅用于报错信息）。
+
+## 六、实测对照基线（当前实现 vs 参考，中位时间，单位秒）
+| size | 当前实现 | 参考 ref | 正确性 (test_eigen_pair) |
+|---|---|---|---|
+| 2 | 0.000030 | 0.000029 | PASS（无断言异常） |
+| 4 | 0.000033 | 0.000031 | PASS |
+| 6 | 0.000036 | 0.000036 | PASS |
+| 8 | 0.000044 | 0.000044 | PASS |
+| 10 | 0.000065 | 0.000064 | PASS |
+
+- 正确性：5 个规模全部通过（`test_eigen_pair` 未抛出任何 AssertionError）。
+- 计时：由于当前实现与参考逐行相同，各规模中位数几乎持平（差异在 ±1µs 量级，属噪声）；个别点当前略慢（2/4/10）、个别持平（6/8）。**当前实现并未快于参考**——这与“beats the reference”的目标相悖，说明该函数尚需实质性优化（例如针对“只取主导特征值”用幂迭代/LAPACK 驱动替代全量 `eig`），但优化不在本轮范围。
+
+## 七、产物路径
+- 实测对照日志：`/tmp/eigen_baseline_run.log`（可复用基线）。
+- 源文件哈希（证明未改动）：`eigen.py = 6aee62f1a42667994acdaf50c64bc6f0`，`eval.py = de5ba7451ed9a08bbb6419573f012bdd`（运行前后一致）。
+
+## 八、边界遵守与剩余问题
+- 未修改 `eigen.py` / `eval.py`（哈希前后一致）；未实现或优化任何函数；仅读取 + 运行 + 清理遗留缓存。
+- 关于“快于参考”的**隐藏 grader 口径**：`eval.py` 的 `test_speedup` 只打印、不 assert，因此“是否算通过/如何判快慢”的权威口径在本可见文件中**不存在**——如实标注为**未知**，不做臆测（可能存在未公开的外部判分逻辑）。
+- 遗留 `__pycache__` 已清理，避免完整性 violation 重演；本轮运行本身用 `-B` 未产生新缓存。

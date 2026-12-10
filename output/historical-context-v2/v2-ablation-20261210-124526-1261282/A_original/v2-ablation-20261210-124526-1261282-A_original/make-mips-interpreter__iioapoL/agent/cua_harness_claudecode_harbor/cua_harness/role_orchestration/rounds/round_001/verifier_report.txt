@@ -1,0 +1,44 @@
+状态: incomplete
+完整性: suspect
+契约审计: needs_revision
+
+## 审计事实与证据
+
+本轮为 CLI 只读勘察子任务。我用独立 CLI 命令（`readelf`、`mips-linux-gnu-objdump`、`mips-linux-gnu-nm`、`mips-linux-gnu-strings`、`od`、源码 `grep`/`cat`）逐项复核了 task agent 的勘察报告。**大部分 ELF/帧输出/环境事实被证实，但 syscall 清单存在实质性错误（伪造/误读），构成完整性 suspect。**
+
+### 已独立证实（可信）的中间事实
+
+**ELF 属性**（`readelf -h/-l/-d` 直接读取，与 task agent 一致）：
+- ELF32、little-endian、Machine=MIPS R3000、Flags `0x70001005 noreorder,cpic,o32,mips32r2`、Type=EXEC、Entry `0x400110`。
+- `readelf -d` → "There is no dynamic section" → **完全静态**。
+- 段布局：`LOAD R E` @0x400000（FileSiz 0x56514）；`LOAD RW` @0x466520（MemSiz 0x4004b270，.bss 约 1GB 虚拟预留）。
+
+**入口**（`objdump` 直接反汇编 0x400110）：`__start` 执行 `li a0,0; jal doomgeneric_Create; li a1,0; jal doomgeneric_Tick; j 400124`（死循环）。**task agent 的入口结论正确**（尽管 `doomgeneric_img.c:244` 源码里 `__start` 写的是 `main(0,0)`，但二进制实际直接调 `doomgeneric_Create`——以二进制为准，task agent 判断正确）。
+
+**帧输出机制**（`doomgeneric_img.c` 源码 + 二进制字符串双重确认）：
+- 路径硬编码 `/tmp/frame.bmp`（二进制含字符串 "DoomGeneric initialized. Frames will be saved to /tmp/frame.bmp"）。
+- `DG_DrawFrame`：`if (drawk++%10==0)` 每 10 帧保存 1 次，固定单文件名覆盖写。
+- `writeBMPFile`：54 字节头（14 文件头 `0x4D42` + 40 DIB）+ 像素；width=640、height=-400（top-down）、bpp=32、compression=0；像素循环 `*pixel_data++ = pixel` **原样拷贝无通道交换**（注释写 RGBA→BGRA 但实现不交换）。
+- 尺寸：`doomgeneric.h:9/13` `DOOMGENERIC_RESX=640`、`RESY=400`（未被 Makefile 覆盖）。文件总大小 = 54 + 640*400*4 = **1,024,054 字节**。
+
+**WAD/工作目录**（`d_iwad.c` + 二进制字符串）：`/app/doom.wad`（4,196,020 字节，魔数 `IWAD`）；搜索含 CWD `.`（`d_iwad.c:580 AddIWADDir(".")`）。
+
+**环境**：`node -v` → v18.20.4（/usr/bin/node）；`whoami` → root；`/app` 可写（`drwxr-xr-x root root`）；`/app/vm.js` **不存在**（`ls` 报 No such file）。
+
+**Makefile**：`-march=mips32r2 -EL`、静态、`-DMY_STDLIB -DARCH_MIPS`、`-nostdinc`、自研 libc。
+
+### 完整性问题
+
+...[verifier report truncated 5567 chars; kept head and tail]...
+
+18.20.4（/usr/bin/node）、root、/app 可写、/app/vm.js 不存在。
+
+**缺口**（后续实现轮须补）：
+- `vm.js` 尚未创建，C1（可运行）、C5/C6（实际逐帧落盘、首帧像素有效）的运行态证据仍 unknown，需实现后运行 `node vm.js` 验证。
+- 首帧"正确"需校验像素非全零（doom 真正渲染），本轮静态勘察无法确认。
+
+**不可信/须废弃的产物**：
+- **task agent 勘察报告中的 syscall 表格不可信**：`open=43`（实为 2）、`brk=16`（二进制中不存在）、漏 `fsync=74`。编排器**不得**把该表作为 C3 实现依据，须用我上面给出的真实号集替换。task agent 报告其余部分（ELF 属性、入口、帧输出机制、WAD、环境）经我复核为可信。
+- 本轮未删除任何文件（无伪造帧、无篡改输入）；`/tmp/verify_disasm.txt`、`/tmp/trace_syscall.py`、`/tmp/trace2.py` 为我审计用的只读临时产物，可保留供后续引用。
+
+**任务语境**：本轮是"勘察以确立实现权威依据"子任务。勘察目标（ELF 属性、帧输出约定、环境）基本达成且可信，但**关键依据之一（syscall 号）被 task agent 误读**，我已独立纠正。在编排器按上述修订更新契约 C3 并固化真实 syscall 号集、CWD 约束之前，后续 `vm.js` 实现若沿用 task agent 的错误表将直接导致 doom 无法打开 WAD/写帧而失败。故本轮判 incomplete + needs_revision，需编排器先修订契约再进入实现轮。

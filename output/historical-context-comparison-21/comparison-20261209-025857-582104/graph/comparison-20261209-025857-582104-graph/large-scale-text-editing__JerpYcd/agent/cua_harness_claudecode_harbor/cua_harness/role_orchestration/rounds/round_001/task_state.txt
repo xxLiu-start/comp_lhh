@@ -1,5 +1,0 @@
-当前任务状态:
-- 已完成: 无（尚无 verifier 证据）。
-- 未完成: 全部原始要求待推进——(1) `/app/apply_macros.vim` 交付物尚不存在，待验证；(2) 用 a/b/c 三个非空宏、总击键 <200、仅允许命令、headless 运行后使 `/app/input.csv` 与 `/app/expected.csv` 逐字节一致，待验证；(3) 从 input→expected 的具体转换形态未知，待验证。
-- 阻塞/风险: 转换形态未知是最大风险——若 input→expected 差异复杂，可能无法用 <200 击键的纯 Vim 编辑击键（含 `:s/`）表达，需先看清差异再决定宏设计。
-- 不可信/不可复用: 无（无 task agent 自述）。

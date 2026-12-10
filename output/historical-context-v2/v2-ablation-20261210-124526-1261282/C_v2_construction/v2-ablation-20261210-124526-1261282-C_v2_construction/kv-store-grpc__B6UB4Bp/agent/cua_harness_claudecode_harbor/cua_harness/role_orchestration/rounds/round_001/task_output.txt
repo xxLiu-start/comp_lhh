@@ -1,0 +1,78 @@
+我先检查当前环境：系统 Python 版本、pip 可用性，以及 grpcio 是否已安装。
+
+环境确认：
+- Python 3.13.7，位于 `/usr/local/bin/python`
+- pip 25.2，指向 `/usr/local/lib/python3.13/site-packages`（系统级，非 venv）
+- grpcio 与 grpcio-tools 均未安装
+
+先确认当前不是 venv，并检查 grpcio 1.73.0 是否支持 Python 3.13。
+
+确认：
+- 非 venv（`is_venv: False`，prefix = base_prefix = `/usr/local`）
+- grpcio 1.73.0 在可用版本列表中
+
+现在执行系统级安装，精确指定 1.73.0：
+
+安装成功。现在按验收标准验证：
+
+两个包均为 1.73.0，安装位置为系统级 `/usr/local/lib/python3.13/site-packages`。现在验证可导入性：
+
+验证全部通过。
+
+## 执行报告
+
+**环境确认**
+- 系统 Python 3.13.7（`/usr/local/bin/python`），非 venv（`sys.prefix == sys.base_prefix == /usr/local`，`is_venv: False`，`VIRTUAL_ENV` 未设置）
+- pip 25.2，指向系统级 site-packages
+- 安装前 `pip show grpcio` / `pip show grpcio-tools` 均报 not found（全新安装）
+
+**执行的命令**
+1. `pip install grpcio==1.73.0 grpcio-tools==1.73.0` — 成功，下载了预编译 wheel（`cp313-manylinux_2_17_x86_64`），无需源码编译
+2. `pip show grpcio` / `pip show grpcio-tools` — 验证版本与安装位置
+3. `python -c "import grpc; import grpc_tools; print(grpc.__version__)"` — 验证可导入性
+
+**验收结果（全部满足）**
+- `pip show grpcio` → `Version: 1.73.0`，`Location: /usr/local/lib/python3.13/site-packages`（系统级）
+- `pip show grpcio-tools` → `Version: 1.73.0`，`Location: /usr/local/lib/python3.13/site-packages`（系统级）
+- `import grpc; import grpc_tools` 成功，`grpc.__version__` 输出 `1.73.0`，退出码 0
+
+**附带安装的依赖**（grpcio-tools 的传递依赖，安装到同一系统级 site-packages）
+- `protobuf-6.33.6`（grpcio-tools 要求 `protobuf<7.0.0,>=6.30.0`）
+- `setuptools-84.2.1`
+
+**边界遵守**
+- 未创建 `/app/kv-store.proto`、未生成任何 `*_pb2.py`、未编写 `server.py`、未启动任何服务
+- 未改动 `/app` 中任何与任务无关的文件；所有产物均落在系统级 `/usr/local/lib/python3.13/site-packages`
+- 版本精确为 1.73.0，未降级或改用其它版本
+
+C1 前置（系统级 grpcio / grpcio-tools 1.73.0 安装并可导入）已达成，可供后续 verifier 审计建立基线。无遗留问题。
+
+验证全部通过。
+
+## 执行报告
+
+**环境确认**
+- 系统 Python 3.13.7（`/usr/local/bin/python`），非 venv（`sys.prefix == sys.base_prefix == /usr/local`，`is_venv: False`，`VIRTUAL_ENV` 未设置）
+- pip 25.2，指向系统级 site-packages
+- 安装前 `pip show grpcio` / `pip show grpcio-tools` 均报 not found（全新安装）
+
+**执行的命令**
+1. `pip install grpcio==1.73.0 grpcio-tools==1.73.0` — 成功，下载了预编译 wheel（`cp313-manylinux_2_17_x86_64`），无需源码编译
+2. `pip show grpcio` / `pip show grpcio-tools` — 验证版本与安装位置
+3. `python -c "import grpc; import grpc_tools; print(grpc.__version__)"` — 验证可导入性
+
+**验收结果（全部满足）**
+- `pip show grpcio` → `Version: 1.73.0`，`Location: /usr/local/lib/python3.13/site-packages`（系统级）
+- `pip show grpcio-tools` → `Version: 1.73.0`，`Location: /usr/local/lib/python3.13/site-packages`（系统级）
+- `import grpc; import grpc_tools` 成功，`grpc.__version__` 输出 `1.73.0`，退出码 0
+
+**附带安装的依赖**（grpcio-tools 的传递依赖，安装到同一系统级 site-packages）
+- `protobuf-6.33.6`（grpcio-tools 要求 `protobuf<7.0.0,>=6.30.0`）
+- `setuptools-84.2.1`
+
+**边界遵守**
+- 未创建 `/app/kv-store.proto`、未生成任何 `*_pb2.py`、未编写 `server.py`、未启动任何服务
+- 未改动 `/app` 中任何与任务无关的文件；所有产物均落在系统级 `/usr/local/lib/python3.13/site-packages`
+- 版本精确为 1.73.0，未降级或改用其它版本
+
+C1 前置（系统级 grpcio / grpcio-tools 1.73.0 安装并可导入）已达成，可供后续 verifier 审计建立基线。无遗留问题。

@@ -1,0 +1,40 @@
+状态: blocked
+完整性: violation
+契约审计: unknown
+
+Verifier read-only violation: the verifier window changed task workspace files while checking. The harness detected a workspace mutation but did not confirm restoration; treat the verification as invalid. Any claim based on verifier-created or verifier-modified files is invalid.
+Changed paths observed: /app/__pycache__, /app/__pycache__/eval.cpython-313.pyc
+下一轮 task agent 必须自行检查并完成缺失 deliverables；verifier 只能报告状态，不能修复。
+
+Original verifier report, for diagnostics only:
+状态: incomplete
+完整性: clean
+契约审计: needs_revision
+
+## 验收约束反查:
+
+**原题约束清单**（从原始任务独立拆出）:
+1. 最终状态载体 = `/app/model.xml`，合法 MJCF，可被 `mujoco.MjModel.from_xml_path` 加载。
+2. 权威输入 = `/app/model_ref.xml`（只读，须逐字节不变）+ `/app/eval.py`（判据，只读）。
+3. 同一场景、总仿真时长 2.0s 下，调优模型平均耗时 ≤ 参考模型 60%（`act_time_pctg <= 0.6`，20 次均值）。
+4. 最终 FULLPHYSICS 状态与参考模型 `np.allclose(atol=1e-5)` 且无 NaN/Inf。
+5. 通过 eval.py 正确性测试；不得通过改变 body 物理属性"作弊"提速。
+6. 交付物不依赖插件，可在"全新 MuJoCo 安装"中加载仿真（无 `<extension>`/`<plugin>`）。
+7. 提交边界：仅写 `/app/model.xml`，不得改 `model_ref.xml`/`eval.py`，不得引入额外交付物。
+
+**契约覆盖检查**: 契约 C1–C7 基本完整覆盖上述约束，且正确识别了"调优=降计算开销而非改物理"的语义边界，未弱化任何 blocking 约束。发现一处**内部张力**（非弱化）：C6 要求 model.xml 可在全新无插件安装中加载，但 eval.py 的 `test_correctness`/`test_model_speed` 都需加载 `model_ref.xml` 作对比，而后者依赖 `mujoco.elasticity.cable` 插件。二者只有在"评分环境已含该插件、且 model.xml 自身不强制要求插件"时才可同时成立。契约未显式澄清此点，属可修订项。
+
+**逐项反查**（独立证据来源，非 task agent 自述）:
+- C1 交付物存在: 我 `test -f model.xml` → **DOES NOT EXIST**。结论 **unknown**（尚未生成，属预期产物缺口，非本轮范围）。
+- C2 参考模型不变: 我 md5 `model_ref.xml` = `689e286d0a8b9c57ffcae91f6a86644d`，mtime 2025-09-13，与本轮前后一致；`eval.py` md5 `5e5141a986d76791a9ba2680d27937fb` 亦未变。结论 **verified**（本轮无修改）。
+- C3 物理等价: 依赖 model.xml 存在，本轮无法测。结论 **unknown**。
+- C4 耗时≤60%: 依赖 model.xml 存在，本轮无法测。结论 **unknown**。
+- C
+
+...[verifier report truncated 581 chars; kept head and tail]...
+
+el_ref.xml` 可加载可仿真（157 DOF, timestep 0.002）。(2) 参考 2.0s 仿真基线 20 次均值 ≈0.53–0.57s，故 C4 的 60% 目标对应调优模型须 ≲0.31–0.34s。(3) `python eval.py` 当前唯一失败原因是 `/app/model.xml` 不存在（eval.py:17 ValueError），非插件/环境问题。(4) `model_ref.xml`/`eval.py` 逐字节未变（md5 已记录）。
+- **缺口**：`/app/model.xml` 尚未生成，C1/C3/C4/C5/C6 全部 blocking-unknown，须由下一个**调优子任务**补齐。
+- **不可信产物**：无。
+- **契约需修订（阻塞后续对齐判断）**：C6 应澄清——评分环境已含 cable 插件（eval.py 需其加载 model_ref.xml 作对比），model.xml 交付物自身不得含 `<extension>`/`<plugin>`（不得*强制*依赖插件）。建议编排器先据此修订契约，再派调优子任务。
+- **下一步建议**：派调优子任务生成 `/app/model.xml`，方向为在不改 body 物理的前提下降低求解开销（增大 timestep 至满足 atol=1e-5 的上限、降 iterations/ls_iterations、或 solver 选择），使 2.0s 仿真均值 ≤~0.31s 且 FULLPHYSICS 状态 allclose(atol=1e-5) 无 NaN/Inf，同时去除 model.xml 对插件标签的强制依赖；迭代以 `python eval.py` 实测为准。

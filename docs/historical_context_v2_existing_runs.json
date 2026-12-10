@@ -1,0 +1,299 @@
+{
+  "read_only": true,
+  "runs": [
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/caffe-cifar-10/1b1e83d4-3248-41ef-aed8-d1201c483792/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/caffe-cifar-10/9483830d-e857-4519-9520-e9d123d04820/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/code-from-image/a724cbed-d087-47de-a834-4e5a8290fc4d/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/code-from-image/e2fe637b-99f1-4d9c-a8ec-891f4554d93e/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/distribution-search/395f4fae-ae73-4563-994a-ff4e4982e2ba/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/distribution-search/6b6a07cb-0476-439b-9593-3264d6d8fd62/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/extract-elf/2b19c0da-60d4-4d3c-b6d5-c77d2898c366/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/extract-elf/c26ac40a-bc03-4ab1-8c2c-4298f4862269/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/feal-linear-cryptanalysis/3422409c-1f08-43a6-841f-ee3ac673d8b3/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/feal-linear-cryptanalysis/e7592041-ae27-4c4d-8485-9045b3170631/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/fix-git/004ba7ea-3714-429a-a689-774a008d0de0/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/fix-git/c8dee12a-f0c1-4178-89f0-349d389c5d45/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/gcode-to-text/5b242687-22f7-4d47-9d75-9b342c257f7f/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/gcode-to-text/ac1fcad0-4d08-4848-b0c8-1d2c44916b0b/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/kv-store-grpc/074fa87b-86a9-4950-bc6b-ebff22e60845/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/kv-store-grpc/b9961f9a-4855-44a3-8818-a80619a8c763/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/large-scale-text-editing/0de395b1-bfda-407b-ad44-b099e66e5a28/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/large-scale-text-editing/335a295d-fd87-41bc-a93d-d0894288991d/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/largest-eigenval/0ada4a8b-f2ec-490f-8d1d-70883c2ed3a2/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/largest-eigenval/e1f7b2e6-262b-4a06-8983-0c1b5330dd9d/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/llm-inference-batching-scheduler/978f81f1-3768-4a81-b7ef-1f1eb7bb4ffd/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/llm-inference-batching-scheduler/ee0356df-f412-4b24-b0f5-7168cbc7ab96/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/make-mips-interpreter/25b28fde-9503-46ca-bff5-131ffcdf0c6a/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/make-mips-interpreter/f1fdf44f-11ec-41c1-995a-f06a8636dace/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/mcmc-sampling-stan/6fd19c56-d5ec-4d4a-8c76-2721e9aa11b8/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/mcmc-sampling-stan/aa1ed001-0370-4028-a498-07501395b435/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/nginx-request-logging/314595ed-75f7-46ad-830f-246eb6bcdcf2/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/nginx-request-logging/dd54799b-df5a-476e-88b4-67131467f16b/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/path-tracing/9fdf8250-b1a7-4555-9c9d-8d960478a4f8/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/path-tracing/b95cf90e-f6d7-49f1-9d25-cee04b4297e1/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/polyglot-rust-c/2f24d2b2-0897-4c22-84f0-1c5b58742fe1/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/polyglot-rust-c/fb9e7ea9-2405-4d29-ae10-78b5a80cf40d/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/portfolio-optimization/6ec4f603-74c5-4a17-a2e1-6cd8b17b44cb/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/portfolio-optimization/f632467d-4f1d-411d-b71c-d7fa813e1a90/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/pytorch-model-cli/e7571fb1-3a3b-4607-81d7-a419ada363f7/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/pytorch-model-cli/eef276c5-2cad-4e83-ba6d-0d569ca22186/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/torch-tensor-parallelism/1c7ddf4d-f89d-465b-ac22-f3ba5af40183/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/torch-tensor-parallelism/5ec1c38c-b6f8-40cd-8d4a-b8d2a4244d37/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/tune-mjcf/ab81a305-8409-4ac6-8e3f-5aed9e1e7006/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/tune-mjcf/e622c453-f6dd-4694-99f5-2a857edf28d0/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/write-compressor/8f7e77ff-d04a-4dfb-ac31-474eeb41a8f9/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    },
+    {
+      "path": "runtime/historical_context/terminal-bench-2.0-inspect/write-compressor/9c8eb191-c873-4be6-a7cd-630cf3144795/graph/manifest.json",
+      "schema_version": 1,
+      "revision": 0,
+      "nodes": 0,
+      "edges": 0
+    }
+  ]
+}

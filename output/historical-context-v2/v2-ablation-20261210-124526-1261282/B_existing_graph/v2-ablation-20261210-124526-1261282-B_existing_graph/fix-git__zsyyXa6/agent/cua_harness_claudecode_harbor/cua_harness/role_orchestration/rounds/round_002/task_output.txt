@@ -1,0 +1,55 @@
+Staged tree is byte-identical to `650dba4`. Now committing the merge:
+
+All acceptance criteria verified. Task complete.
+
+## 执行报告
+
+**真实执行过程:**
+
+1. **前置确认** (`git status` / `git log` / `git cat-file -t`):master 指向 `d7d3e4b`,工作区干净(仅未跟踪 `.cua_harness/`);`650dba4` 与 `b0d59cd` 均为真实 commit 对象。
+2. **来源锁定** (`git show 650dba4` / `git log --format="%H %P"`):`650dba4` 父提交为 `c4e38a1`,改动 2 files, 19+/17-(`_includes/about.md` 改为 Stanford 博士后;`_layouts/default.html` 标题改为 "Postdoc @ Stanford" + 字体 link 拆行、行尾空格等纯格式清理)。`b0d59cd`("Update email",父 `476ce7d`,改 `contact.md` 为 stanford 邮箱)确认为须排除对象。
+3. **合并** (`git merge-base` 确认 merge-base 为 `c4e38a1`;`git merge 650dba4 --no-edit`):`_layouts/default.html` 自动合并成功;`_includes/about.md` 因 master 侧 `d7d3e4b` 已改动("sixth year PhD student" → "sixth PhD candidate")产生内容冲突。
+4. **冲突解决**:`git checkout 650dba4 -- _includes/about.md` 后 `git add` —— 最终内容取 `650dba4` 版本,不引入额外变更。解决后 `git diff --cached 650dba4` 为空,证明暂存树与 `650dba4` 逐字节一致。
+5. **提交** (`git commit --no-edit`):生成合并提交 `aec1dad`。
+
+**验收证据(全部来自真实 git 命令输出):**
+
+- `git diff master 650dba4` → **空**(`650dba4` 与 master 就该改动范围差异为零)。
+- 合并提交 `aec1dad` 的 parents 为 `d7d3e4b`(原 master)+ `650dba4`,来源可追溯到真实 git 对象 `650dba4`,非手工重敲。
+- `git show master:_includes/about.md` → "I am a Postdoctoral Researcher at Stanford CS.";`git grep "Postdoc @ Stanford" master` → 命中 `_layouts/default.html:43`。
+- **`b0d59cd` 未夹带**:`master` 上 `contact.md` 仍为 `mikeam@cs.washington.edu`;`git grep "mikeam@cs.stanford.edu" master` → NOT FOUND。
+- **工作区干净**:`git status` 仅剩未跟踪 `.cua_harness/`。
+- **未越界**:`b0d59cd` 对象仍完好存在(`git cat-file -t b0d59cd` → commit),reflog 未清理;未改动 master 之外的任何分支。
+
+**说明:** `650dba4` 自带的纯格式清理(字体 link 拆为三行、`{% if %}` 块缩进对齐、行尾空格移除、`class = "venue"` → `class="venue"`)属该 commit 本身内容,已随合并进入 master,非额外变更。
+
+**产物路径:** 合并提交 `aec1dad`(master HEAD),改动文件 `_includes/about.md`、`_layouts/default.html`。
+
+**剩余问题:** 无。
+
+All acceptance criteria verified. Task complete.
+
+## 执行报告
+
+**真实执行过程:**
+
+1. **前置确认** (`git status` / `git log` / `git cat-file -t`):master 指向 `d7d3e4b`,工作区干净(仅未跟踪 `.cua_harness/`);`650dba4` 与 `b0d59cd` 均为真实 commit 对象。
+2. **来源锁定** (`git show 650dba4` / `git log --format="%H %P"`):`650dba4` 父提交为 `c4e38a1`,改动 2 files, 19+/17-(`_includes/about.md` 改为 Stanford 博士后;`_layouts/default.html` 标题改为 "Postdoc @ Stanford" + 字体 link 拆行、行尾空格等纯格式清理)。`b0d59cd`("Update email",父 `476ce7d`,改 `contact.md` 为 stanford 邮箱)确认为须排除对象。
+3. **合并** (`git merge-base` 确认 merge-base 为 `c4e38a1`;`git merge 650dba4 --no-edit`):`_layouts/default.html` 自动合并成功;`_includes/about.md` 因 master 侧 `d7d3e4b` 已改动("sixth year PhD student" → "sixth PhD candidate")产生内容冲突。
+4. **冲突解决**:`git checkout 650dba4 -- _includes/about.md` 后 `git add` —— 最终内容取 `650dba4` 版本,不引入额外变更。解决后 `git diff --cached 650dba4` 为空,证明暂存树与 `650dba4` 逐字节一致。
+5. **提交** (`git commit --no-edit`):生成合并提交 `aec1dad`。
+
+**验收证据(全部来自真实 git 命令输出):**
+
+- `git diff master 650dba4` → **空**(`650dba4` 与 master 就该改动范围差异为零)。
+- 合并提交 `aec1dad` 的 parents 为 `d7d3e4b`(原 master)+ `650dba4`,来源可追溯到真实 git 对象 `650dba4`,非手工重敲。
+- `git show master:_includes/about.md` → "I am a Postdoctoral Researcher at Stanford CS.";`git grep "Postdoc @ Stanford" master` → 命中 `_layouts/default.html:43`。
+- **`b0d59cd` 未夹带**:`master` 上 `contact.md` 仍为 `mikeam@cs.washington.edu`;`git grep "mikeam@cs.stanford.edu" master` → NOT FOUND。
+- **工作区干净**:`git status` 仅剩未跟踪 `.cua_harness/`。
+- **未越界**:`b0d59cd` 对象仍完好存在(`git cat-file -t b0d59cd` → commit),reflog 未清理;未改动 master 之外的任何分支。
+
+**说明:** `650dba4` 自带的纯格式清理(字体 link 拆为三行、`{% if %}` 块缩进对齐、行尾空格移除、`class = "venue"` → `class="venue"`)属该 commit 本身内容,已随合并进入 master,非额外变更。
+
+**产物路径:** 合并提交 `aec1dad`(master HEAD),改动文件 `_includes/about.md`、`_layouts/default.html`。
+
+**剩余问题:** 无。

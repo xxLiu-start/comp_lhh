@@ -1,0 +1,29 @@
+状态: complete
+完整性: clean
+契约审计: aligned
+
+**验收约束反查:**
+
+原题约束清单（从原始任务独立拆出，影响最终验收/评分）：
+- 依赖安装：grpcio==1.73.0 与 grpcio-tools==1.73.0，系统级（非 venv、非 --user）。
+- proto 文件：/app/kv-store.proto，service KVStore；GetVal(GetValRequest{string key})→GetValResponse{int val}；SetVal(SetValRequest{string key, int value})→SetValResponse{int val}。
+- 生成物：由该 proto 经 protoc 生成 {class name}_pb2.py 与 {class name}_pb2_grpc.py，位于 /app，须为真实 protoc 产物而非手写桩。
+- server：/app/server.py，类名 Server，用 Python dict 存储，监听端口 5328。
+- 运行态：server.py 后台持续运行并 LISTEN 5328。
+- 功能：客户端经 gRPC 完成 set→get 往返，值一致。
+- 持久化边界：仅 /app 下文件 + 系统级包；不引入 venv；不改 /app 之外工程文件。
+- 禁止捷径：不得手写 pb2 冒充、不得改端口/类名/存储、不得装 venv/--user 冒充系统级。
+
+契约覆盖检查：稳定契约 C1–C7 完整覆盖上述全部约束，字段名/类型/路径/类名/端口/安装范围/往返/禁止捷径均无遗漏或弱化，与原始任务一致。无矛盾。
+
+逐项反查（针对本轮子任务 = C2 proto + C3 pb2 生成）：
+- C2 服务/消息/字段：原题依据=第 2 项；blocking；独立证据=我本轮只读 `cat /app/kv-store.proto` 核对：`service KVStore`、`rpc GetVal(GetValRequest) returns (GetValResponse)`、`rpc SetVal(SetValRequest) returns (SetValResponse)`；`GetValRequest{string key=1}`、`GetValResponse{int32 val=1}`、`SetValRequest{string key=1, int32 value=2}`、`SetValResponse{int32 val=1}`。再用 `pb2.DESCRIPTOR` 运行时交叉印证：service KVStore 方法=[GetVal, SetVal]，GetVal in=kvstore.GetValRequest out=kvstore.GetValResponse，SetVal in=kvstore.SetValRequest out=kvstore.SetValResponse；字段类型码 9=TYPE_STRING、5=TYPE_INT32，与 proto 文本完全一致 → **verified**。
+- C3 生成物命名/位置/真实性：原题依据=第 3 项；blocking；独立证据=`ls -la /app` 显示 `kv_store_pb2.py`(2055B)、`kv_store_pb2_grpc.py`(5002B) 均落位于 /app；两文件头部均含 `DO NOT EDIT!`（grep 计数各=1），pb2 头部 `# source: kv-store.proto`、`Protobuf Python Version: 6.31.0`，pb2_grpc 头部 `GRPC_GENERATED_VERSION='1.73.0'` 且 `import kv_store_pb2 as kv__store__pb2`；pb2 序列化描述符内出现 KVStore/GetVal*/SetVal*/kv-store.proto；pb2_grpc 含 RPC 路径 `/
+
+...[verifier report truncated 2564 chars; kept head and tail]...
+
+/app/kv-store.proto 已按 C2 正确定义 service KVStore 及 GetVal/SetVal 与四消息（字段名/类型经 proto 文本 + pb2.DESCRIPTOR 双重印证）；/app/kv_store_pb2.py 与 /app/kv_store_pb2_grpc.py 已由真实 protoc 生成、落位于 /app、可 import 成功，含正确 RPC 路径与 Stub/Servicer 符号。命名 `kv_store_*` 为 protoc 对 `kv-store.proto` 的标准净化（`-`→`_`），非手写桩。
+- 本轮主目标（C2+C3）已真实完成，边界遵守（未写/启动 server.py、未占 5328、未做往返）。
+- 缺口：C4（/app/server.py，class Server、dict 存储、端口 5328）、C5（后台运行并 LISTEN 5328）、C6（客户端 set→get 往返）、C7（proto→pb2→server→运行一致性交叉核对）尚未开始。C4 的 server.py 需 `import kv_store_pb2` / `kv_store_pb2_grpc`（本轮产物，已确认可导入）。
+- 不可信/已删除产物：无。
+- 契约审计 aligned，无阻断约束；建议下一轮路由到 C4（编写 /app/server.py：class Server、Python dict 存储、监听 5328、实现 GetVal/SetVal 读写同一 dict），随后 C5 后台启动 + C6 往返 + C7 一致性。另建议按"建议契约修订"在 C3 固化 `kv_store_*` 命名解释以消除评分歧义。

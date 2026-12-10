@@ -1,0 +1,32 @@
+状态: incomplete
+完整性: clean
+契约审计: unknown
+
+## 验收约束反查:
+
+**契约结论: unknown**（原因见下：C1 已独立验证为 verified，但本轮子任务边界要求不推进 C2–C8，而契约中 C2–C8 全部 blocking 且当前无任何 verifier 证据，均为 unknown；按规则“任何 blocking 约束 unknown → 契约结论必须 unknown”，且存在阻断约束，故不能写 aligned/complete。）
+
+**原题约束清单**（从原始任务独立重建）:
+1. 系统级安装 grpcio 1.73.0（精确版本，非 venv/用户隔离）— 状态载体=系统 Python 环境。
+2. 系统级安装 grpcio-tools 1.73.0（精确版本）— 状态载体=系统 Python 环境。
+3. 创建 `/app/kv-store.proto`，service 名 `KVStore` — 路径/命名精确。
+4. GetVal RPC：入参 `GetValRequest`(key:string) → 返回 `GetValResponse`(val:int) — 字段名/类型精确。
+5. SetVal RPC：入参 `SetValRequest`(key:string, value:int) → 返回 `SetValResponse`(val:int) — 字段名/类型精确。
+6. 由 proto 生成两个 Python 文件 `{class}_pb2.py` 与 `{class}_pb2_grpc.py` 置于 `/app`，且可导入 — 来源必须为 protoc/grpc_tools 生成，非手写。
+7. 创建 `/app/server.py`，类名 `Server` 实现 KVStore（GetVal/SetVal 基于 dict），绑定端口 5328 — 类名/端口/存储精确。
+8. 后台运行 server.py 并保持常驻（监听 5328、进程存活）— 持久化边界=进程常驻。
+9. 非目标保持：存储用 Python dict，不引入外部数据库/其它技术；不改动无关文件。
+10. 禁止捷径：venv/用户级冒充系统级、版本非 1.73.0、手写 pb2 绕过 protoc、非 dict 存储、前台运行或立即退出。
+
+**契约覆盖检查**: 契约 C1–C8 对上述 10 项覆盖完整且未弱化/写歪：C1 覆盖约束 1/2/10；C2/C3 覆盖约束 3/4/5；C4 覆盖约束 6；C5 覆盖约束 7；C6 覆盖约束 8；C7 覆盖权威输入闭包（proto 为唯一权威输入，约束 6/7 依赖链）；C8 覆盖约束 9/10。无互相矛盾。契约的“候选选择与污染边界”正确限定本轮只推进 C1，不写 proto/不生成/不启动——与本轮子任务合同一致。契约本身对最终验收的解释是准确的，未见过窄/过宽。
+
+**逐项反查**:
+- C1 包安装与版本（blocking）：独立证据=`pip show grpcio`/`pip show grpcio-tools` 均 `Version: 1.73.0`、`Location: /usr/***REDACTED***/lib/python3.13/site-packages`；`import grpc; import grpc_tools` 成功且 `grpc.__version__=1.73.0`；`grpc.__file__` 与 `grpc_tools.__file__` 均解析到 `/usr/***REDACTED***/.../site-packages`（非 USER_SITE `/root/.***REDACTED***/...`）；`sys.prefix==sys.base_prefix==/usr/***REDACTED***`、`is_venv False`、`VIRTUAL_ENV` 未设置。结论=**verified**。
+- C2 proto 存在与路径（blocking）：独立证据=`ls /app` 仅含
+
+...[verifier report truncated 2487 chars; kept head and tail]...
+
+非 venv、非用户隔离）已安装 `grpcio 1.73.0` 与 `grpcio-tools 1.73.0`，均位于 `/usr/***REDACTED***/lib/python3.13/site-packages`，`import grpc`/`import grpc_tools` 成功且 `grpc.__version__=1.73.0`；附带合法传递依赖 `protobuf 6.33.6`、`setuptools 84.2.1`。此为本轮子任务的完整验收，C1 可标记为 verified。
+- 本轮边界遵守: task agent 未创建 proto、未生成 pb2、未编写 server.py、未启动服务、未污染 /app（`/app` 仍仅含 `.cua_harness`）。无完整性问题。
+- 仍不可信/未产生（待后续轮次）: C2–C7 全部尚未推进——`/app/kv-store.proto`、两个 `*_pb2.py`/`*_pb2_grpc.py`、`/app/server.py`、后台常驻进程与 5328 监听均不存在。这些是 blocking 约束，当前 unknown，构成阻断约束，故整体不能判 complete。
+- 下一步建议: 按契约流程推进下一主状态变化——编写 `/app/kv-store.proto`（KVStore 服务 + GetVal/SetVal 及精确消息/字段），随后用 grpc_tools 生成两个 pb2 文件（C4 步骤应顺带验证 protobuf 6.33.6 与 grpc 1.73.0 运行时兼容），再写 server.py（Server 类 + dict + 端口 5328）并后台启动验证常驻。契约本身无需修订。

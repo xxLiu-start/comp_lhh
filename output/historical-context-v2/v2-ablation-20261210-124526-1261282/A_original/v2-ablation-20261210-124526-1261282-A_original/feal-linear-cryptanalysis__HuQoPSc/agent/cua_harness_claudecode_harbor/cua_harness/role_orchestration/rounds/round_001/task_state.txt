@@ -1,0 +1,5 @@
+当前任务状态:
+- 已完成: 无（尚无任何 verifier 审计事实）。
+- 未完成: 全部原始要求均待推进——理解 FEAL 加密/解密实现、理解 32 组明文密文对、实现已知明文攻击恢复密钥、用恢复的密钥解密 /app/ciphertexts.txt 全部密文、把明文写入 /app/plaintexts.txt。均待验证。
+- 阻塞/风险: 无已知阻塞，但以下关键环境事实尚无任何证据，属待验证: /app/feal.c、/app/decrypt.c、/app/pairs.txt、/app/ciphertexts.txt 是否真实存在及其内容格式；编译工具链是否可用；/app/plaintexts.txt 是否已存在（需避免误覆盖）。
+- 不可信/不可复用: 无（尚无 task agent 自述或 verifier 报告）。

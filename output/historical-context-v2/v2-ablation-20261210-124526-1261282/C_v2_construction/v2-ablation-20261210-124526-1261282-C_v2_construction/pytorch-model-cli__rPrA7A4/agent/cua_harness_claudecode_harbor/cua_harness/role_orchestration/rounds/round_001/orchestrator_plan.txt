@@ -1,0 +1,50 @@
+当前任务状态:
+- 已完成: 无。
+- 未完成: 全部原始交付物与运行环境均未建立。
+  - `/app` 目录当前内容与既有文件: 待验证。
+  - 可用的 MNIST 模型权重文件 `weights.json`（含架构/层形状/激活/输出维度）: 待验证。
+  - 可用的 MNIST 测试图片 `image.png`: 待验证。
+  - 目标平台可构建/运行二进制所需工具链（编译器、语言运行时、图像处理与 JSON 解析库）: 待验证。
+  - 可执行 `cli_tool`、`prediction.txt`: 待验证。
+- 阻塞/风险: 无已知阻塞；关键未知项是 `weights.json` 的格式与来源、`image.png` 的来源，以及构建工具链，需先取证。
+- 不可信/不可复用: 无（尚无任何 task agent 自述）。
+
+任务契约:
+- 目标解释校准: 在 `/app` 下实现一个命令行推理工具 `cli_tool`，用法为 `./cli_tool weights.json image.png`，读取模型权重与一张 MNIST 图片，前向推理后**仅**输出预测数字 0–9；最终交付物为可执行二进制 `cli_tool`、模型权重文件 `weights.json`、以及仅含预测数字的文件 `prediction.txt`。
+- 已验证环境事实: 无（尚无任何 verifier round 或真实环境证据；工作目录为 `/app`，非 git 仓库，为 harness 提供的初始信息，不作为已验证事实）。
+- 待验证假设:
+  - `/app` 中可能已存在 `weights.json`、`image.png` 或样例数据；也可能完全为空。
+  - `weights.json` 的 schema（层数、权重/偏置形状、激活函数、输入 28×28、输出 10 类）未知。
+  - 平台可用的语言/编译器与图像、JSON 处理库未知。
+  - 预测数字的生成方式（argmax over 10 logits/probabilities）为常规假设，需与 `weights.json` 结构对齐。
+- 最终成功状态: `/app` 下存在可运行的 `./cli_tool` 二进制；`./cli_tool weights.json image.png` 运行时 stdout 仅输出一个 0–9 数字；`prediction.txt` 仅包含该预测数字；`weights.json` 为 `cli_tool` 实际加载的权重。
+- 验收约束:
+  - C1 [blocking] 交付物存在性与位置: 原题依据="Everything should be located in the /app directory"; 必须成立=`/app/cli_tool`（可执行二进制）、`/app/weights.json`、`/app/prediction.txt` 三者均存在于 `/app`; 验证方式=CLI 列目录/检查文件存在与可执行位; 阻断条件=任一缺失或不在 `/app`。
+  - C2 [blocking] 调用方式: 原题依据="The tool should be called with ./cli_tool weights.json image.png"; 必须成立=`cli_tool` 接受两个位置参数（权重文件、图片文件）并据此运行; 验证方式=CLI 以该形式调用并观察行为; 阻断条件=参数形式不符或无法运行。
+  - C3 [blocking] 输出仅为预测数字: 原题依据="The output of the tool should only be the predicted digit (0-9)"; 必须成立=stdout 仅含一个 0–9 数字（不含额外文本/标签/多行）; 验证方式=捕获 stdout 并检查内容; 阻断条件=输出含任何非数字字符或多余内容。
+  - C4 [blocking] 推理正确性: 原题依据="run inference on an MNIST model"; 必须成立=`cli_tool` 依据 `weights.json` 对 `image.png` 做真实前向推理并得到正确/合理的预测数字（非硬编码、非随机）; 验证方式=用已知标签的 MNIST 图片运行并与真实标签比对，且更换图片/权重时输出随之变化; 阻断条件=输出与输入无关或恒为固定值。
+  - C5 [blocking] weights.json 为真实模型权重: 原题依据="weights.json which the cli_tool uses to load the model weights"; 必须成立=`weights.json` 是 `cli_tool` 实际加载的、结构完整的 MNIST 模型权重; 验证方式=检查文件存在、可被 `cli_tool` 解析、且其内容影响预测结果; 阻断条件=文件缺失、不可解析或未被实际使用。
+  - C6 [blocking] prediction.txt 仅含预测数字: 原题依据="a file called prediction.txt only contains the predicted digit"; 必须成立=`/app/prediction.txt` 内容为单个 0–9 数字（与 `cli_tool` 对 `image.png` 的预测一致）; 验证方式=读取文件并比对; 阻断条件=文件缺失、含多余字符或与预测不一致。
+  - C7 [blocking] 二进制可执行: 原题依据="final output should be a binary executable called cli_tool"; 必须成立=`cli_tool` 是可直接 `./` 运行的编译产物（非脚本解释器依赖缺失）; 验证方式=检查文件类型与直接运行; 阻断条件=非二进制或无法直接执行。
+  - C8 [blocking] 权威输入闭包: 原题依据=工具需 `weights.json` 与 `image.png`; 必须成立=存在一个真实、结构明确的 `weights.json` 与一张真实 MNIST `image.png` 作为推理输入; 验证方式=CLI 检查两文件存在、格式与尺寸（28×28）; 阻断条件=输入缺失或无法确定格式来源。
+- 状态载体: `/app` 目录下的 `cli_tool`（二进制）、`weights.json`、`image.png`、`prediction.txt`；预测结果同时以 stdout 与 `prediction.txt` 承载。
+- 权威输入闭包: `weights.json`（模型权重，schema 待验证）与 `image.png`（MNIST 输入图片，28×28 灰度，来源待验证）；二者共同决定预测结果。
+- 状态产生流程: 取证环境（文件/工具链/权重 schema）→ 确定或获取 `weights.json` 与 `image.png` → 实现并编译 `cli_tool`（前向推理 + argmax）→ 运行 `./cli_tool weights.json image.png` 得到预测数字 → 将预测数字写入 `prediction.txt`。
+- 提交/持久化边界: 所有产物持久化于 `/app`；不修改 `/app` 之外的系统状态；`prediction.txt` 由 `cli_tool` 的预测结果生成，保持与 stdout 一致。
+- 候选选择与污染边界: 本轮仅做环境取证，不创建/修改任何最终交付物；不得用硬编码或随机输出替代真实推理；不得在 `weights.json`/`image.png` 来源未确认前押注某一 schema。
+- 可接受证据: verifier 对 `/app` 目录内容、`weights.json`/`image.png` 存在性与格式、可用编译器/运行时/库的真实检查报告。
+- 不可接受捷径: 直接写出固定数字的 `cli_tool` 或 `prediction.txt`；伪造 `weights.json` 而不做真实前向推理；在未取证环境前直接派最终实现/交付任务。
+
+依赖判断:
+- 目标状态: 建立 `/app` 的真实环境事实——目录现有内容、`weights.json` 与 `image.png` 是否存在及其格式/尺寸、以及可用于构建可执行二进制的语言/编译器/图像处理与 JSON 库。这是后续实现与交付的前置取证状态。
+- 状态创建者: CLI
+- 已满足前置: 无（尚无任何 verifier 确认的状态或产物）。
+- 未满足前置: (1) `/app` 现有文件未知；(2) `weights.json` 的 schema 与来源未知；(3) `image.png` 的来源与尺寸未知；(4) 可用构建工具链未知。
+- 本轮路由理由: `未满足前置` 非空且全部为环境未知项，按规则不能直接派最终实现/交付任务；本轮必须先用 CLI 读取与检查环境，补齐最关键未知项（现有文件、权重/图片格式、工具链），为下一轮的实现与输入闭包决策提供 verifier 可审计的证据。
+
+下一步: CLI任务
+任务: 对 `/app` 目录做非破坏性环境取证并产出一份事实清单：列出 `/app` 现有全部文件（含隐藏文件）；检查是否存在 `weights.json`、`image.png`、`cli_tool`、`prediction.txt`，若存在则报告其大小、文件类型，并解析 `weights.json` 的顶层结构（键名、各层张量形状、激活/输出维度等可推断的 schema）与 `image.png` 的宽高/位深/通道；探测本机可用于构建可执行二进制的工具链（如 gcc/g++/clang、python3 及其版本、node、以及图像处理与 JSON 解析相关库是否可用）。只做读取与探测，不创建、不修改、不删除任何文件，不实现推理逻辑。
+验收标准: 产出的事实清单能被 verifier 独立复核（文件列表、存在性、`weights.json` schema、`image.png` 尺寸、可用编译器/运行时/库均基于真实命令输出）。
+相关验证报告: 无（第 1 轮，尚无 verifier round；本任务为初始环境取证，供后续 round 引用）。
+相关已验证状态: 无（均为待验证，本任务即用于补证）。
+边界: 主目标仅为环境取证，不得顺带实现 `cli_tool`、生成 `weights.json`/`image.png` 或写 `prediction.txt`；所有结论必须来自真实命令输出而非推测；若 `weights.json` 或 `image.png` 不存在，如实报告缺失，不要伪造或猜测其 schema。

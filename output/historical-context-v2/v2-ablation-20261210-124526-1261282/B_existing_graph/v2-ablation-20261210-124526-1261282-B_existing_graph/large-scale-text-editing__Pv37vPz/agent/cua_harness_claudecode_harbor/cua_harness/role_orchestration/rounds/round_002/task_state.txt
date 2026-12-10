@@ -1,0 +1,13 @@
+当前任务状态:
+- 已完成（verifier round_001 独立 CLI 证据确认）:
+  - H1 两文件存在可读：`/app/input.csv`(51066691B)、`/app/expected.csv`(38066688B)，mtime 2025-09-13。
+  - H2 行数一致：两文件均 1000000 行，内容全部行差异。
+  - H3a 统一变换规则成立：`UPPER(f3);UPPER(f2);UPPER(f1);OK`（拆3列→去首尾空白→大写→反转列序→分隔符 `,`→`;`→追加 `;OK`）对全部 100 万行 `cmp` 与 expected byte-for-byte 0 不匹配；结构佐证 badNF=0、emptyFields=0、nonAlnumFields=0，expected 无行尾空白。
+  - H4 vim 无头可用：Vim 9.0；`vim -Nu NONE -n -Es ... -c 'qa!'` 在 /tmp 副本退出 0。
+  - round_001 边界合规：无 `apply_macros.vim`、无转换结果文件、未改 /app 文件、无作弊。
+- 未完成（待验证）:
+  - 单条 `:s/^\s*\(\S*\)\s*,\s*\(\S*\)\s*,\s*\(\S*\)\s*$/\U\3;\U\2;\U\1;OK/` 在 100 万行上的正确性与耗时——待验证。
+  - 满足 C3/C4 的具体三宏分工设计——待验证。
+  - C5 退出码 0、C6 最终 byte-for-byte、C2 仅允许命令、C1 交付物存在——均待验证（脚本尚未创建）。
+- 阻塞/风险: 无硬阻塞；主要风险为 100 万行下 `:%normal!` 的性能/超时预算（原题“risk timing out”），以及三宏如何在 <200 键内完成反转+大写+改分隔符+追加。
+- 不可信/不可复用: 无（round_001 task agent 自述与 verifier 独立证据一致，无不可信产物）。

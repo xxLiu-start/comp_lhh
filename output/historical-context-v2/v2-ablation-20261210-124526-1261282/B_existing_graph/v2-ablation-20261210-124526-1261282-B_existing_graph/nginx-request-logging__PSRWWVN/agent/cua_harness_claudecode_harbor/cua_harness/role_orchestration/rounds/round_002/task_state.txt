@@ -1,0 +1,6 @@
+当前任务状态:
+
+- 已完成: 无（尚无任何 verifier 审计事实）。
+- 未完成: Nginx 安装；监听 8080 并服务 /var/www/html；自定义请求日志（$time_local、$request_method、$status、双引号包裹的 $http_user_agent）写入 /var/log/nginx/benchmark-access.log；错误日志 /var/log/nginx/benchmark-error.log；限流（10 rps/IP、burst 10、10MB 内存区，limit_req_zone 在 /etc/nginx/nginx.conf、limit_req 在 server 块）；自定义 404 页服务 /404.html；站点配置 /etc/nginx/conf.d/benchmark-site.conf；移除 /etc/nginx/sites-enabled/default；/var/www/html 存在；index.html 内容为 "Welcome to the benchmark webserver"；404.html 内容为 "Page not found - Please check your URL"；自定义 log_format 写入 /etc/nginx/nginx.conf；nginx -t 语法测试通过；服务启动/重启并 localhost:8080 可访问；展示访问日志位置。以上全部待验证。
+- 阻塞/风险: 无（环境未知，暂无阻塞证据）。
+- 不可信/不可复用: 无。

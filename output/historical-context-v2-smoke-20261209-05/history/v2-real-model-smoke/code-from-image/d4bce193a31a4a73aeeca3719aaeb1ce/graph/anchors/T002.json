@@ -1,0 +1,56 @@
+{
+  "node_id": "T002",
+  "node_type": "semantic_anchor",
+  "source": {
+    "role": "auditor",
+    "round_id": "round_001",
+    "report_id": "raw/round_001/auditor_report.md"
+  },
+  "content": {
+    "title": "bee26a prefix",
+    "topic": "bee26a prefix",
+    "summary": "bee26a prefix",
+    "search_description": "bee26a prefix",
+    "aliases": [],
+    "task_categories": [
+      "hash-verification",
+      "audit",
+      "image-to-hash"
+    ],
+    "applicable_conditions": []
+  },
+  "metadata": {
+    "schema_version": 2,
+    "reliability": "unknown",
+    "validity": "active",
+    "applicable_roles": [
+      "manager",
+      "auditor"
+    ],
+    "created_at": "2026-12-09T11:18:09.896611+00:00",
+    "updated_at": "2026-12-09T11:18:09.896611+00:00",
+    "modification_reason": "LLM assigned topic",
+    "reliability_history": [
+      {
+        "from": null,
+        "to": "unknown",
+        "reason": "semantic index, not a verified fact",
+        "at": "2026-12-09T11:18:09.896611+00:00"
+      }
+    ]
+  },
+  "anchors": [],
+  "raw_refs": [
+    {
+      "raw_file": "raw/round_001/auditor_report.md",
+      "fragment_file": "fragments/A001.93d06ac9596d45ae.md",
+      "fragment_id": "A001_source",
+      "start_line": 24,
+      "end_line": 24,
+      "content_hash": "93d06ac9596d45ae643c3303b5c2b7fe3946b2fdea440a15dac235f0555c54e4",
+      "raw_hash": "3b383df81ea2b647dfcbad31deb9249204661eb0527c434f75dbe1bc9fc79b4c"
+    }
+  ],
+  "version": 1,
+  "token_estimate": {}
+}

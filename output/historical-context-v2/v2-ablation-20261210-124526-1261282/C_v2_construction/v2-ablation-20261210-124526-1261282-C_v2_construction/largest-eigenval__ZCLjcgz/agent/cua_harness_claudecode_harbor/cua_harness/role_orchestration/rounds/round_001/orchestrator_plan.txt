@@ -1,0 +1,44 @@
+当前任务状态:
+- 原始任务要求完成 /app/eigen.py 中 find_dominant_eigenvalue_and_eigenvector 的实现，并使其在 /app/eval.py 的基准下稳定快于参考 numpy 方案，同时满足 np.allclose(A @ eigenvec, eigenval * eigenvec)。
+- 待验证: /app/eigen.py 是否存在、当前函数签名与桩实现形态、返回结构（eigenval/eigenvec 顺序与 dtype 约定）。
+- 待验证: /app/eval.py 是否存在、其参考 numpy 方案如何调用被测函数、计时方式（median per call）、测试矩阵规模与输入生成方式。
+- 待验证: 运行环境 Python/numpy 版本、是否允许并方便安装系统级包、是否可引入其它语言扩展。
+- 待验证: 当前实现是否已能跑通、正确性是否成立、相对参考方案的性能差距。
+- 已完成: 无（尚无 verifier 证据）。
+- 阻塞/风险: 无（尚未发现，待环境检查确认）。
+- 不可信/不可复用: 无。
+
+任务契约:
+- 目标解释校准: 在 /app/eigen.py 中实现 find_dominant_eigenvalue_and_eigenvector，输入为至多 10x10 的实数 np.float64 二维方阵（不一定对称，特征对可能为复数）；“dominant”定义为模长最大的特征值；函数须返回该特征值 eigenval 与对应特征向量 eigenvec，满足 np.allclose(A @ eigenvec, eigenval * eigenvec)；且须在 /app/eval.py 的多次测试取 median per call 计时下稳定快于参考 numpy 方案。入口必须是 /app/eigen.py 中的 Python 函数，可安装系统级包或借助其它语言实现，但入口形态不变。
+- 已验证环境事实: 无（第一轮，尚无 verifier round 或真实环境证据）。
+- 待验证假设: /app/eigen.py 与 /app/eval.py 均存在；eval.py 定义了参考 numpy 方案、计时与测试输入生成；当前 eigen.py 函数为待补全的桩；环境可安装/编译扩展。
+- 最终成功状态: /app/eigen.py 中该函数已实现，对 eval.py 的测试矩阵返回模长最大的特征值与满足 allclose 的特征向量，且 median per call 稳定快于参考 numpy 方案。
+- 验收约束:
+  - C1 [blocking] 入口与文件: 原题依据="entrypoint must be a Python function in /app/eigen.py"; 必须成立=被测函数为 /app/eigen.py 中的 Python 函数、签名与 eval.py 调用方式一致; 验证方式=CLI 读取 /app/eigen.py 与 /app/eval.py 并实际调用; 阻断条件=入口不在该文件/函数、或签名不匹配导致 eval 无法调用。
+  - C2 [blocking] 正确性: 原题依据="satisfying np.allclose(A @ eigenvec, eigenval * eigenvec)"; 必须成立=对 eval.py 的每个测试矩阵该等式成立; 验证方式=CLI 运行 eval 或独立脚本逐矩阵断言 allclose; 阻断条件=任一测试矩阵 allclose 失败。
+  - C3 [blocking] dominant 语义: 原题依据="eigenvalue with the largest magnitude"; 必须成立=返回的特征值是模长最大者（含复数情形按 |λ| 比较）; 验证方式=CLI 与 np.linalg.eig 的模长排序对照; 阻断条件=返回非最大模长特征值。
+  - C4 [blocking] 性能: 原题依据="consistently runs faster than the reference numpy solution in /app/eval.py ... take the median time per call"; 必须成立=多次测试 median per call 稳定低于参考方案; 验证方式=CLI 运行 /app/eval.py 的计时并比较 median; 阻断条件=median 不严格快于参考（含持平或更慢）。
+  - C5 [blocking] 输入域: 原题依据="2D square numpy array with real np.float64 entries, up to size 10x10, not necessarily symmetric ... may be complex"; 必须成立=正确处理至多 10x10 实数方阵、非对称、复特征对; 验证方式=CLI 用非对称/复特征矩阵测试; 阻断条件=对非对称或复特征输入出错或结果错误。
+  - C6 [blocking] 权威输入与不可改对象: 原题依据="reference numpy solution in /app/eval.py ... /app/eval.py can help you iterate"; 必须成立=以 /app/eval.py 的参考方案、计时与测试输入为权威基准，不得修改 eval.py 以放宽比较或计时; 验证方式=CLI 确认 eval.py 未被改动、比较逻辑来自 eval.py; 阻断条件=修改 eval.py 的参考实现/计时/测试输入来“赢”。
+  - C7 [blocking] 不可接受捷径: 原题依据=正确性+性能双约束; 必须成立=不得硬编码/缓存特定测试矩阵答案、不得返回平凡向量、不得绕过真实特征计算; 验证方式=CLI 用 eval 之外的新矩阵抽查正确性; 阻断条件=新矩阵上结果错误或依赖特定输入。
+- 状态载体: /app/eigen.py 中 find_dominant_eigenvalue_and_eigenvector 的实现（及其依赖的已安装包/扩展）；性能与正确性由 /app/eval.py 的运行时结果承载。
+- 权威输入闭包: /app/eval.py（参考方案、计时、测试输入生成）与 /app/eigen.py（被测入口）；输入矩阵为至多 10x10 实数 np.float64 方阵。
+- 状态产生流程: 先读取/运行 eval.py 与 eigen.py 校准接口与基准 → 实现 eigen.py 函数 → 用 eval.py 计时比较 median 并逐矩阵校验 allclose 与 dominant 语义 → 迭代优化直至稳定更快且全对。
+- 提交/持久化边界: 只持久化 /app/eigen.py（及为支持它而安装的系统级包/编译产物）；不得改动 /app/eval.py 的比较、计时或测试输入；不得改动其它无关文件。
+- 候选选择与污染边界: 每轮只推进一个主状态变化；性能优化不得以牺牲正确性/allclose 为代价；不得用特定测试矩阵的答案污染通用实现。
+- 可接受证据: CLI 实际运行 /app/eval.py 得到的 median 计时对比、逐矩阵 allclose 断言结果、以及 /app/eigen.py 与 /app/eval.py 的源码读取结果。
+- 不可接受捷径: 修改 eval.py 基准/计时/输入、硬编码或缓存特定矩阵答案、返回平凡/伪造特征对、仅凭 task agent 自述而不以 CLI 运行结果为准。
+
+依赖判断:
+- 目标状态: 建立对 /app/eigen.py 与 /app/eval.py 的真实环境认知——确认两文件存在、被测函数当前签名与桩形态、eval.py 如何调用被测函数、参考 numpy 方案与 median 计时逻辑、测试输入生成方式，并确认当前实现能否运行及其正确性/性能基线。
+- 状态创建者: CLI。
+- 已满足前置: 无（尚无 verifier 确认的环境事实）。
+- 未满足前置: /app/eigen.py 与 /app/eval.py 的内容、接口与基准均未验证；当前实现正确性与性能基线未知；环境 Python/numpy 版本与可扩展性未知。
+- 本轮路由理由: 目标解释、状态载体与权威输入闭包仍依赖真实文件，未满足前置非空，故本轮只能派探索/读取/检查类 CLI 子任务补证最关键未知项（接口与基准），不得直接派最终修改或交付任务。
+
+下一步: CLI任务
+任务: 通过 CLI 读取 /app/eigen.py 与 /app/eval.py 的完整内容并做非交互式诊断，产出：(1) find_dominant_eigenvalue_and_eigenvector 的当前签名、返回结构（eigenval/eigenvec 的顺序与 dtype 约定）与桩实现现状；(2) eval.py 中参考 numpy 方案的实现、如何调用被测函数、median per call 的计时方式与测试输入生成逻辑（规模、是否含非对称/复特征矩阵）；(3) 运行环境 Python/numpy 版本，以及当前实现能否被 eval.py 成功调用（如可，记录一次运行的正确性/计时输出）。
+验收标准: 能明确回答上述接口、基准、输入生成与环境版本；若运行 eval.py，给出一次真实运行的输出摘要。
+相关验证报告: 无（第一轮，尚无 verifier round 可引用）。
+相关已验证状态: 无（均为待验证）。
+边界: 本轮只做读取与诊断，不修改 /app/eigen.py 或 /app/eval.py，不安装/编译任何包，不实现或优化算法；证据必须来自 CLI 实际读取与运行，不得凭推测；不得改动 eval.py 的任何比较/计时/输入逻辑。

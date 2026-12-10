@@ -1,0 +1,174 @@
+I'll explore the `/app` directory and probe the toolchain. Let me start with parallel read-only commands.
+
+Let me examine the key files and probe the toolchain in parallel.
+
+No C/C++/Go/Rust toolchain or make/cmake found — only Python 3.13.7. Let me verify the `file` command, inspect the PNG/PTH headers with `od`, and check Python libraries.
+
+Key facts emerging. Let me decode the PNG dimensions precisely, inspect the `.pth` (a zip) contents, and check the harness dir + any hidden weights.json.
+
+Let me read the harness orchestration files — they are legitimate environment facts and may clarify the authoritative input closure.
+
+I have all the facts I need. Let me confirm the model architecture dimensions from the `.pth` blob sizes to complete the picture.
+
+The `model.pth` is a torch.save zip. The blob sizes map to the `MnistModel` in `model.py`:
+- `data/0` = 50176 bytes → 6272 floats (4×8090)
+- `data/2` = 1024 bytes → 128 floats
+- `data/4` = 640 bytes → 80 floats
+
+Let me verify the exact float count and dimensions.
+
+I now have a complete factual picture. The tensor blob sizes confirm the architecture. Here is the environment-facts report.
+
+---
+
+## 环境事实清单（只读探索 `/app`）
+
+### 1. `/app` 当前文件与子目录（含隐藏项）
+
+顶层（`ls -la /app`）：
+| 路径 | 类型 | 大小 | 说明 |
+|---|---|---|---|
+| `.cua_harness/` | 目录 | — | 编排器元数据（非交付物），见下 |
+| `cJSON.c` / `cJSON.h` | 文件 | 79506 / 16393 B | JSON 解析库源码（C） |
+| `image.png` | 文件 | 389 B | 输入图像，**已存在** |
+| `lodepng.cpp` / `lodepng.h` | 文件 | 311873 / 107788 B | PNG 解码库源码（C/C++） |
+| `model.pth` | 文件 | 54714 B | PyTorch 模型权重，**已存在** |
+| `model.py` | 文件 | 654 B | MNIST 模型定义代码，**已存在** |
+
+`.cua_harness/orchestration/rounds/round_001/` 下含：`orchestrator_input.txt`、`task_contract.txt`、`task_prompt.txt`、`task_state.txt`、`orchestrator_plan.txt`（编排器自身元数据，非 `/app` 交付物）。
+
+### 2. 交付物 / 关键文件存在性
+- **`cli_tool`**：不存在（全盘 `find` 无匹配）。
+- **`weights.json`**：不存在（全盘 `find` 无匹配）。→ 需要后续从 `model.pth` 导出。
+- **`image.png`**：存在。
+- **`prediction.txt`**：不存在。
+- **MNIST 模型/推理代码**：存在 —— `model.py`（模型结构定义）+ `model.pth`（权重）。**无现成推理脚本**，仅结构定义。
+- **构建产物**：无（无二进制、无 `.o`、无 `Makefile`）。
+
+### 3. `image.png` 尺寸与像素格式（解码 IHDR）
+- **28 × 28** 像素
+- 位深 **8**，颜色类型 **0 = 灰度（grayscale）**，压缩 0，滤镜 0，非隔行
+- 合法 PNG（含 `IEND` 尾标记）。→ 与 MNIST 单通道 28×28 一致。
+
+### 4. `model.pth` 结构（torch.save zip，little-endian，version 3）
+`model.py` 定义 `MnistModel`：三层 `nn.Linear`，激活 `ReLU`（前两层后），输出层无激活：
+`input_layer(input→hidden)` → ReLU → `hidden_layer(hidden→hidden)` → ReLU → `output_layer(hidden→num_classes)`
+
+从 zip 内各张量 blob（float32）反推维度（**仅报告观察到的字节数与推断维度，未读取具体数值**）：
+| 张量 | float32 数 | 推断维度 | 对应 |
+|---|---|---|---|
+| data/0 | 12544 | 784×16 | input_layer 权重 (input=784, hidden=16) |
+| data/1 | 16 | 16 | input_layer 偏置 |
+| data/2 | 256 | 16×16 | hidden_layer 权重 |
+| data/3 | 16 | 16 | hidden_layer 偏置 |
+| data/4 | 160 | 16×10 | output_layer 权重 |
+| data/5 | 10 | 10 | output_layer 偏置 |
+
+→ **架构线索：input_dim=784（28×28），hidden_dim=16，num_classes=10，激活 ReLU。** 这是 `weights.json` 应承载的层级/维度/输出类数线索。
+
+### 5. 语言工具链探测
+| 工具 | 状态 |
+|---|---|
+| gcc / g++ / cc / c++ / clang | **全部 NOT FOUND** |
+| go / rustc / cargo | **NOT FOUND** |
+| make / cmake | **NOT FOUND** |
+| python3 / python | **3.13.7**（唯一可用语言运行时） |
+| pip | 25.2（可用） |
+| `file` / `xxd` | NOT FOUND（本次用 `od`/`python` 替代） |
+
+Python 标准库：`json`、`struct` 可用。第三方：`torch`、`numpy`、`PIL` **均 MISSING**（未安装）。
+
+**关键结论**：
+- 环境**没有 C/C++/Go/Rust 编译器，也没有 make/cmake**。`/app` 里提供的 `cJSON` 与 `lodepng` 源码在本环境**无法被编译**（无 gcc/g++/clang）。
+- **唯一可构建独立二进制的路径是 Python**：`python3` 3.13.7 可用，`pip` 可用（可装依赖），可经 PyInstaller 之类打包为独立二进制，或产出可执行脚本。是否算"独立 ELF 二进制"取决于打包方式——这是后续需编排器/verifier 校准的点（契约 C1 要求 `cli_tool` 为"可执行 ELF/二进制而非脚本别名"）。
+- 由于 `torch` 未安装，**当前无法直接加载 `model.pth`**；需 `pip install torch`（或手工解析 zip 内 raw float32 张量，结构已由 `model.py` 明确）。
+
+### 6. MNIST 权重与图像来源线索
+- **权重来源**：`/app/model.pth`（PyTorch 序列化，内含 6 个 float32 张量，维度如上）+ `/app/model.py`（结构定义）。→ 后续 `weights.json` 应从此导出。
+- **图像来源**：`/app/image.png`（28×28 灰度 PNG，已就位）。
+- 二者均已存在于 `/app`，无需外部下载。
+
+### 剩余问题（需编排器补充 / 后续轮次决策）
+1. **二进制形态**：无 C/C++ 工具链，`cJSON`+`lodepng` 路线不可行；`cli_tool` 只能走 Python 路线。需确认"独立二进制"是否接受 PyInstaller 打包产物，还是可执行 Python 脚本即可（契约 C1 措辞偏 ELF）。
+2. **torch 依赖**：是否允许 `pip install torch` 来读 `model.pth`，还是必须纯标准库手工解析 zip 内 float32 张量。
+3. **归一化**：`image.png` 像素 0–255 与 `model.pth` 训练时的输入归一化方式（是否 /255、是否减均值除标准差）未定 —— 影响预测正确性，需后续校准（本轮未臆测）。
+
+本轮为纯只读探索，未创建/修改任何交付物（`cli_tool`、`weights.json`、`prediction.txt` 均未触碰），未开始推理实现。所有证据来自真实 `ls`/`find`/`od`/`python3` 探测命令输出。
+
+I now have a complete factual picture. The tensor blob sizes confirm the architecture. Here is the environment-facts report.
+
+---
+
+## 环境事实清单（只读探索 `/app`）
+
+### 1. `/app` 当前文件与子目录（含隐藏项）
+
+顶层（`ls -la /app`）：
+| 路径 | 类型 | 大小 | 说明 |
+|---|---|---|---|
+| `.cua_harness/` | 目录 | — | 编排器元数据（非交付物），见下 |
+| `cJSON.c` / `cJSON.h` | 文件 | 79506 / 16393 B | JSON 解析库源码（C） |
+| `image.png` | 文件 | 389 B | 输入图像，**已存在** |
+| `lodepng.cpp` / `lodepng.h` | 文件 | 311873 / 107788 B | PNG 解码库源码（C/C++） |
+| `model.pth` | 文件 | 54714 B | PyTorch 模型权重，**已存在** |
+| `model.py` | 文件 | 654 B | MNIST 模型定义代码，**已存在** |
+
+`.cua_harness/orchestration/rounds/round_001/` 下含：`orchestrator_input.txt`、`task_contract.txt`、`task_prompt.txt`、`task_state.txt`、`orchestrator_plan.txt`（编排器自身元数据，非 `/app` 交付物）。
+
+### 2. 交付物 / 关键文件存在性
+- **`cli_tool`**：不存在（全盘 `find` 无匹配）。
+- **`weights.json`**：不存在（全盘 `find` 无匹配）。→ 需要后续从 `model.pth` 导出。
+- **`image.png`**：存在。
+- **`prediction.txt`**：不存在。
+- **MNIST 模型/推理代码**：存在 —— `model.py`（模型结构定义）+ `model.pth`（权重）。**无现成推理脚本**，仅结构定义。
+- **构建产物**：无（无二进制、无 `.o`、无 `Makefile`）。
+
+### 3. `image.png` 尺寸与像素格式（解码 IHDR）
+- **28 × 28** 像素
+- 位深 **8**，颜色类型 **0 = 灰度（grayscale）**，压缩 0，滤镜 0，非隔行
+- 合法 PNG（含 `IEND` 尾标记）。→ 与 MNIST 单通道 28×28 一致。
+
+### 4. `model.pth` 结构（torch.save zip，little-endian，version 3）
+`model.py` 定义 `MnistModel`：三层 `nn.Linear`，激活 `ReLU`（前两层后），输出层无激活：
+`input_layer(input→hidden)` → ReLU → `hidden_layer(hidden→hidden)` → ReLU → `output_layer(hidden→num_classes)`
+
+从 zip 内各张量 blob（float32）反推维度（**仅报告观察到的字节数与推断维度，未读取具体数值**）：
+| 张量 | float32 数 | 推断维度 | 对应 |
+|---|---|---|---|
+| data/0 | 12544 | 784×16 | input_layer 权重 (input=784, hidden=16) |
+| data/1 | 16 | 16 | input_layer 偏置 |
+| data/2 | 256 | 16×16 | hidden_layer 权重 |
+| data/3 | 16 | 16 | hidden_layer 偏置 |
+| data/4 | 160 | 16×10 | output_layer 权重 |
+| data/5 | 10 | 10 | output_layer 偏置 |
+
+→ **架构线索：input_dim=784（28×28），hidden_dim=16，num_classes=10，激活 ReLU。** 这是 `weights.json` 应承载的层级/维度/输出类数线索。
+
+### 5. 语言工具链探测
+| 工具 | 状态 |
+|---|---|
+| gcc / g++ / cc / c++ / clang | **全部 NOT FOUND** |
+| go / rustc / cargo | **NOT FOUND** |
+| make / cmake | **NOT FOUND** |
+| python3 / python | **3.13.7**（唯一可用语言运行时） |
+| pip | 25.2（可用） |
+| `file` / `xxd` | NOT FOUND（本次用 `od`/`python` 替代） |
+
+Python 标准库：`json`、`struct` 可用。第三方：`torch`、`numpy`、`PIL` **均 MISSING**（未安装）。
+
+**关键结论**：
+- 环境**没有 C/C++/Go/Rust 编译器，也没有 make/cmake**。`/app` 里提供的 `cJSON` 与 `lodepng` 源码在本环境**无法被编译**（无 gcc/g++/clang）。
+- **唯一可构建独立二进制的路径是 Python**：`python3` 3.13.7 可用，`pip` 可用（可装依赖），可经 PyInstaller 之类打包为独立二进制，或产出可执行脚本。是否算"独立 ELF 二进制"取决于打包方式——这是后续需编排器/verifier 校准的点（契约 C1 要求 `cli_tool` 为"可执行 ELF/二进制而非脚本别名"）。
+- 由于 `torch` 未安装，**当前无法直接加载 `model.pth`**；需 `pip install torch`（或手工解析 zip 内 raw float32 张量，结构已由 `model.py` 明确）。
+
+### 6. MNIST 权重与图像来源线索
+- **权重来源**：`/app/model.pth`（PyTorch 序列化，内含 6 个 float32 张量，维度如上）+ `/app/model.py`（结构定义）。→ 后续 `weights.json` 应从此导出。
+- **图像来源**：`/app/image.png`（28×28 灰度 PNG，已就位）。
+- 二者均已存在于 `/app`，无需外部下载。
+
+### 剩余问题（需编排器补充 / 后续轮次决策）
+1. **二进制形态**：无 C/C++ 工具链，`cJSON`+`lodepng` 路线不可行；`cli_tool` 只能走 Python 路线。需确认"独立二进制"是否接受 PyInstaller 打包产物，还是可执行 Python 脚本即可（契约 C1 措辞偏 ELF）。
+2. **torch 依赖**：是否允许 `pip install torch` 来读 `model.pth`，还是必须纯标准库手工解析 zip 内 float32 张量。
+3. **归一化**：`image.png` 像素 0–255 与 `model.pth` 训练时的输入归一化方式（是否 /255、是否减均值除标准差）未定 —— 影响预测正确性，需后续校准（本轮未臆测）。
+
+本轮为纯只读探索，未创建/修改任何交付物（`cli_tool`、`weights.json`、`prediction.txt` 均未触碰），未开始推理实现。所有证据来自真实 `ls`/`find`/`od`/`python3` 探测命令输出。

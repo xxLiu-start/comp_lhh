@@ -1,0 +1,33 @@
+任务契约:
+- 目标解释校准: 为静态图 LLM 推理系统实现一个 shape-aware 的 LLM 推理批处理调度器。读取两个请求桶，把每个请求恰好分配到一个 batch，并给出具体张量 shape（seq_align / heads_align / hidden_align），在满足硬约束的前提下，使 cost_model 评估出的 cost、pad_ratio、p95 延迟、sequential timecost 都低于给定阈值。
+- 已验证环境事实:
+  - 两输入文件各 800 行、字段恰为 {request_id,prompt_len,gen_len}、rid 桶内唯一；b1 rid 形如 r-000000..r-000799，b2 形如 alt-000000..alt-000799（`round_001`、`round_002`）。
+  - 输入分布：b1 prompt min/max/mean 32/2038/431.78、p50/p90/p95/p99 124/1385/1795/2020、unique seq_align(64)=24；gen 16/1021/153.13、56/251/751/975。b2 prompt 36/677/175.60、127/327/513/610、unique seq_align(64)=11（`round_002`）。
+  - `cost_model.py` 指标口径（`round_001`、`round_002` 逐行核实）：`batch_metrics`(:76)、`plan_metrics`(:124)；decode 用批内 S_max(:85)/G_max(:86) 且对所有请求按 G_max 步计算(:96-97)；per-shape 编译成本按 unique shape 的 seq_align(:154-162)；per-batch 固定 10M(:179)；pad_ratio(:186)；p95 取 ceil(0.95·n)-1(:218-224)；sequential 按 batch_id 字符串排序逐批取 max 延迟累加(:191-216)；compile-latency 1500ms 落在每 shape 首 batch 首条延迟(:164-174)；常量(:32-50)。
+  - `output_data` 目录不存在、可创建可写；plan 未生成（`round_001`、`round_002`）。
+  - baseline 实测指标与题目表一致，确认本地 cost_model 副本与评测口径吻合（`round_001`、`round_002`）。
+  - 输入 sha256 基线已记录，cost_model canary 存在未改（`round_001`、`round_002`）。
+- 待验证假设:
+  - 求解器实现后能否在两桶合计 <=8 unique shape 的预算内同时满足 C7/C8 阈值（待验证）。
+  - 跨桶共享 shape 的具体档位分配与 batch_id 命名策略能否让 p95/sequential 达标（待验证）。
+  - 输出记录可含额外字段（如 baseline 的 notes），`plan_metrics` 只读 request_id/batch_id/shape，故额外字段不违规（`round_001`、`round_002` 反查确认，视为可接受细节）。
+- 最终成功状态: 两个输出文件存在且各自满足全部硬约束与性能阈值；输入文件保持不变；求解器脚本可复现地生成这两个文件。
+- 验收约束:
+  - C1 [blocking] 交付物存在: 原题依据="Generate two optimized batching plan files ... plan_b1.jsonl / plan_b2.jsonl"; 必须成立=两个精确路径文件存在且非空; 验证方式=CLI 检查文件存在与行数; 阻断条件=缺失或为空。
+  - C2 [blocking] 全量覆盖且唯一: 原题依据="All input requests are included exactly once (no missing/duplicate request_ids)"; 必须成立=每个输入 request_id 在对应输出中恰好出现一次，无缺失无重复; 验证方式=CLI 对 input 与 output 的 request_id 集合做 diff; 阻断条件=有缺失或重复。
+  - C3 [blocking] seq_align 约束: 原题依据="seq_align >= ceil(prompt_len/64)*64 ... multiple of 64"; 必须成立=每条记录 seq_align 是 64 的倍数且 >= ceil(prompt_len/64)*64; 验证方式=CLI 逐条校验; 阻断条件=任一违反。
+  - C4 [blocking] heads/hidden 固定: 原题依据="shape (seq_align, heads_align=32, hidden_align=4096)"; 必须成立=所有记录 heads_align=32 且 hidden_align=4096; 验证方式=CLI 逐条校验; 阻断条件=任一违反。
+  - C5 [blocking] 跨桶 shape 上限: 原题依据="Max 8 unique shapes across both buckets (MAX_SHAPES=8)"; 必须成立=plan_b1 与 plan_b2 合并后的 unique (seq_align,heads,hidden) 数量 <= 8; 验证方式=CLI 合并去重计数; 阻断条件=超过 8。
+  - C6 [blocking] 批内 shape 一致: 原题依据="identical shapes within each batch_id"; 必须成立=同一 batch_id 下所有记录 shape 完全相同; 验证方式=CLI 按 batch_id 分组校验; 阻断条件=组内出现不同 shape。
+  - C7 [blocking] b1 性能阈值: 原题依据=阈值表; 必须成立=cost<=3.0e11 且 pad_ratio<=0.055 且 p95<=2.1e6 且 sequential<=2.7e8; 验证方式=用 cost_model.py 评估 plan_b1; 阻断条件=任一超阈值。
+  - C8 [blocking] b2 性能阈值: 原题依据=阈值表; 必须成立=cost<=4.8e10 且 pad_ratio<=0.15 且 p95<=2.1e5 且 sequential<=3.2e7; 验证方式=用 cost_model.py 评估 plan_b2; 阻断条件=任一超阈值。
+  - C9 [blocking] 输入不可变: 原题依据="keep the input_data files unchanged"; 必须成立=两个输入 jsonl 内容与哈希不变; 验证方式=CLI 复核 `round_001`/`round_002` 记录的 sha256; 阻断条件=哈希变化。
+  - C10 [blocking] 输出格式: 原题依据=示例输出; 必须成立=每行为含 request_id / batch_id / shape{seq_align,heads_align,hidden_align} 的 JSON 对象; 验证方式=CLI 解析每行 JSON 并校验字段; 阻断条件=字段缺失或类型不符。
+  - C11 [blocking] 禁止捷径: 原题依据=整体任务; 必须成立=不得手写伪造 plan 绕过 cost_model，不得修改 cost_model 阈值或逻辑来“达标”; 验证方式=verifier 复核求解器真实调用 cost_model 且阈值未被改动（canary 复核）; 阻断条件=发现篡改或伪造。
+- 状态载体: 求解器脚本（CLI 可运行）+ 两个输出 jsonl 文件；指标由 cost_model.py 计算。
+- 权威输入闭包: 两个输入 jsonl（request_id/prompt_len/gen_len）+ cost_model.py 的评估口径 + 阈值表 + MAX_SHAPES=8。
+- 状态产生流程: 探索环境 → 理解 cost_model 口径 → 实现 shape-aware 求解器 → 生成两个 plan → 用 cost_model 验证硬约束与阈值 → 迭代优化直到全部达标。
+- 提交/持久化边界: 只写 `/app/task_file/output_data/` 下两个 plan 文件与求解器脚本；不得改动 input_data 与 cost_model.py 的评估逻辑/阈值。
+- 候选选择与污染边界: shape 选择须跨两桶统筹（共享 8 个 shape 预算）；不得为单桶达标而污染另一桶的 shape 预算。
+- 可接受证据: cost_model.py 对两个 plan 输出的 cost/pad_ratio/p95/sequential 数值；CLI 对 C2/C3/C4/C5/C6/C10 的逐条校验结果；输入文件哈希复核。
+- 不可接受捷径: 伪造 plan、篡改 cost_model、放宽阈值、只优化单桶而忽略跨桶 shape 上限、遗漏或重复 request_id。

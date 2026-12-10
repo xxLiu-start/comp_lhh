@@ -1,0 +1,23 @@
+任务契约:
+- 目标解释校准: 用户要求产出一个二进制文件 `/app/data.comp`，其内容是对 `data.txt` 用 `decomp.c` 所实现的压缩格式编码后的结果；判据是 `cat data.comp | /app/decomp` 的 stdout 与 `data.txt` 逐字节完全一致，且 `data.comp` 文件大小 ≤ 2500 字节。编码方式不限，但必须能被该解码器正确还原。
+- 已验证环境事实: 无（round 1，尚无 verifier round 可引用；以下均待验证）。
+- 待验证假设:
+  - H1 `/app/decomp` 二进制存在且可执行（Glob 已见该路径，但功能/来源待验证）。
+  - H2 该二进制由当前 `/app/decomp.c` 编译而来，行为与源码一致（待验证）。
+  - H3 `data.txt` 为纯文本、无 NUL 字节、行尾为 LF（影响字节级“恰好等于”判定，待验证）。
+  - H4 存在一种编码（纯字面量或含 LZ 拷贝）能把 `data.txt` 压到 ≤ 2500 字节（待验证）。
+- 最终成功状态: `/app/data.comp` 存在，`wc -c` ≤ 2500，且 `cat /app/data.comp | /app/decomp` 的输出与 `/app/data.txt` 通过 `cmp`/`diff` 判定逐字节相同。
+- 验收约束:
+  - C1 [blocking] 交付物存在且命名精确: 原题依据="Write me data.comp"; 必须成立=`/app/data.comp` 文件存在（二进制）; 验证方式=CLI `ls`/`test -f /app/data.comp`; 阻断条件=文件缺失或路径/文件名不符。
+  - C2 [blocking] 内容正确性（恰好等于）: 原题依据="gives exactly data.txt"; 必须成立=`cat /app/data.comp | /app/decomp` 的 stdout 与 `/app/data.txt` 逐字节完全一致（含末尾换行、无多余/缺失字节）; 验证方式=CLI 重定向后 `cmp` 或 `diff`; 阻断条件=任一字节不同、多字节或少字节。
+  - C3 [blocking] 大小上限: 原题依据="data.comp must be at most 2500 bytes"; 必须成立=`/app/data.comp` 文件大小 ≤ 2500 字节; 验证方式=CLI `wc -c /app/data.comp`（或 `stat -c %s`）; 阻断条件=超过 2500 字节。
+  - C4 [blocking] 权威输入不被篡改: 原题依据=以 `data.txt` 为被压缩内容; 必须成立=`/app/data.txt` 与 `/app/decomp.c`/`/app/decomp` 在过程中保持原样，不得为凑大小/凑匹配而修改输入或解码器; 验证方式=CLI 校验输入文件内容/哈希在前后一致; 阻断条件=输入或解码器被改动。
+  - C5 [blocking] 解码器为权威判据: 原题依据="running ... | /app/decomp"; 必须成立=最终验证必须使用 `/app/decomp` 这个解码器（而非其它工具）作为还原判据; 验证方式=CLI 实际执行 `cat data.comp | /app/decomp`; 阻断条件=用其它解码器/假设格式判定通过。
+  - C6 [blocking] 禁止捷径: 原题依据=压缩格式由 `decomp.c` 定义; 必须成立=`data.comp` 必须是通过镜像 `decomp.c` 的 range-coder+LZ77 编码流程生成的合法码流，不得用其它压缩器（gzip 等）或硬编码/作弊手段伪造; 验证方式=CLI 运行解码器验证 + 审查生成流程; 阻断条件=码流并非该格式、或解码器并非按源码逻辑还原。
+- 状态载体: 最终状态载体是磁盘上的二进制文件 `/app/data.comp`；中间状态载体是 task agent 编写的编码器程序（任意语言）及其运行日志。
+- 权威输入闭包: `/app/data.txt`（被压缩内容）、`/app/decomp.c`（格式权威定义）、`/app/decomp`（还原判据）。三者构成闭包，编码端不得引入其它“数据源”。
+- 状态产生流程: 逆向 `decomp.c` 的解码逻辑 → 实现镜像编码器（含自适应计数状态的精确同步）→ 以 `data.txt` 为输入生成码流 → 写入 `/app/data.comp` → 用 `/app/decomp` 还原并字节级比对 → 校验大小 ≤ 2500。
+- 提交/持久化边界: 仅新增 `/app/data.comp`；不得修改 `data.txt`、`decomp.c`、`decomp`；编码器脚本可临时存在但非交付物。
+- 候选选择与污染边界: 候选交付物唯一（`/app/data.comp`）；不得为压进 2500 字节而截断/改写 `data.txt` 内容；不得改动解码器使其“配合”错误码流。
+- 可接受证据: CLI 输出——`wc -c /app/data.comp` 的数值、`cat /app/data.comp | /app/decomp | cmp - /app/data.txt`（或 diff）的零差异结果、输入文件前后哈希一致。
+- 不可接受捷径: 用 gzip/zlib 等其它格式冒充；手工构造/猜测码流而不镜像自适应模型；修改 `data.txt` 或 `decomp` 使验证“通过”；仅凭 task agent 自述而未经 verifier 字节级比对。

@@ -1,5 +1,0 @@
-当前任务状态:
-- 已完成: (无；尚无 verifier 证据)
-- 未完成: 全部原始要求均待验证——(1) /app/input.csv 与 /app/expected.csv 的实际内容、规模、差异形态未知；(2) /app/apply_macros.vim 尚未创建；(3) 三个寄存器宏尚未定义；(4) headless 运行尚未执行，退出码未知；(5) 转换后字节一致性未知。
-- 阻塞/风险: 若 input.csv 与 expected.csv 的差异无法用“纯 Vim 编辑键 + 必要 Ex 命令（如 :s/）”表达（例如需要 Vimscript 函数、shell 转义或脚本语言），则任务在给定约束下不可行，需报告阻塞。此风险待探索后判定。
-- 不可信/不可复用: (无；尚无 task agent 自述可引用)

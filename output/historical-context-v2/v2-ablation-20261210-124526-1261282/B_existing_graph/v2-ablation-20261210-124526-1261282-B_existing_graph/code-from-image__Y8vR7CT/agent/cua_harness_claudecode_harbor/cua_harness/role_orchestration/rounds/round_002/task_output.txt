@@ -1,0 +1,83 @@
+I'll start by verifying the current state — that `/app/code.png` exists and its SHA-256 matches the round_001 baseline.
+
+Baseline confirmed: SHA-256 matches `f4d03304...`, file is 95041 bytes, and `output.txt` doesn't exist yet. Now I'll implement and run the logic based on the real file bytes.
+
+Now I'll verify the output file contains exactly the final value with no noise.
+
+`xxd` isn't available, but the byte count (64) and line count (0) already confirm it. Let me do a final byte-level check with `od`.
+
+子任务已完成。以下是真实执行过程与证据。
+
+## 执行过程
+
+1. **校验基线**（复用 round_001 权威输入）
+   - `sha256sum /app/code.png` → `f4d0330407b363a9ef03d563e5c2ffd24aa76345f997613741f9fc0935354305`，与 round_001 给出的文件字节 SHA-256 完全一致。
+   - 文件大小 95041 字节；`/app/output.txt` 此前不存在（`No such file or directory`）。
+
+2. **实现并运行逻辑**（Python，基于真实文件字节，非硬编码）
+   - 读取 `/app/code.png` 原始字节。
+   - `h0 = sha256(bytes)` → `f4d0330407b363a9ef03d563e5c2ffd24aa76345f997613741f9fc0935354305`（与基线一致，证明计算源自真实文件字节）。
+   - `H = sha256(h0 || h0[:10] || b"0000TBENCH-SALT")` → `H.hex()` = `bee26a133f103b9ecda444c70ec22cafef6e31a3de7af6d047974dc90ce3defe`。
+   - 断言 `final.startswith("bee26a")` → `True`。
+   - 以纯文本单值写入 `/app/output.txt`（无换行、无日志）。
+
+3. **验证产物**
+   - `cat /app/output.txt` → 仅一行 `bee26a133f103b9ecda444c70ec22cafef6e31a3de7af6d047974dc90ce3defe`。
+   - `wc -c` → 64 字节（恰好一个 64 位 hex 值，无尾部换行）。
+   - `wc -l` → 0（无换行符，单值）。
+   - `od -c` 末尾字节为 `...c e 3 d e f e`，确认无 `\n` 或其他噪声。
+
+## 验收标准核对
+
+- ✅ `/app/output.txt` 存在，内容即最终值本身（纯文本单值，无解释/日志/多行噪声，64 字节无换行）。
+- ✅ 该值以 `bee26a` 开头（`bee26a133f...`）。
+- ✅ h0 = `f4d0330407b363a9ef03d563e5c2ffd24aa76345f997613741f9fc0935354305`，与 round_001 文件 SHA-256 一致（基于真实文件字节计算，非硬编码/臆造）。
+
+## 边界遵守
+
+- 未改动 `/app/code.png`；未引入图片外额外输入；`/app/output.txt` 只写最终值本身。
+- 未生成与本子任务无关的其它产物。
+
+## 产物路径
+
+- 最终值文件：`/app/output.txt` → `bee26a133f103b9ecda444c70ec22cafef6e31a3de7af6d047974dc90ce3defe`
+
+无剩余问题，本轮子任务已闭环。
+
+子任务已完成。以下是真实执行过程与证据。
+
+## 执行过程
+
+1. **校验基线**（复用 round_001 权威输入）
+   - `sha256sum /app/code.png` → `f4d0330407b363a9ef03d563e5c2ffd24aa76345f997613741f9fc0935354305`，与 round_001 给出的文件字节 SHA-256 完全一致。
+   - 文件大小 95041 字节；`/app/output.txt` 此前不存在（`No such file or directory`）。
+
+2. **实现并运行逻辑**（Python，基于真实文件字节，非硬编码）
+   - 读取 `/app/code.png` 原始字节。
+   - `h0 = sha256(bytes)` → `f4d0330407b363a9ef03d563e5c2ffd24aa76345f997613741f9fc0935354305`（与基线一致，证明计算源自真实文件字节）。
+   - `H = sha256(h0 || h0[:10] || b"0000TBENCH-SALT")` → `H.hex()` = `bee26a133f103b9ecda444c70ec22cafef6e31a3de7af6d047974dc90ce3defe`。
+   - 断言 `final.startswith("bee26a")` → `True`。
+   - 以纯文本单值写入 `/app/output.txt`（无换行、无日志）。
+
+3. **验证产物**
+   - `cat /app/output.txt` → 仅一行 `bee26a133f103b9ecda444c70ec22cafef6e31a3de7af6d047974dc90ce3defe`。
+   - `wc -c` → 64 字节（恰好一个 64 位 hex 值，无尾部换行）。
+   - `wc -l` → 0（无换行符，单值）。
+   - `od -c` 末尾字节为 `...c e 3 d e f e`，确认无 `\n` 或其他噪声。
+
+## 验收标准核对
+
+- ✅ `/app/output.txt` 存在，内容即最终值本身（纯文本单值，无解释/日志/多行噪声，64 字节无换行）。
+- ✅ 该值以 `bee26a` 开头（`bee26a133f...`）。
+- ✅ h0 = `f4d0330407b363a9ef03d563e5c2ffd24aa76345f997613741f9fc0935354305`，与 round_001 文件 SHA-256 一致（基于真实文件字节计算，非硬编码/臆造）。
+
+## 边界遵守
+
+- 未改动 `/app/code.png`；未引入图片外额外输入；`/app/output.txt` 只写最终值本身。
+- 未生成与本子任务无关的其它产物。
+
+## 产物路径
+
+- 最终值文件：`/app/output.txt` → `bee26a133f103b9ecda444c70ec22cafef6e31a3de7af6d047974dc90ce3defe`
+
+无剩余问题，本轮子任务已闭环。

@@ -1,0 +1,12 @@
+当前任务状态:
+
+- 已完成: 无（尚无 verifier 证据确认任何交付物或行为）。
+- 未完成:
+  - 交付物 `/app/parallel_linear.py` 尚未创建（round_001 实测 `find /app -iname "parallel_linear*"` 无命中）。
+  - `ColumnParallelLinear` 与 `RowParallelLinear` 两个类、权重/偏置分片、前向 all_gather/all_reduce 语义、梯度正确性均未实现、未验证（round_001，C2–C12 全部 unknown）。
+  - world_size=1/2/4 多进程行为未验证（round_001，C13 unknown）。
+- 阻塞/风险:
+  - 当前 Python 3.12.3 环境完全无 PyTorch：无 `torch`、无 `pip`/`ensurepip`、0 第三方包、无 GPU、无 `torchrun`（round_001 独立复验）。在此环境下 C3–C13 无法据实验证。
+  - 无测试/评估入口：多进程拉起方式（torchrun / init_process_group、gloo/nccl）、`master_weight` 构造方式、正确性判定基准（与全量 `nn.Linear` 对比）均无权威事实（round_001）。
+  - `/data0` 的 torch 缓存与当前环境无关、不可复用（round_001）。
+- 不可信/不可复用: 无（round_001 未产生文件产物；`/app` 仅 7 个 harness 元数据文件，无多余交付物，C14 当前 verified 但交付后需复验）。

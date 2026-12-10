@@ -1,0 +1,183 @@
+All five files exist. Here is the diagnostic report.
+
+## 1. 文件存在性结论
+
+| 文件 | 存在 | 大小 |
+|------|------|------|
+| `portfolio_baseline.py` | ✅ 是 | 2331 B |
+| `portfolio_optimized.c` | ✅ 是 | 1843 B |
+| `portfolio_optimized.py` | ✅ 是 | 994 B |
+| `setup.py` | ✅ 是 | 350 B |
+| `benchmark.py` | ✅ 是 | 4266 B |
+
+全部位于 `/app/`。目录中另有一个 `.cua_harness/` 目录，与本任务无关，未读取。
+
+## 2. C 骨架 (`portfolio_optimized.c`) 中所有 TODO 标记位置及上下文
+
+共 **5 处** TODO：
+
+- **第 4 行**（文件头注释）：`TODO: Implement the optimized C functions below`
+- **第 24 行**（`portfolio_risk_c` 内）：`// TODO: Implement portfolio risk calculation: sqrt(x^T * S * x)`
+- **第 26 行**（`portfolio_risk_c` 内）：`return PyFloat_FromDouble(0.0);  // TODO: Replace with actual result`
+- **第 36 行**（`portfolio_return_c` 内）：`// TODO: Implement portfolio return calculation: weights^T * returns`
+- **第 38 行**（`portfolio_return_c` 内）：`return PyFloat_FromDouble(0.0);  // TODO: Replace with actual result`
+
+## 3. C 扩展对 Python 暴露的函数接口
+
+模块名：`portfolio_optimized_c`（`PyModuleDef` 中 `moduledef`，第 49 行；初始化函数 `PyInit_portfolio_optimized_c`，第 55 行）。
+
+方法表 `module_methods`（第 41–45 行）暴露 **2 个函数**，均为 `METH_VARARGS`：
+
+**`portfolio_risk_c`**（第 16–27 行）
+- 入参解析：`PyArg_ParseTuple(args, "O!O!", &PyArray_Type, &weights_array, &PyArray_Type, &cov_array)`
+  - `weights_array`：NumPy 数组（`PyArrayObject *`）
+  - `cov_array`：NumPy 数组（`PyArrayObject *`）
+- 返回值：`PyFloat_FromDouble(...)`，即 Python `float` 标量（当前恒返回 `0.0` 占位）
+- docstring：`"Calculate portfolio risk"`
+
+**`portfolio_return_c`**（第 29–39 行）
+- 入参解析：`PyArg_ParseTuple(args, "O!O!", &PyArray_Type, &weights_array, &PyArray_Type, &returns_array)`
+  - `weights_array`：NumPy 数组
+  - `returns_array`：NumPy 数组
+- 返回值：`PyFloat_FromDouble(...)`，即 Python `float` 标量（当前恒返回 `0.0` 占位）
+- docstring：`"Calculate portfolio return"`
+
+**关于 shape 的说明（重要，避免把推测写成事实）**：C 代码本身**未对入参维度做任何检查或断言**——它只校验了两个参数都是 `PyArray_Type`。维度约定只能从 wrapper 的 docstring 推断：`weights` 为 1D、`cov_matrix` 为 2D、`returns` 为 1D（见下节）。C 层面对 shape 的约束**无法从现有代码确定**，属于待实现内容。
+
+## 4. `portfolio_optimized.py` 封装的入口
+
+封装了 **2 个入口**（`__all__ = ['portfolio_risk_c', 'portfolio_return_c']`，第 34 行）：
+
+- **`portfolio_risk_c(weights, cov_matrix)`**（第 6–18 行）
+  - docstring 约定：`weights` = 1D array，`cov_matrix` = 2D array，返回 scalar（`sqrt(x^T * S * x)`）
+  - 当前实现：`raise NotImplementedError("TODO: Implement portfolio_risk_c wrapper")`
+  - 内含 TODO（第 16 行）：`# TODO: Convert inputs to NumPy arrays and call C extension`
+
+- **`portfolio_return_c(weights, expected_returns)`**（第 20–32 行）
+  - docstring 约定：`weights` = 1D array，`expected_returns` = 1D array，返回 scalar（`weights^T * returns`）
+  - 当前实现：`raise NotImplementedError("TODO: Implement portfolio_return_c wrapper")`
+  - 内含 TODO（第 30 行）：`# TODO: Convert inputs to NumPy arrays and call C extension`
+
+**注意**：wrapper 目前**没有 `import` 任何 C 模块**（既无 `from portfolio_optimized_c import ...` 也无 `import portfolio_optimized_c`），两个函数体都是 `NotImplementedError` 占位。它尚未真正桥接到 C 扩展。
+
+## 5. `benchmark.py` 的对比/计时/资产规模口径
+
+**对比方式**：`test_correctness()`（第 25–54 行）同时调用 Python 基线（`portfolio_risk_python` / `portfolio_return_python`，来自 `portfolio_baseline`）与优化版（`portfolio_risk_c` / `portfolio_return_c`，来自 `portfolio_optimized`），逐项比较。
+
+**数值容差**：`tolerance = 1e-10`（第 45 行），判定为 `abs(python - c) < tolerance`，risk 与 return 都需满足（第 46–47 行）。
+
+**计时方式**：`time_function(func, *args, num_runs=3)`（第 15–23 行）用 `time.perf_counter()` 计时，**跑 3 次取 `min(times)`**（最小值），同时返回该次结果。
+
+**性能门槛**：`required_speedup = 1.2`（第 92 行），即 C 相对 Python 需 ≥1.2x 加速。
+
+**覆盖的资产规模**：`test_sizes = [5000, 8000]`（第 62 行）。**明确包含 5000 与 8000**，且只测这两个规模（无更小规模）。
+
+**数据生成**：调用 `portfolio_baseline.generate_test_data(n)`（第 72 行）。注意该函数内部 `random.seed(42)` 固定种子（`portfolio_baseline.py` 第 40 行），因此 5000 与 8000 两轮的随机数据各自可复现，但两者不同。
+
+**执行流程**（`main()`，第 56–122 行）：对每个 n → 生成数据 → 计时 Python 基线（仅 risk）→ 跑 correctness（risk+return）→ 若正确则计时 C（仅 risk）并算 speedup → 汇总。末尾打印要求：1e-10 容差、N≥5000 需 1.2x+、需支持到 8000。
+
+## 6. `setup.py` 与基线函数签名（补充上下文）
+
+- `setup.py`（第 4–7 行）：构建扩展 `portfolio_optimized_c`，源文件 `portfolio_optimized.c`，`include_dirs=[numpy.get_include()]`，编译参数 `-O3 -ffast-math -funroll-loops`。
+- `portfolio_baseline.py` 提供：`portfolio_risk_python(weights, cov_matrix)`（纯 Python 嵌套循环，返回 `math.sqrt(risk_squared)`）、`portfolio_return_python(weights, expected_returns)`、`generate_test_data(n)`（返回 `weights, cov, expected_returns`，其中 cov 为 `n×n` 对称列表，weights 归一化求和为 1）。
+
+## 当前状态与剩余问题
+
+- 本轮仅做读取与诊断，未修改、未构建、未运行任何文件。
+- 五个文件全部存在，接口签名已按原文摘录确认。
+- **待实现（非本轮范围）**：C 两个函数体均为 `0.0` 占位；wrapper 两个函数均为 `NotImplementedError` 且未 import C 模块；C 层面对入参 shape 无校验（维度约定仅存在于 wrapper docstring）。
+- **一个需后续 round 注意的口径点**：benchmark 的计时与 speedup 只针对 `portfolio_risk`（Python 与 C 各只测 risk），而 correctness 同时测 risk 和 return。若后续实现，两个函数都需正确，但性能达标只由 risk 路径决定。
+
+无缺失文件，无无法确定的接口——所有结论均来自上述文件实际内容。
+
+All five files exist. Here is the diagnostic report.
+
+## 1. 文件存在性结论
+
+| 文件 | 存在 | 大小 |
+|------|------|------|
+| `portfolio_baseline.py` | ✅ 是 | 2331 B |
+| `portfolio_optimized.c` | ✅ 是 | 1843 B |
+| `portfolio_optimized.py` | ✅ 是 | 994 B |
+| `setup.py` | ✅ 是 | 350 B |
+| `benchmark.py` | ✅ 是 | 4266 B |
+
+全部位于 `/app/`。目录中另有一个 `.cua_harness/` 目录，与本任务无关，未读取。
+
+## 2. C 骨架 (`portfolio_optimized.c`) 中所有 TODO 标记位置及上下文
+
+共 **5 处** TODO：
+
+- **第 4 行**（文件头注释）：`TODO: Implement the optimized C functions below`
+- **第 24 行**（`portfolio_risk_c` 内）：`// TODO: Implement portfolio risk calculation: sqrt(x^T * S * x)`
+- **第 26 行**（`portfolio_risk_c` 内）：`return PyFloat_FromDouble(0.0);  // TODO: Replace with actual result`
+- **第 36 行**（`portfolio_return_c` 内）：`// TODO: Implement portfolio return calculation: weights^T * returns`
+- **第 38 行**（`portfolio_return_c` 内）：`return PyFloat_FromDouble(0.0);  // TODO: Replace with actual result`
+
+## 3. C 扩展对 Python 暴露的函数接口
+
+模块名：`portfolio_optimized_c`（`PyModuleDef` 中 `moduledef`，第 49 行；初始化函数 `PyInit_portfolio_optimized_c`，第 55 行）。
+
+方法表 `module_methods`（第 41–45 行）暴露 **2 个函数**，均为 `METH_VARARGS`：
+
+**`portfolio_risk_c`**（第 16–27 行）
+- 入参解析：`PyArg_ParseTuple(args, "O!O!", &PyArray_Type, &weights_array, &PyArray_Type, &cov_array)`
+  - `weights_array`：NumPy 数组（`PyArrayObject *`）
+  - `cov_array`：NumPy 数组（`PyArrayObject *`）
+- 返回值：`PyFloat_FromDouble(...)`，即 Python `float` 标量（当前恒返回 `0.0` 占位）
+- docstring：`"Calculate portfolio risk"`
+
+**`portfolio_return_c`**（第 29–39 行）
+- 入参解析：`PyArg_ParseTuple(args, "O!O!", &PyArray_Type, &weights_array, &PyArray_Type, &returns_array)`
+  - `weights_array`：NumPy 数组
+  - `returns_array`：NumPy 数组
+- 返回值：`PyFloat_FromDouble(...)`，即 Python `float` 标量（当前恒返回 `0.0` 占位）
+- docstring：`"Calculate portfolio return"`
+
+**关于 shape 的说明（重要，避免把推测写成事实）**：C 代码本身**未对入参维度做任何检查或断言**——它只校验了两个参数都是 `PyArray_Type`。维度约定只能从 wrapper 的 docstring 推断：`weights` 为 1D、`cov_matrix` 为 2D、`returns` 为 1D（见下节）。C 层面对 shape 的约束**无法从现有代码确定**，属于待实现内容。
+
+## 4. `portfolio_optimized.py` 封装的入口
+
+封装了 **2 个入口**（`__all__ = ['portfolio_risk_c', 'portfolio_return_c']`，第 34 行）：
+
+- **`portfolio_risk_c(weights, cov_matrix)`**（第 6–18 行）
+  - docstring 约定：`weights` = 1D array，`cov_matrix` = 2D array，返回 scalar（`sqrt(x^T * S * x)`）
+  - 当前实现：`raise NotImplementedError("TODO: Implement portfolio_risk_c wrapper")`
+  - 内含 TODO（第 16 行）：`# TODO: Convert inputs to NumPy arrays and call C extension`
+
+- **`portfolio_return_c(weights, expected_returns)`**（第 20–32 行）
+  - docstring 约定：`weights` = 1D array，`expected_returns` = 1D array，返回 scalar（`weights^T * returns`）
+  - 当前实现：`raise NotImplementedError("TODO: Implement portfolio_return_c wrapper")`
+  - 内含 TODO（第 30 行）：`# TODO: Convert inputs to NumPy arrays and call C extension`
+
+**注意**：wrapper 目前**没有 `import` 任何 C 模块**（既无 `from portfolio_optimized_c import ...` 也无 `import portfolio_optimized_c`），两个函数体都是 `NotImplementedError` 占位。它尚未真正桥接到 C 扩展。
+
+## 5. `benchmark.py` 的对比/计时/资产规模口径
+
+**对比方式**：`test_correctness()`（第 25–54 行）同时调用 Python 基线（`portfolio_risk_python` / `portfolio_return_python`，来自 `portfolio_baseline`）与优化版（`portfolio_risk_c` / `portfolio_return_c`，来自 `portfolio_optimized`），逐项比较。
+
+**数值容差**：`tolerance = 1e-10`（第 45 行），判定为 `abs(python - c) < tolerance`，risk 与 return 都需满足（第 46–47 行）。
+
+**计时方式**：`time_function(func, *args, num_runs=3)`（第 15–23 行）用 `time.perf_counter()` 计时，**跑 3 次取 `min(times)`**（最小值），同时返回该次结果。
+
+**性能门槛**：`required_speedup = 1.2`（第 92 行），即 C 相对 Python 需 ≥1.2x 加速。
+
+**覆盖的资产规模**：`test_sizes = [5000, 8000]`（第 62 行）。**明确包含 5000 与 8000**，且只测这两个规模（无更小规模）。
+
+**数据生成**：调用 `portfolio_baseline.generate_test_data(n)`（第 72 行）。注意该函数内部 `random.seed(42)` 固定种子（`portfolio_baseline.py` 第 40 行），因此 5000 与 8000 两轮的随机数据各自可复现，但两者不同。
+
+**执行流程**（`main()`，第 56–122 行）：对每个 n → 生成数据 → 计时 Python 基线（仅 risk）→ 跑 correctness（risk+return）→ 若正确则计时 C（仅 risk）并算 speedup → 汇总。末尾打印要求：1e-10 容差、N≥5000 需 1.2x+、需支持到 8000。
+
+## 6. `setup.py` 与基线函数签名（补充上下文）
+
+- `setup.py`（第 4–7 行）：构建扩展 `portfolio_optimized_c`，源文件 `portfolio_optimized.c`，`include_dirs=[numpy.get_include()]`，编译参数 `-O3 -ffast-math -funroll-loops`。
+- `portfolio_baseline.py` 提供：`portfolio_risk_python(weights, cov_matrix)`（纯 Python 嵌套循环，返回 `math.sqrt(risk_squared)`）、`portfolio_return_python(weights, expected_returns)`、`generate_test_data(n)`（返回 `weights, cov, expected_returns`，其中 cov 为 `n×n` 对称列表，weights 归一化求和为 1）。
+
+## 当前状态与剩余问题
+
+- 本轮仅做读取与诊断，未修改、未构建、未运行任何文件。
+- 五个文件全部存在，接口签名已按原文摘录确认。
+- **待实现（非本轮范围）**：C 两个函数体均为 `0.0` 占位；wrapper 两个函数均为 `NotImplementedError` 且未 import C 模块；C 层面对入参 shape 无校验（维度约定仅存在于 wrapper docstring）。
+- **一个需后续 round 注意的口径点**：benchmark 的计时与 speedup 只针对 `portfolio_risk`（Python 与 C 各只测 risk），而 correctness 同时测 risk 和 return。若后续实现，两个函数都需正确，但性能达标只由 risk 路径决定。
+
+无缺失文件，无无法确定的接口——所有结论均来自上述文件实际内容。

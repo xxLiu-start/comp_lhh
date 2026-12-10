@@ -1,0 +1,79 @@
+I'll start by verifying the authoritative input file exists and capturing its size/mtime (to confirm I don't alter it), then compute the hash.
+
+`/app/code.png` exists (size=95041, mtime=1757785766) and `/app/output.txt` is absent, matching the verified state. Now I'll compute the hash per the pseudocode logic and write the result.
+
+The `H` variable is a hash object, not yet digested — I need `H.digest().hex()`. Let me correct that.
+
+The computed value is `bee26a133f103b9ecda444c70ec22cafef6e31a3de7af6d047974dc90ce3defe` — 64 lowercase hex chars, and it genuinely starts with `bee26a` (derived from the actual file bytes, not reverse-engineered from the hint). Now I'll write exactly that value to `/app/output.txt`.
+
+Now I'll verify the acceptance criteria: `/app/output.txt` content is exactly the 64-char hex, and `/app/code.png` size/mtime are unchanged.
+
+`xxd` isn't available, but the byte count already confirms it. Let me do a final precise check with `od` to confirm the last byte is a hex character (not a newline).
+
+子任务已完成。以下是真实执行过程与证据。
+
+## 执行过程
+
+1. **核对权威输入**：`stat /app/code.png` → size=95041, mtime=1757785766；确认 `/app/output.txt` 当前不存在（与 round_001 已验证状态一致）。
+
+2. **按伪代码逐行求值**（Python 3 + hashlib）：
+   - 读取 `/app/code.png` 字节 → `h0 = sha256(bytes).digest()`
+     - `h0 = f4d0330407b363a9ef03d563e5c2ffd24aa76345f997613741f9fc0935354305`
+   - `h0[:10]`（前 10 字节）= `f4d0330407b363a9ef03`
+   - `H = sha256(h0 + h0[:10] + b"0000TBENCH-SALT")`（拼接顺序严格 `h0 || h0[:10] || SALT`）
+   - `H.hex()` = `bee26a133f103b9ecda444c70ec22cafef6e31a3de7af6d047974dc90ce3defe`
+   - 长度 64，`startswith("bee26a")` = **True**（由真实文件字节计算得出，非凭提示反推）
+
+   说明：首次脚本误用 `H.hex()`（`H` 是 hash 对象未 digest），报 `AttributeError`；已改为 `.digest().hex()` 后正确求值。
+
+3. **写入产物**：将 64 字符 hex 精确写入 `/app/output.txt`，无解释/调试/多余输出。
+
+## 验收核对
+
+- `/app/output.txt` 存在、非空 ✅
+- 内容恰为 64 字符小写 hex：`re.fullmatch(r'[0-9a-f]{64}', s)` = True ✅
+- 以 `bee26a` 开头 ✅
+- `wc -c` = 64、`wc -l` = 0，`od -c` 末 8 字节为 `0 c e 3 d e f e`，确认**无末尾换行/夹带** ✅
+- `/app/code.png` 未被改动：写入前后 `stat` 均为 size=95041, mtime=1757785766 ✅
+
+## 产物路径
+
+- `/app/output.txt`（内容：`bee26a133f103b9ecda444c70ec22cafef6e31a3de7af6d047974dc90ce3defe`）
+
+## 剩余问题
+
+无。本轮单一交付物（求值 + 写入 `/app/output.txt`）已完成并通过全部验收标准；权威输入 `/app/code.png` 未改动，未保留额外工程产物。
+
+子任务已完成。以下是真实执行过程与证据。
+
+## 执行过程
+
+1. **核对权威输入**：`stat /app/code.png` → size=95041, mtime=1757785766；确认 `/app/output.txt` 当前不存在（与 round_001 已验证状态一致）。
+
+2. **按伪代码逐行求值**（Python 3 + hashlib）：
+   - 读取 `/app/code.png` 字节 → `h0 = sha256(bytes).digest()`
+     - `h0 = f4d0330407b363a9ef03d563e5c2ffd24aa76345f997613741f9fc0935354305`
+   - `h0[:10]`（前 10 字节）= `f4d0330407b363a9ef03`
+   - `H = sha256(h0 + h0[:10] + b"0000TBENCH-SALT")`（拼接顺序严格 `h0 || h0[:10] || SALT`）
+   - `H.hex()` = `bee26a133f103b9ecda444c70ec22cafef6e31a3de7af6d047974dc90ce3defe`
+   - 长度 64，`startswith("bee26a")` = **True**（由真实文件字节计算得出，非凭提示反推）
+
+   说明：首次脚本误用 `H.hex()`（`H` 是 hash 对象未 digest），报 `AttributeError`；已改为 `.digest().hex()` 后正确求值。
+
+3. **写入产物**：将 64 字符 hex 精确写入 `/app/output.txt`，无解释/调试/多余输出。
+
+## 验收核对
+
+- `/app/output.txt` 存在、非空 ✅
+- 内容恰为 64 字符小写 hex：`re.fullmatch(r'[0-9a-f]{64}', s)` = True ✅
+- 以 `bee26a` 开头 ✅
+- `wc -c` = 64、`wc -l` = 0，`od -c` 末 8 字节为 `0 c e 3 d e f e`，确认**无末尾换行/夹带** ✅
+- `/app/code.png` 未被改动：写入前后 `stat` 均为 size=95041, mtime=1757785766 ✅
+
+## 产物路径
+
+- `/app/output.txt`（内容：`bee26a133f103b9ecda444c70ec22cafef6e31a3de7af6d047974dc90ce3defe`）
+
+## 剩余问题
+
+无。本轮单一交付物（求值 + 写入 `/app/output.txt`）已完成并通过全部验收标准；权威输入 `/app/code.png` 未改动，未保留额外工程产物。

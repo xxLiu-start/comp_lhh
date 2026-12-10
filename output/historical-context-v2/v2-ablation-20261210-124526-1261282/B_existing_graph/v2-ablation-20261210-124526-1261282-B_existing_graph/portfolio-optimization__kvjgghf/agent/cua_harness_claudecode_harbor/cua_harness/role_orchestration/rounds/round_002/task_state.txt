@@ -1,0 +1,5 @@
+当前任务状态:
+- 已完成（verifier 确认）: 五个文件存在性与大小已核实（round_001）；C 骨架 5 处 TODO 位置与原文已摘录（round_001）；C 扩展接口已确认——`portfolio_risk_c`/`portfolio_return_c`，`"O!O!"` 双 PyArray 入参、返回 PyFloat 标量、模块名 `portfolio_optimized_c`（round_001）；`portfolio_optimized.py` 两入口为 `NotImplementedError` 占位且未 import C 模块（round_001）；`benchmark.py` 口径已确认——tolerance=1e-10、`time_function` 3 次取 min、required_speedup=1.2、test_sizes=[5000,8000]、`random.seed(42)`、speedup 仅基于 risk 路径（round_001）；构建工具链可用——gcc/cc、Python 3.13 头文件、numpy 2.3.2（round_001）。
+- 未完成（待验证）: C 两函数体尚未实现（当前 `portfolio_risk_c` 返回 `0.0` 占位，round_001）；wrapper 两入口尚未接入 C 模块（round_001）；in-place 扩展（.so）尚未生成（round_001）；C 与 Python 基线数值是否一致（1e-10）待验证；≥5000 资产是否 ≥1.2 倍加速待验证；8000 资产能否正确运行待验证。
+- 阻塞/风险: 无硬阻塞——诊断闭环已完成，工具链与接口均已 verifier 确认（round_001）。风险点：`-ffast-math` 与浮点累加顺序可能触及 1e-10 容差边界（round_001 提示）；C 层无 shape 校验（round_001）。
+- 不可信/不可复用: 无（round_001 为只读诊断，无 task agent 自述产物可引用）。

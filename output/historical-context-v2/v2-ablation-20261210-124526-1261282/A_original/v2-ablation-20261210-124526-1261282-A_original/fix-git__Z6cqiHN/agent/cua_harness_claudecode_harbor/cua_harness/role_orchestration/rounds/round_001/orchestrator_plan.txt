@@ -1,0 +1,50 @@
+当前任务状态:
+- 已完成: 无（尚无 verifier 审计证据，所有事实均待验证）。
+- 未完成:
+  - 定位用户丢失的改动（待验证）。
+  - 将丢失改动合并进 master（待验证）。
+  - 确认合并后 master 内容正确且工作区干净（待验证）。
+- 阻塞/风险:
+  - 改动载体不明确：可能是游离 commit、stash、未提交改动或另一分支（待验证）。
+  - 若游离 commit 基于 master 的旧祖先（HEAD~1），合并可能产生冲突，不能假设 fast-forward（待验证）。
+- 不可信/不可复用: 无（无历史 verifier 报告）。
+- 编排器只读侦察（非 verifier 证据，仅供路由参考）: `.git/logs/HEAD` 显示序列 clone→`reset --hard d7d3e4b`→`checkout HEAD~1`(c4e38a1)→`commit 650dba42 "Move to Stanford"`→`checkout master`(d7d3e4b)；`ORIG_HEAD=b0d59cd`；`packed-refs` 为空（无远程跟踪分支）；工作区仅多一个未跟踪 `.cua_harness/`。据此假设丢失改动 = 游离 commit `650dba42`，但需 CLI 证实。
+
+任务契约:
+- 目标解释校准: 用户在 personal-site 仓库做了若干改动（很可能已 commit，消息疑似 "Move to Stanford"），随后切回 master，发现改动“消失”。目标 = 找到这些改动的真实载体并使其内容进入 master，同时不丢失、不改动其它部分。
+- 已验证环境事实: 无（第一轮，尚无 verifier round；以上侦察仅为编排器假设）。
+- 待验证假设:
+  - H1 丢失改动是游离 commit `650dba42`（"Move to Stanford"），基于 `c4e38a1`(HEAD~1)，非 master 祖先。
+  - H2 也可能存在 stash / 未提交改动 / 其它分支承载改动。
+  - H3 合并 `650dba42` 进 master 可能冲突（因基于旧祖先），非必然 fast-forward。
+- 最终成功状态: master 分支包含丢失改动的全部文件内容；工作区干净（除既有未跟踪 `.cua_harness/`）；无其它无关改动；游离 commit 不再“丢失”。
+- 验收约束:
+  - C1 [blocking] 定位正确载体: 原题依据="find them"; 必须成立=明确指出承载用户改动的具体 git 对象（commit 哈希/分支/stash 条目）及其相对 master 的关系; 验证方式=`git log`/`git branch --contains`/`git stash list`/`git reflog` 交叉确认; 阻断条件=无法唯一确定载体。
+  - C2 [blocking] 改动内容完整进入 master: 原题依据="merge them into master"; 必须成立=master 上存在丢失改动所修改的每个文件的新内容（如 "Move to Stanford" 相关字段）; 验证方式=合并后 `git show master -- <files>`/`git diff` 比对; 阻断条件=master 缺少任一丢失改动。
+  - C3 [blocking] 不丢失改动: 原题依据=隐含"find and merge"完整性; 必须成立=合并前载体的全部 diff 在合并后 master 中可复现; 验证方式=合并前后 diff 集合比对; 阻断条件=任何丢失改动在 master 缺失或被回退。
+  - C4 [blocking] 不改动其它部分: 原题依据="don't do more than asked"; 必须成立=除丢失改动外，master 其它文件内容与合并前一致; 验证方式=`git diff master..合并前master` 仅含目标改动; 阻断条件=引入无关改动。
+  - C5 [blocking] 提交/持久化边界: 原题依据="merge into master"; 必须成立=结果以 master 分支上的提交持久化（本地），无需/不得推送到远程; 验证方式=`git log master` 含合并提交且工作区干净; 阻断条件=改动仅存于工作区未提交，或被推送到远程。
+  - C6 [blocking] 候选唯一性: 原题依据="those changes"（单数指代用户那一批改动）; 必须成立=只合并用户那一批丢失改动，不夹带其它游离 commit/stash; 验证方式=确认被合并对象与用户改动一一对应; 阻断条件=误合并无关对象。
+  - C7 [blocking] 权威输入闭包: 原题依据=环境事实; 必须成立=以本仓库 `.git` 元数据（reflog/commit/branch/stash）为唯一权威来源; 验证方式=所有结论可由 git 命令复现; 阻断条件=依赖仓库外猜测。
+  - C8 [blocking] 禁止捷径: 原题依据=正确性; 必须成立=不得用 `git reset --hard`/`git checkout -f` 覆盖 master 丢弃历史，不得手工复制文件伪造合并; 验证方式=合并走 `git merge`/`git cherry-pick` 等保留来源的操作; 阻断条件=以破坏性重置或手工改文件冒充合并。
+- 状态载体: 丢失改动 = 某 git 对象（最可能游离 commit `650dba42`）；最终状态 = `refs/heads/master` 上的提交序列 + 干净工作区。
+- 权威输入闭包: 仓库 `.git` 元数据（`logs/HEAD`、`packed-refs`、`refs/`、stash ref、commit 对象、工作区）。
+- 状态产生流程: 定位载体 → 判断与 master 的祖先关系 → 选择合并方式（merge/cherry-pick，必要时解冲突）→ 验证 master 内容与干净度。
+- 提交/持久化边界: 本地 master 提交；不推送远程（无远程跟踪分支证据，且任务未要求）。
+- 候选选择与污染边界: 仅处理用户那一批丢失改动；`.cua_harness/` 为 harness 未跟踪产物，不算用户改动，不得纳入合并，也不得删除。
+- 可接受证据: git 命令输出（log/branch --contains/stash list/reflog/diff/merge 结果）+ 合并后 master 文件内容比对。
+- 不可接受捷径: 破坏性 reset/checkout 覆盖、手工改文件伪造、推送远程、合并无关对象、把 `.cua_harness/` 当作用户改动。
+
+依赖判断:
+- 目标状态: 明确丢失改动的真实载体（commit/分支/stash/未提交改动）及其与 master 的祖先关系，产出可复核的定位结论；本轮只做定位与关系判断，不做合并。
+- 状态创建者: CLI。
+- 已满足前置: 无 verifier 确认的前置（第一轮）；编排器只读侦察已给出强假设（游离 commit `650dba42`），但未经 verifier 审计，不能作为已满足前置。
+- 未满足前置: (a) 丢失改动载体未由 CLI 证实；(b) 该载体与 master 的祖先/冲突关系未知；(c) 是否存在 stash/其它分支/未提交改动未排除。
+- 本轮路由理由: 合并方式（fast-forward / merge / cherry-pick / 冲突处理）完全取决于载体与祖先关系，属关键未知项；在未定位前直接派合并任务会押注单一解释并可能破坏性误操作，违反 C1/C6/C8。故本轮先派 CLI 定位子任务，解决最关键前置 (a)(b)(c)。
+
+下一步: CLI任务
+任务: 在 /app/personal-site 仓库中定位用户丢失的改动：确认它们承载在哪个 git 对象上（游离 commit / 分支 / stash / 未提交工作区改动），给出该对象的精确标识（如 commit 哈希与提交信息），并判断它与当前 master(d7d3e4b) 的祖先关系（是否 fast-forward、是否会冲突、基于哪个祖先）。特别核对游离 commit 650dba42 "Move to Stanford" 是否即为用户改动，并列出它相对 master 的具体文件级 diff。
+验收标准: 输出中必须包含：丢失改动的唯一载体标识；该载体与 master 的关系结论（fast-forward / 需 merge / 需 cherry-pick / 有冲突，及冲突文件清单）；650dba42 相对 master 的文件级 diff 摘要；是否存在其它候选（stash/分支/未提交改动）的排除或确认。
+相关验证报告: 无（第一轮，无历史 verifier round）。
+相关已验证状态: 无（所有状态待验证）。
+边界: 本轮只读定位与关系判断，禁止执行 merge/cherry-pick/reset/checkout -f 或任何修改工作区/分支的操作；以仓库 .git 元数据为唯一权威来源；.cua_harness/ 为 harness 未跟踪产物，不算用户改动，不得纳入结论；不得推送远程；若发现多个候选载体，全部列出并标注最可能者，交由下一轮决策，不要自行合并。

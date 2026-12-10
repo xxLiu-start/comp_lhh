@@ -1,0 +1,79 @@
+I'll execute this minimal subtask: read the PPM file header and probe the toolchain. Let me start with the file existence and header.
+
+File exists (48,262,737 bytes). Now let me read the header bytes.
+
+Header is clear. The magic is `P3` (ASCII PPM), not P5 or P6. Let me parse the header fields precisely and probe the toolchain in parallel.
+
+Magic is `P3` (ASCII PPM), width=2400, height=1800, maxval=255. gcc 13.3.0 is available. Now let me test `-static`, `-lm`, and `gzip` — each with a real compile/run to confirm.
+
+All three toolchain probes passed with real compile/run evidence. Let me clean up the temp probe files.
+
+All probes complete and temp files cleaned up. `image.ppm` is untouched (same size 48,262,737 bytes, mtime 2025-10-28).
+
+## 事实清单
+
+### image.ppm 头部事实（H1 已验证）
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 文件是否存在 | **存在** | `ls -la` → `-rw-r--r-- 1 root root 48262737`，退出码 0 |
+| 魔数 | **`P3`**（ASCII/文本 PPM） | `head -c 4 \| od -c` → `P 3 \n 2` |
+| 宽度 | **2400** | 头部 `P3\n2400 1800\n255\n` |
+| 高度 | **1800** | 同上 |
+| maxval | **255** | 同上 |
+| 头部是否可正常解析 | **可正常解析** | `P3\n2400 1800\n255\n` 格式合法，无注释、无解析障碍 |
+
+**重要更正：** 任务假设魔数可能是 P5 或 P6，但实际头部魔数是 **`P3`**（ASCII PPM，文本格式），既非 P5 也非 P6。这是真实读取结果，非猜测。
+
+### 工具链探测（H3 已验证）
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| gcc | **可用** | `gcc (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0`，退出码 0 |
+| gcc `-static` | **可用** | `gcc -static -o _probe_static ...` 编译退出码 0，运行输出 `static-ok`，退出码 0 |
+| `-lm` | **可用** | `gcc -o _probe_lm ... -lm` 编译退出码 0，运行输出 `lm-ok 1.414`（sqrt(2) 正确），退出码 0 |
+| gzip | **可用** | `gzip 1.12`；压缩/解压往返测试均退出码 0，解压内容 `hello-gzip-test` 正确还原 |
+
+### 执行过程与边界遵守
+- 实际命令：`ls`、`head -c N | od -c`、`stat`（读头部）；`gcc -static`、`gcc -lm`、`gzip -c/-dc`（工具链往返验证）。
+- 临时探针文件（`/tmp/_probe_*`）已全部删除。
+- **未**编写 image.c、**未**生成 reconstructed.ppm、**未**修改/删除 `/app/image.ppm`（大小与 mtime 均不变）、**未**做全像素统计或可视化分析。
+- 所有结论均来自 CLI 实际读取的文件头部字节与命令探测结果，无猜测成分。
+
+### 剩余问题
+- 无阻塞。文件存在且头部可解析，三项工具链均可用。后续轮次可基于「P3 文本格式、2400×1800、maxval 255」这一已验证事实继续（例如编写 image.c 做像素处理时需注意 P3 是 ASCII 而非 P5/P6 的二进制布局）。
+
+All probes complete and temp files cleaned up. `image.ppm` is untouched (same size 48,262,737 bytes, mtime 2025-10-28).
+
+## 事实清单
+
+### image.ppm 头部事实（H1 已验证）
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 文件是否存在 | **存在** | `ls -la` → `-rw-r--r-- 1 root root 48262737`，退出码 0 |
+| 魔数 | **`P3`**（ASCII/文本 PPM） | `head -c 4 \| od -c` → `P 3 \n 2` |
+| 宽度 | **2400** | 头部 `P3\n2400 1800\n255\n` |
+| 高度 | **1800** | 同上 |
+| maxval | **255** | 同上 |
+| 头部是否可正常解析 | **可正常解析** | `P3\n2400 1800\n255\n` 格式合法，无注释、无解析障碍 |
+
+**重要更正：** 任务假设魔数可能是 P5 或 P6，但实际头部魔数是 **`P3`**（ASCII PPM，文本格式），既非 P5 也非 P6。这是真实读取结果，非猜测。
+
+### 工具链探测（H3 已验证）
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| gcc | **可用** | `gcc (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0`，退出码 0 |
+| gcc `-static` | **可用** | `gcc -static -o _probe_static ...` 编译退出码 0，运行输出 `static-ok`，退出码 0 |
+| `-lm` | **可用** | `gcc -o _probe_lm ... -lm` 编译退出码 0，运行输出 `lm-ok 1.414`（sqrt(2) 正确），退出码 0 |
+| gzip | **可用** | `gzip 1.12`；压缩/解压往返测试均退出码 0，解压内容 `hello-gzip-test` 正确还原 |
+
+### 执行过程与边界遵守
+- 实际命令：`ls`、`head -c N | od -c`、`stat`（读头部）；`gcc -static`、`gcc -lm`、`gzip -c/-dc`（工具链往返验证）。
+- 临时探针文件（`/tmp/_probe_*`）已全部删除。
+- **未**编写 image.c、**未**生成 reconstructed.ppm、**未**修改/删除 `/app/image.ppm`（大小与 mtime 均不变）、**未**做全像素统计或可视化分析。
+- 所有结论均来自 CLI 实际读取的文件头部字节与命令探测结果，无猜测成分。
+
+### 剩余问题
+- 无阻塞。文件存在且头部可解析，三项工具链均可用。后续轮次可基于「P3 文本格式、2400×1800、maxval 255」这一已验证事实继续（例如编写 image.c 做像素处理时需注意 P3 是 ASCII 而非 P5/P6 的二进制布局）。

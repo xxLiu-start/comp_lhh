@@ -1,0 +1,20 @@
+任务契约:
+- 目标解释校准: 原始任务要求基于已有 Python 基线 `portfolio_baseline.py`（嵌套循环计算组合风险与收益），补全提供的骨架文件 `portfolio_optimized.c` 和 `portfolio_optimized.py`（含 TODO 标记），产出一个更快的 C 实现。数学定义固定：风险 = sqrt(x^T·S·x)，收益 = x^T·r。交付物是“补全后的骨架文件 + 可构建的 C 扩展”，最终由 `python3 benchmark.py` 判定。
+- 已验证环境事实: 无。尚无任何 verifier round 或真实环境证据，所有文件/工程/环境事实均待验证。
+- 待验证假设: (a) `portfolio_baseline.py`、`portfolio_optimized.c`、`portfolio_optimized.py`、`setup.py`、`benchmark.py` 均存在于工作目录且可读取；(b) 骨架文件确含 TODO 标记，且 `portfolio_optimized.py` 通过 Python C-API 暴露与基线同签名的风险/收益接口；(c) 环境具备 C 编译器与 Python 开发头文件，`python3 setup.py build_ext --inplace` 可成功构建；(d) `benchmark.py` 内含正确性（1e-10）、加速比（≥1.2x @ ≥5000 资产）、规模（至 8000 资产）三类验收逻辑。
+- 最终成功状态: `portfolio_optimized.c` 与 `portfolio_optimized.py` 的 TODO 全部补全；`python3 setup.py build_ext --inplace` 成功生成可导入的 C 扩展；`python3 benchmark.py` 显示 C 实现结果与 Python 基线在 1e-10 容差内一致、在 ≥5000 资产组合上 ≥1.2 倍快于基线、且能处理至 8000 资产。
+- 验收约束:
+  - C1 [blocking] 交付物为补全的骨架文件: 原题依据="Complete the provided skeleton files (portfolio_optimized.c and portfolio_optimized.py)"; 必须成立=两个文件内的 TODO 均被真实实现代码替换，且文件路径/名称保持原样; 验证方式=CLI 读取两文件确认无残留 TODO 且含实现，`build_ext` 成功; 阻断条件=任一文件未补全、被改名/移动、或 TODO 仍残留。
+  - C2 [blocking] 数学正确性: 原题依据="results must exactly match the Python baseline (within a 1e-10 tolerance)"; 必须成立=C 实现的风险 sqrt(x^T·S·x) 与收益 x^T·r 与基线逐值差 ≤1e-10; 验证方式=`benchmark.py` 或等价 CLI 对比输出; 阻断条件=任一项超差。
+  - C3 [blocking] 性能加速: 原题依据="at least 1.2 times faster than the baseline on portfolios with 5000 or more assets"; 必须成立=在 ≥5000 资产组合上 C 实现耗时 ≤ 基线耗时/1.2; 验证方式=`benchmark.py` 计时对比; 阻断条件=加速比 <1.2。
+  - C4 [blocking] 规模上限: 原题依据="should be able to handle portfolios containing up to 8000 assets"; 必须成立=8000 资产组合可正确运行且结果正确; 验证方式=`benchmark.py` 或 CLI 以 8000 资产运行; 阻断条件=8000 资产崩溃、越界或结果错误。
+  - C5 [blocking] 构建流程: 原题依据="run the command python3 setup.py build_ext --inplace"; 必须成立=该命令成功产出可导入扩展; 验证方式=CLI 执行该命令并检查退出码与生成物; 阻断条件=构建失败或扩展不可导入。
+  - C6 [blocking] 权威输入不可篡改: 原题依据=基线为"Python baseline in portfolio_baseline.py"; 必须成立=`portfolio_baseline.py` 与 `benchmark.py`、`setup.py` 作为权威输入保持不被修改（仅补全两个骨架文件）; 验证方式=CLI 检查这些文件未被改动/内容符合预期; 阻断条件=为凑结果而改动基线、benchmark 或 setup。
+  - C7 [blocking] 禁止捷径: 原题依据=需"create a faster C implementation"; 必须成立=加速必须来自 C 实现本身，而非改小 benchmark 规模、放宽容差、硬编码结果或绕过计时; 验证方式=verifier 审查 benchmark 与实现逻辑; 阻断条件=任何削弱验收的篡改。
+- 状态载体: `portfolio_optimized.c`、`portfolio_optimized.py`（补全后的源码）、`build_ext --inplace` 生成的 `.so` 扩展、以及 `benchmark.py` 的运行输出（正确性/加速比/规模）。
+- 权威输入闭包: `portfolio_baseline.py`（算法与数值口径的权威）、`benchmark.py`（验收逻辑权威）、`setup.py`（构建权威）、骨架文件中的既有接口/签名（不可破坏）。
+- 状态产生流程: 读取基线与骨架 → 理解算法与接口 → 在 C 中实现风险/收益 → 在 `.py` 中接线 C-API → `build_ext --inplace` → `benchmark.py` 验证。
+- 提交/持久化边界: 仅允许修改 `portfolio_optimized.c` 与 `portfolio_optimized.py`；构建产物 `.so` 为流程副产物；不得改动基线、benchmark、setup 或移动/重命名任何文件。
+- 候选选择与污染边界: 本轮候选是“环境勘察”，不产生最终交付物，不修改任何文件；后续实现候选依赖本轮勘察产出的接口/算法事实，避免在未确认骨架接口前盲目实现导致返工。
+- 可接受证据: CLI 读取到的文件内容、`build_ext` 退出码与产物、`benchmark.py` 输出、编译器/Python 头文件可用性检查。
+- 不可接受捷径: 未读骨架即假设接口；为通过 benchmark 而改基线/容差/规模；硬编码结果；跳过构建直接声称完成。

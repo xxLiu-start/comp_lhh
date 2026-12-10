@@ -74,8 +74,8 @@ async def test_graph_failure_resumes_budget_and_nested_scopes_do_not_double_coun
     with pytest.raises(asyncio.TimeoutError):
         await clock.run(task(), .06)
     report = clock.report()
-    assert report['graph_overhead_seconds'] == report['graph_overhead_by_kind']['maintenance']
-    assert 'retrieval' not in report['graph_overhead_by_kind']
+    assert report['graph_overhead_seconds'] == pytest.approx(sum(report['graph_overhead_by_kind'].values()))
+    assert report['graph_overhead_by_kind']['retrieval']>=.04
     assert report['task_elapsed_seconds'] >= .06
 
 

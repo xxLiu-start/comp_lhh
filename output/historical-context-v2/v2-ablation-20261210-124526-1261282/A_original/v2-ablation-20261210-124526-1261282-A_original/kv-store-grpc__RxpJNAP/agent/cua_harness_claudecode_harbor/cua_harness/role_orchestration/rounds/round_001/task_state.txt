@@ -1,0 +1,5 @@
+当前任务状态:
+- 已完成: 无。
+- 未完成（待验证）: 原始任务 5 项均未开始，全部待验证——(1) grpcio==1.73.0 与 grpcio-tools==1.73.0 系统级安装；(2) /app/kv-store.proto 定义 KVStore 服务（GetVal/SetVal 及对应 Request/Response 消息）；(3) 由 proto 生成 {class name}_pb2.py 与 {class name}_pb2_grpc.py 到 /app；(4) /app/server.py 以 Server 类实现服务逻辑、端口 5328；(5) server.py 在后台持续运行。
+- 阻塞/风险: 无已知阻塞；风险为环境事实未知（Python/pip 版本、/app 是否已存在同名文件、端口 5328 是否被占用、是否有网络访问 PyPI），均待验证。
+- 不可信/不可复用: 无（尚无 task agent 自述，也无 verifier 证据）。

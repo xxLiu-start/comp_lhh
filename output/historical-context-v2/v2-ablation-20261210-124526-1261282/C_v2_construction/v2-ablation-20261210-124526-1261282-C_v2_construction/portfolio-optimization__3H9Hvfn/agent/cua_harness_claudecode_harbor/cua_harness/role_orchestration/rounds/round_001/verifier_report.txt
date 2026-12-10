@@ -1,0 +1,40 @@
+状态: incomplete
+完整性: clean
+契约审计: unknown
+
+## 验收约束反查:
+
+**契约结论: unknown**
+
+**原题约束清单**（从原始任务独立拆出，影响最终验收/评分的约束）:
+1. 状态载体/交付物 = 补全后的 `portfolio_optimized.c` + `portfolio_optimized.py` + `python3 setup.py build_ext --inplace` 生成的 C 扩展（.so）。
+2. 权威输入 = `portfolio_baseline.py`（数学与接口基准），不可篡改。
+3. 数学语义 = 风险 `sqrt(x^T·S·x)`、收益 `x^T·r`，不得换公式/近似。
+4. 数值精度 = 与基线逐值差 ≤ `1e-10`（risk 与 return 两者）。
+5. 性能 = n≥5000 上 ≥1.2x 加速。
+6. 规模 = 能处理至 8000 资产。
+7. 构建方式固定 = `python3 setup.py build_ext --inplace` 成功且生成可导入扩展。
+8. 非目标保持/不多做 = 只补全两骨架 TODO，不改 setup.py/benchmark.py 验收逻辑、不新增无关交付物、不删既有接口。
+9. 禁止捷径 = 不得复制基线 Python 循环冒充优化、不得改基线/benchmark 阈值凑匹配、不得硬编码/单输入调参、不得跳过 8000 验证、不得用纯 Python 路径冒充 C 加速。
+
+**契约覆盖检查**: 契约 C1–C8 对上述 9 项覆盖完整且无弱化/矛盾。独立证据（真实文件）确认契约关键事实与真实环境一致：
+- C2 容差 `1e-10` ↔ `benchmark.py:45` `tolerance = 1e-10`，判定 `risk_diff < tolerance` 且 `return_diff < tolerance`（:46-47）。
+- C3 `1.2x`、n≥5000 ↔ `benchmark.py:92` `required_speedup = 1.2`、:62 `test_sizes = [5000, 8000]`。
+- C4 8000 ↔ 同 `test_sizes` 含 8000。
+- C6 构建命令 ↔ `setup.py` 声明 `Extension('portfolio_optimized_c', sources=['portfolio_optimized.c'])`，与任务命令一致。
+- C7 数学公式 ↔ 基线 `portfolio_risk_python`（:11-29 先算 S*x 再 x^T·temp 取 sqrt）、`portfolio_return_python`（:31-36 点积）。
+- C8 骨架边界 ↔ 两骨架 TODO 位置与既有签名（`PyArg_ParseTuple "O!O!"`、模块名 `portfolio_optimized_c`、`PyInit_portfolio_optimized_c`、`import_array()`）均与契约描述一致。
+- 契约无显式“禁止捷径”验收约束条目，但“不可接受捷径”段已覆盖，且 C3/C7/C8 间接约束，无遗漏。
+
+**逐项反查**:
+- C1 交付物完整性（blocking）: 真实环境确认两骨架含 TODO（.c 5 处、.py 4 处含 2 个 NotImplementedError），当前**未补全**；无 .so/build 产物（`/app/*.so`、`/app/build` 均不存在）。结论 = **unknown**（实现/构建未发生，本轮勘察仅确认了前置事实）。
+- C2 数值 1e-10（blocking）: 容差与判定逻辑已在 `benchmark.py` 真实确认；但优化实现未构建、未运行，无实测差值。结论 = **unknown**。
+- C3 性能 1.2x（blocking）: 判定逻辑真实确认（:88 speedup、:92-93）；无实测加速比。结论 = **unkn
+
+...[verifier report truncated 3068 chars; kept head and tail]...
+
+*全部属实**，完整性 clean。新增可信事实：(1) 五源文件齐备，接口/TODO/setup/benchmark 判定逻辑已锁定——容差 1e-10、加速比 1.2x（仅 risk 计时）、规模 [5000,8000]、min 计时；(2) 工具链可用（Python 3.13.7 / gcc 12.2.0 / numpy 2.3.2）；(3) 基线未篡改；(4) 骨架 TODO 边界明确（.c 5 处、.py 4 处，.py 尚未 import C 扩展）；(5) 无既有 .so/build 产物。
+
+**缺口（均为 blocking，结论 unknown，须实现轮以 CLI 证据补证）**：C1 交付物未补全、C2 数值未实测、C3 加速比未实测、C4 8000 未实测、C6 build_ext 未执行、C7 C 公式未落地。这些是原始任务的真实最终验收项，当前全部悬空——本轮勘察只满足了“前置非空”条件，**未推进任何最终交付**。
+
+**下一步建议**：派实现轮，严格限定只改两骨架 TODO（C8），并提醒两条隐含依赖——`portfolio_optimized.py` 必须 `import portfolio_optimized_c` 并转发调用；性能评分实际以 risk 函数计时为准。实现后以 `python3 setup.py build_ext --inplace` + `python3 benchmark.py` 的真实输出（数值差、加速比、8000 结果、退出码）作为 C1–C4/C6/C7 的验证证据，并复核基线哈希未变（C5）。契约无需修订（aligned 事实已确认，但 blocking 项仍 unknown，故本轮契约审计记 unknown）。

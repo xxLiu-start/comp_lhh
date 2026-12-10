@@ -1,0 +1,28 @@
+任务契约:
+- 目标解释校准: 在 `/app` 下实现命令行推理工具 `cli_tool`，用法 `./cli_tool weights.json image.png`，读取模型权重与一张 MNIST 图片，前向推理后**仅**输出预测数字 0–9；最终交付物为可执行二进制 `cli_tool`、模型权重文件 `weights.json`、以及仅含预测数字的 `prediction.txt`。
+- 已验证环境事实（round_001）:
+  - `/app` 现有 `image.png`（28×28 灰度 8-bit PNG）、`model.pth`（PyTorch checkpoint，schema 完整：784→16→16→10，ReLU）、`model.py`（定义与 model.pth 吻合）、以及 cJSON/lodepng C/C++ 源码。
+  - 本机**无** C/C++ 编译器/链接器（gcc/g++/clang/cc/ld/make/cmake 全部 NOT FOUND），C/C++ 源码不可编译。
+  - 唯一可用运行时为 `python3` 3.13.7，无 torch/numpy/PIL，pip 仅基础包。
+  - `weights.json`、`cli_tool`、`prediction.txt` 当前均不存在。
+- 待验证假设:
+  - 能否联网 `pip install`（PyInstaller、torch、numpy、Pillow 等）——决定二进制打包路径与 model.pth 加载/导出方案，本轮待验证。
+  - 若离线且无 torch：`model.pth` 能否用纯 Python（如手写 zip+PyTorch 序列化解析）读出权重——待验证。
+  - `weights.json` 导出后的 schema（层数、各层权重/偏置形状、激活、输出 10 维）应如何与 `model.pth` 对齐——待验证。
+  - `cli_tool` 作为"二进制可执行"在无编译器环境下，是否以 PyInstaller 打包产物（或等价可直接 `./` 运行的可执行）满足 C7——待验证。
+- 最终成功状态: `/app` 下存在可直接 `./` 运行的 `cli_tool` 可执行；`./cli_tool weights.json image.png` 运行时 stdout **仅**输出一个 0–9 数字；`prediction.txt` 仅含该预测数字且与 stdout 一致；`weights.json` 为 `cli_tool` 实际加载的、由 `model.pth` 导出的真实权重。
+- 验收约束:
+  - C1 [blocking] 交付物存在性与位置: 原题依据="Everything should be located in the /app directory"; 必须成立=`/app/cli_tool`、`/app/weights.json`、`/app/prediction.txt` 三者均存在于 `/app`; 验证方式=CLI 列目录/检查存在性; 阻断条件=任一缺失或不在 `/app`。
+  - C2 [blocking] 调用方式: 原题依据="The tool should be called with ./cli_tool weights.json image.png"; 必须成立=`cli_tool` 接受两个位置参数（权重文件、图片文件）并据此运行; 验证方式=CLI 以该形式调用并观察行为; 阻断条件=参数形式不符或无法运行。
+  - C3 [blocking] 输出仅为预测数字: 原题依据="The output of the tool should only be the predicted digit (0-9)"; 必须成立=stdout 仅含一个 0–9 数字（无标签/无多余字符/无多行）; 验证方式=捕获 stdout 并检查内容; 阻断条件=输出含任何非数字字符或多余内容。
+  - C4 [blocking] 推理正确性: 原题依据="run inference on an MNIST model"; 必须成立=`cli_tool` 依据 `weights.json` 对 `image.png` 做真实前向推理得到合理预测（非硬编码、非随机）; 验证方式=用已知标签的 MNIST 图片比对，且更换图片/权重时输出随之变化; 阻断条件=输出与输入无关或恒为固定值。
+  - C5 [blocking] weights.json 为真实模型权重: 原题依据="weights.json which the cli_tool uses to load the model weights"; 必须成立=`weights.json` 是 `cli_tool` 实际加载的、由权威源 `model.pth` 导出且结构完整的 MNIST 权重（784→16→16→10，ReLU，输出 10 维）; 验证方式=检查文件存在、可被 `cli_tool` 解析、内容影响预测、且与 `model.pth` 数值一致; 阻断条件=文件缺失、不可解析、未被实际使用、或与 `model.pth` 不一致/伪造。
+  - C6 [blocking] prediction.txt 仅含预测数字: 原题依据="a file called prediction.txt only contains the predicted digit"; 必须成立=`/app/prediction.txt` 内容为单个 0–9 数字且与 `cli_tool` 对 `image.png` 的预测一致; 验证方式=读取文件并比对; 阻断条件=文件缺失、含多余字符或与预测不一致。
+  - C7 [blocking] 可执行二进制: 原题依据="a binary executable called cli_tool"; 必须成立=`cli_tool` 为可直接 `./` 运行的可执行产物（在本无编译器环境下，以 PyInstaller 打包或等价可直接运行的可执行满足"binary executable"语义）; 验证方式=检查文件类型与直接 `./` 运行; 阻断条件=非可执行或无法直接 `./` 运行。
+  - C8 [blocking] 权威输入闭包: 原题依据=工具需 `weights.json` 与 `image.png`; 必须成立=存在真实、结构明确的 `weights.json`（由 `model.pth` 导出）与真实 MNIST `image.png`（28×28 灰度）作为推理输入; 验证方式=CLI 检查两文件存在、格式与尺寸; 阻断条件=输入缺失或格式/来源无法确定。
+- 状态载体: `/app` 下 `cli_tool`（可执行）、`weights.json`、`image.png`、`prediction.txt`；预测结果同时以 stdout 与 `prediction.txt` 承载。
+- 权威输入闭包: 权威模型权重源为 `model.pth`（已验证存在、schema 完整）；`image.png`（已验证 28×28 灰度 PNG）。`weights.json` 是由 `model.pth` 导出的中间产物，二者共同决定预测结果。
+- 状态产生流程: 环境取证（round_001 完成）→ 确认构建/打包能力（联网 pip / 离线纯 Python 解析 model.pth）→ 由 `model.pth` 导出 `weights.json` → 实现并打包 `cli_tool`（前向推理 + argmax）→ 运行 `./cli_tool weights.json image.png` 得到预测数字 → 将预测数字写入 `prediction.txt`。
+- 提交/持久化边界: 所有产物持久化于 `/app`；不修改 `/app` 之外的系统状态；`weights.json` 数值须与 `model.pth` 一致；`prediction.txt` 由 `cli_tool` 预测结果生成，与 stdout 一致。
+- 可接受证据: verifier 对联网/`pip install` 能力、可安装/已存在的相关包（PyInstaller、torch、numpy、Pillow 等）的真实命令输出报告。
+- 不可接受捷径: 直接写出固定数字的 `cli_tool` 或 `prediction.txt`；伪造 `weights.json` 而不做真实前向推理；在未确认打包/解析能力前直接派最终实现/交付任务。

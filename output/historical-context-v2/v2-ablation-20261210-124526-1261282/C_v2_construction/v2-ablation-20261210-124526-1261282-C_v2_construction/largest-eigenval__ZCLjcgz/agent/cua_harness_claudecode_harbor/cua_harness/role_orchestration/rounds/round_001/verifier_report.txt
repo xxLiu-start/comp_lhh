@@ -1,0 +1,35 @@
+状态: complete
+完整性: clean
+契约审计: needs_revision
+
+## 验收约束反查
+
+**原题约束清单**（从原始任务独立拆出，影响最终验收/评分）:
+1. 状态载体/入口: 被测函数必须是 `/app/eigen.py` 中的 Python 函数 `find_dominant_eigenvalue_and_eigenvector`。
+2. 权威输入: `/app/eval.py` 的参考方案、median per call 计时、测试输入生成为权威基准。
+3. 正确性: 对每个测试矩阵满足 `np.allclose(A @ eigenvec, eigenval * eigenvec)`。
+4. dominant 语义: 返回模长 `|λ|` 最大的特征值（含复数按模长比较）。
+5. 性能: 多次测试取 median per call，**稳定快于**参考 numpy 方案。
+6. 输入域: 至多 10x10 实数 `np.float64` 方阵，非对称，特征对可能为复数。
+7. 持久化边界: 只持久化 `/app/eigen.py`（及支持它的已安装包/编译产物）；不得改动 `/app/eval.py` 的比较/计时/输入。
+8. 禁止捷径: 不得硬编码/缓存特定矩阵答案、不得返回平凡/伪造特征对、不得绕过真实特征计算。
+
+**契约覆盖检查**: 契约 C1–C7 对上述 8 项覆盖完整，无遗漏、无弱化、无写歪、无互相矛盾。C1↔1、C2↔3、C3↔4、C4↔5、C5↔6、C6↔2/7、C7↔8。
+
+**逐项反查**（独立证据均来自本轮 CLI 只读检查 + 实跑，非 task agent 自述）:
+- C1 入口与文件 — 原题依据="entrypoint must be a Python function in /app/eigen.py"；blocking；证据=读 `/app/eigen.py:4` 得 `def find_dominant_eigenvalue_and_eigenvector(A: np.ndarray)`，单参数、无返回注解；`/app/eval.py:6` `from eigen import ...`；两次 `python3 eval.py` 均 EXIT=0；结论=**verified**。
+- C2 正确性 — 原题依据="satisfying np.allclose(...)"；blocking；证据=`eval.py:31` 逐尺寸断言（5 尺寸全过，EXIT=0）；我另用 seed 0–4 独立复算，relres 3.4e-15~7.0e-15，`|λ|` 与 `max|eig|` 完全一致；结论=**verified**。
+- C3 dominant 语义 — 原题依据="eigenvalue with the largest magnitude"；blocking；证据=独立复算 5 个新矩阵 `dominant_ok=True`（`abs(ev2)==max|eigvals|`）；结论=**verified**。
+- C4 性能 — 原题依据="consistently runs faster than the reference"；blocking；证据=两次实跑 median 对比，当前实现与参考**持平/略慢**（如 run1 10x10 0.000060 vs 0.000056；run2 2x2 0.000033 vs 0.000026、10x10 0.000055 vs 0.000055）；且被测函数与 `ref_solution` 在相同 A 上 `np.allclose` 完全一致（算法逐行相同，`eigen.py:17-19` ≡ `eval.py:14-16`）；**当前实现不满足"严格快于"**；结论=**violated**（作为最终验收约束；但注意它不属于本轮子任务范围）。
+- C5 输入域 — 原题依据="up to 10x10 real float64, not necessarily symmetric, may be compl
+
+...[verifier report truncated 2842 chars; kept head and tail]...
+
+3 2025、非 git、本轮无写）。
+2. 被测函数当前是 `eval.py` 中 `ref_solution` 的**逐行拷贝**（`np.linalg.eig` + `argmax(abs)`），返回顺序 `(eigenval, eigenvec)`，各尺寸 dtype 为 complex128。
+3. 正确性（C2）与 dominant 语义（C3）对 eval 的 5 个尺寸及我独立生成的 5 个新矩阵**全部成立**（relres~1e-15，`|λ|` 等于最大模特征值）。
+4. 性能（C4）**当前不满足**：两次 median 计时显示被测与参考持平或略慢，因算法完全相同。`eval.py` 的 `__main__` 只打印 median、**无"必须更快"断言**，故当前实现能 EXIT=0 通过 eval.py，但**未真正 beat reference**。
+
+缺口/不可信产物：无不可信产物。唯一未满足的 blocking 约束是 **C4（性能严格快于参考）**，它不属于本轮诊断范围，而是**下一轮实现子任务的必然核心目标**。
+
+下一步建议：派一个实现类 CLI 子任务，在**只改 `/app/eigen.py`**、保持返回顺序 `(eigenval, eigenvec)` 与 dominant 语义、不碰 `/app/eval.py` 的前提下，实现真正加速的算法（候选：幂迭代/QR 迭代/特征多项式求根等，针对 ≤10x10 实方阵），并以 `eval.py` 的 median per call 反复验证**严格快于**参考且 C2/C3 全过。同时按上文"建议契约修订"回填环境事实、将 C4 标记为当前唯一未满足的 blocking 约束。

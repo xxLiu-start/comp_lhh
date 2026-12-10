@@ -1,0 +1,77 @@
+{
+  "real_model": true,
+  "benchmark_executed": false,
+  "benchmark_reward": null,
+  "model": "/data0/liuxule/project/models/Qwen3.8-27B",
+  "sampling": {
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "top_k": 20,
+    "thinking": {
+      "type": "disabled"
+    },
+    "chat_template_kwargs": {
+      "enable_thinking": false
+    },
+    "max_tokens": 2048
+  },
+  "source_report": "runtime/historical_context/terminal-bench-2.0-inspect/code-from-image/a724cbed-d087-47de-a834-4e5a8290fc4d/raw/round_001/executor_output.md",
+  "source_report_sha256": "59169f83af8b659bf1d9e7314d48ec4ba5a01839988972784ed879320c2b37c3",
+  "task_id": "code-from-image",
+  "report_lines": [
+    5,
+    5
+  ],
+  "audit_lines": [
+    28,
+    28
+  ],
+  "nodes": 0,
+  "relations": 0,
+  "graph_root": "/data0/liuxule/project/LHH/llh/LongHorizon-Harness/output/historical-context-v2-smoke-20261209-04/history/v2-real-model-smoke/code-from-image/7ac2eaf7f55146eea7c76564264d07c6",
+  "injected_nodes": {},
+  "actual_provider_costs": {
+    "graph_maintenance_tokens": 16390,
+    "graph_retrieval_tokens": 0,
+    "graph_utility_tokens": 0,
+    "graph_total_tokens": 16390,
+    "agent_tokens": 0,
+    "total_tokens": 16390,
+    "graph_provider_tokens_known": 16390,
+    "graph_unknown_usage_calls": 0,
+    "graph_estimated_tokens": 12444
+  },
+  "failure_records": [
+    {
+      "kind": "construction_failure",
+      "role": "auditor",
+      "round_id": "round_001",
+      "error": "independent evidence must be an auditor source span",
+      "canonical_commit_succeeded": false
+    },
+    {
+      "kind": "maintenance_failure",
+      "role": "auditor",
+      "round_id": "round_001",
+      "error": "independent evidence must be an auditor source span"
+    },
+    {
+      "kind": "retrieval_failure",
+      "role": "auditor",
+      "round_id": "round_002",
+      "error": "no available primary historical source; use exact original prompt",
+      "fallback": "original_history",
+      "original_history_tokens": 0,
+      "injected_history_tokens": 0
+    },
+    {
+      "kind": "retrieval_failure",
+      "role": "manager",
+      "round_id": "round_002",
+      "error": "no available primary historical source; use exact original prompt",
+      "fallback": "original_history",
+      "original_history_tokens": 0,
+      "injected_history_tokens": 0
+    }
+  ]
+}

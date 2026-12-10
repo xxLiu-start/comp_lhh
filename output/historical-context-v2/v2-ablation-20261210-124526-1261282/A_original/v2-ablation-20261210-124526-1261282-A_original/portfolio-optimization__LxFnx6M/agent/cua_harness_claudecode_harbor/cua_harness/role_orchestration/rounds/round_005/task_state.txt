@@ -1,0 +1,15 @@
+当前任务状态:
+- 已完成: 全部原始要求已由 verifier 确认闭合（round_004 三行控制头 `状态: complete`、`完整性: clean`、`契约审计: aligned`，且自然语言报告逐条 verified C1–C8）。
+- 已验证:
+  - C1 补全两骨架 TODO（round_002，round_003/round_004 复核）: `grep -nE "TODO|NotImplementedError"` 两文件均 exit 1；`.c` risk 双 pass（`portfolio_optimized.c:36-52`）/return 单 pass（`:67-70`）为真实实现，`.py` 两 wrapper 为 `np.ascontiguousarray(...,float64)`→调 C 扩展→返回 float（`portfolio_optimized.py:20-22,34-36`）；md5 `portfolio_optimized.c`=`110fe577…`、`portfolio_optimized.py`=`292e3d57…` 自 round_002 起字节未变。
+  - C2 数学正确性（round_004 独立执行证据）: 5000 档 risk diff=`1.39e-17`、return diff=`5.55e-17`；8000 档 risk diff=`1.73e-17`、return diff=`3.33e-16`，四项均严格 `< 1e-10`，两档 `Correctness test PASSED`；`-ffast-math` 重结合风险被实测排除。
+  - C3 risk-only 加速比 ≥1.2x（round_004 独立执行证据）: 5000 档 `2181.5/1649.4 = 1.3x`、8000 档 `1.7x`，两档 `Performance requirement met!`。
+  - C4 8000 规模（round_004 独立执行证据）: 8000 档正确运行、无崩溃/越界，benchmark 整体 `EXIT_CODE=0`。
+  - C5 构建流程（round_003 独立重跑）: `python3 setup.py build_ext --inplace` `EXIT_CODE=0`，生成 `portfolio_optimized_c.cpython-313-x86_64-linux-gnu.so`（33368 字节、`\x7fELF`），两函数为真实 builtin。
+  - C6 权威输入不可篡改（round_002/003/004）: `portfolio_baseline.py`/`benchmark.py`/`setup.py` md5 与 Oct 24 时间戳运行前后一致未改。
+  - C7 禁止捷径（round_002/003/004 边界内）: 无硬编码、无改编译标志/容差/规模、无绕过计时。
+  - C8 持久化边界（round_004）: 仅改两骨架，`.so`/`build/` 为流程副产物，无移动/重命名。
+  - 最终判据（round_004）: `python3 benchmark.py` 输出 `ALL TESTS PASSED!`（`benchmark.py:114`）、`EXIT_CODE=0`。
+- 未完成: 无。
+- 阻塞/风险: 无硬阻塞。round_004 提示 5000 档加速比余量较小（~0.1x，受机器负载波动影响），verifier 判定为可选、非阻断的稳健性加固项，不构成完成门槛。
+- 不可信/不可复用: 无（round_004 为 verifier CLI 独立重跑 benchmark + 只读复核，无 task agent 自述实现）。

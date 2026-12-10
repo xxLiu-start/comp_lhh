@@ -1,0 +1,9 @@
+当前任务状态:
+- 原始任务要求完成 /app/eigen.py 中 find_dominant_eigenvalue_and_eigenvector 的实现，并使其在 /app/eval.py 的基准下稳定快于参考 numpy 方案，同时满足 np.allclose(A @ eigenvec, eigenval * eigenvec)。
+- 待验证: /app/eigen.py 是否存在、当前函数签名与桩实现形态、返回结构（eigenval/eigenvec 顺序与 dtype 约定）。
+- 待验证: /app/eval.py 是否存在、其参考 numpy 方案如何调用被测函数、计时方式（median per call）、测试矩阵规模与输入生成方式。
+- 待验证: 运行环境 Python/numpy 版本、是否允许并方便安装系统级包、是否可引入其它语言扩展。
+- 待验证: 当前实现是否已能跑通、正确性是否成立、相对参考方案的性能差距。
+- 已完成: 无（尚无 verifier 证据）。
+- 阻塞/风险: 无（尚未发现，待环境检查确认）。
+- 不可信/不可复用: 无。

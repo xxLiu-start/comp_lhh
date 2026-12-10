@@ -1,0 +1,315 @@
+{
+  "status": "implemented_with_controlled_benchmark_validation_pending",
+  "date": "2026-12-09",
+  "repository": "/data0/liuxule/project/LHH/llh/LongHorizon-Harness",
+  "tests": {
+    "command": "NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost PYTHONPATH=/data0/liuxule/project/LHH/llh/LongHorizon-Harness/src /data0/liuxule/anaconda3/envs/evidencepilot/bin/python -m pytest -q -rs -o asyncio_default_fixture_loop_scope=function tests",
+    "passed": 617,
+    "skipped": 2,
+    "seconds": 31.88,
+    "skips": [
+      "macOS /var alias unavailable",
+      "Web bundle not built"
+    ],
+    "stdout_log": "/tmp/lhh-v2-pytest-acceptance.log",
+    "stdout_sha256": "867f4a033a915f320145fdab3121bcd74d8b52bf568183ea8cd02dea04558322"
+  },
+  "benchmark_protection": {
+    "scope": "Before/after V2 development; existing V1 working-tree changes are the baseline",
+    "protected_items": 151,
+    "all_unchanged": true
+  },
+  "prompt_equivalence": {
+    "scope": "Mock-driven actual main and legacy role loops; exact original-builder fallback and long-output truncation",
+    "passed": true,
+    "evidence": [
+      "tests/historical_context/test_integration.py",
+      "tests/historical_context/test_tb_evaluation.py"
+    ],
+    "fixed_prompt_catalog_unchanged": true,
+    "executor_prompt_bytes_equivalent": true,
+    "retrieval_failure_exact_original_prompt": true,
+    "normalization": "Only independently allocated temporary/workspace/log root paths are normalized; no task fields or graph content are normalized."
+  },
+  "agent_budget_equivalence": {
+    "passed": true,
+    "scope": "Original role budget fields and all six launch configurations; installed Harbor _run_agent_phase with fake roles/environment, no model/Docker task",
+    "original_role_configuration_identical": true,
+    "graph_time_exclusion_only": true,
+    "concurrent_trial_isolation_and_cancellation_tested": true,
+    "installed_harbor_source_unchanged_tested": true,
+    "evidence": "tests/historical_context/test_timing.py"
+  },
+  "harbor_compatibility": {
+    "print_config_exit_code": 0,
+    "tasks": 21,
+    "concurrency": 3,
+    "group": "F_full_v2",
+    "graph_retrieval_timeout_override": 900,
+    "graph_maintenance_timeout_override": 180,
+    "task_containers_started": false,
+    "task_model_called": false,
+    "benchmark_executed": false,
+    "log": "/tmp/lhh-v2-harbor-print-config.log",
+    "original_graph_off_print_config_exit_code": 0,
+    "original_graph_off_log": "/tmp/lhh-v2-original-harbor-print-config.log"
+  },
+  "ablation_dry_run": {
+    "groups": 6,
+    "tasks": 21,
+    "concurrency": 3,
+    "benchmark_started": false,
+    "original_role_configuration_identical": true
+  },
+  "real_model_smokes": [
+    {
+      "directory": "output/historical-context-v2-smoke-20261209-01",
+      "result_available": false,
+      "status": "interrupted/incomplete diagnostic; preserved artifacts, unknown usage is not zero"
+    },
+    {
+      "directory": "output/historical-context-v2-smoke-20261209-02",
+      "result_available": false,
+      "status": "interrupted/incomplete diagnostic; preserved artifacts, unknown usage is not zero"
+    },
+    {
+      "directory": "output/historical-context-v2-smoke-20261209-03",
+      "result_available": false,
+      "status": "interrupted/incomplete diagnostic; preserved artifacts, unknown usage is not zero"
+    },
+    {
+      "directory": "output/historical-context-v2-smoke-20261209-04",
+      "result_available": true,
+      "real_model": true,
+      "task_role_llm_called": null,
+      "benchmark_executed": false,
+      "nodes": 0,
+      "relations": 0,
+      "injected_nodes": {},
+      "session_provider_tokens": null,
+      "session_failure_records": null
+    },
+    {
+      "directory": "output/historical-context-v2-smoke-20261209-05",
+      "result_available": true,
+      "real_model": true,
+      "task_role_llm_called": null,
+      "benchmark_executed": false,
+      "nodes": 4,
+      "relations": 3,
+      "injected_nodes": {},
+      "session_provider_tokens": null,
+      "session_failure_records": null
+    },
+    {
+      "directory": "output/historical-context-v2-smoke-20261209-06",
+      "result_available": true,
+      "real_model": true,
+      "task_role_llm_called": null,
+      "benchmark_executed": false,
+      "nodes": 1,
+      "relations": 0,
+      "injected_nodes": {},
+      "session_provider_tokens": null,
+      "session_failure_records": null
+    },
+    {
+      "directory": "output/historical-context-v2-smoke-20261209-07",
+      "result_available": true,
+      "real_model": true,
+      "task_role_llm_called": null,
+      "benchmark_executed": false,
+      "nodes": 1,
+      "relations": 0,
+      "injected_nodes": {},
+      "session_provider_tokens": null,
+      "session_failure_records": null
+    },
+    {
+      "directory": "output/historical-context-v2-smoke-20261209-08",
+      "result_available": true,
+      "real_model": true,
+      "task_role_llm_called": null,
+      "benchmark_executed": false,
+      "nodes": 1,
+      "relations": 0,
+      "injected_nodes": {},
+      "session_provider_tokens": 14955,
+      "session_failure_records": null
+    },
+    {
+      "directory": "output/historical-context-v2-smoke-20261209-09",
+      "result_available": true,
+      "real_model": true,
+      "task_role_llm_called": null,
+      "benchmark_executed": false,
+      "nodes": 1,
+      "relations": 0,
+      "injected_nodes": {},
+      "session_provider_tokens": 0,
+      "session_failure_records": null
+    },
+    {
+      "directory": "output/historical-context-v2-smoke-20261209-10",
+      "result_available": true,
+      "real_model": true,
+      "task_role_llm_called": false,
+      "benchmark_executed": false,
+      "nodes": 4,
+      "relations": 3,
+      "injected_nodes": {
+        "manager": [
+          "A001"
+        ]
+      },
+      "session_provider_tokens": 23650,
+      "session_failure_records": [],
+      "session": {
+        "role": "manager",
+        "retrieval_rounds": 2,
+        "graph_tool_calls": 4,
+        "retrieval_sufficiency": "sufficient",
+        "retrieval_stop_reason": "sufficient",
+        "historical_context_tokens": 386,
+        "injected_node_ids": [
+          "A001"
+        ],
+        "partial_sources": {
+          "executor:round_001:59169f83af8b659bf1d9e7314d48ec4ba5a01839988972784ed879320c2b37c3": {
+            "role": "executor",
+            "round_id": "round_001",
+            "raw_file": "raw/round_001/executor_output.md",
+            "trusted_audit": true,
+            "status": "partial",
+            "visible_report_lines": [
+              30,
+              34
+            ],
+            "attempts": 1,
+            "error": null
+          },
+          "auditor:round_001:3b383df81ea2b647dfcbad31deb9249204661eb0527c434f75dbe1bc9fc79b4c": {
+            "role": "auditor",
+            "round_id": "round_001",
+            "raw_file": "raw/round_001/auditor_report.md",
+            "trusted_audit": true,
+            "status": "partial",
+            "visible_report_lines": [
+              24,
+              24
+            ],
+            "attempts": 1,
+            "error": null
+          }
+        },
+        "missing_rounds": [
+          {
+            "role": "executor",
+            "round_id": "round_001"
+          },
+          {
+            "role": "auditor",
+            "round_id": "round_001"
+          }
+        ]
+      },
+      "generated_role_prompt_sha256": "c85f11fdd916835d5756a21c8d7099b0e809c73d03e652ce509401a84e703c65",
+      "injection_scope": "assembled_prompt_only; no task-role backend call",
+      "full_graph_retrieval_realized": false
+    },
+    {
+      "directory": "output/historical-context-v2-smoke-20261209-11",
+      "result_available": true,
+      "real_model": true,
+      "task_role_llm_called": false,
+      "benchmark_executed": false,
+      "nodes": 1,
+      "relations": 0,
+      "injected_nodes": {
+        "auditor": [
+          "E001"
+        ]
+      },
+      "session_provider_tokens": 39383,
+      "session_failure_records": [],
+      "session": {
+        "role": "auditor",
+        "retrieval_rounds": 3,
+        "graph_tool_calls": 8,
+        "retrieval_sufficiency": "unavailable",
+        "retrieval_stop_reason": "unavailable",
+        "historical_context_tokens": 382,
+        "injected_node_ids": [
+          "E001"
+        ],
+        "partial_sources": {
+          "executor:round_001:59169f83af8b659bf1d9e7314d48ec4ba5a01839988972784ed879320c2b37c3": {
+            "role": "executor",
+            "round_id": "round_001",
+            "raw_file": "raw/round_001/executor_output.md",
+            "trusted_audit": true,
+            "status": "partial",
+            "visible_report_lines": [
+              30,
+              34
+            ],
+            "attempts": 1,
+            "error": null
+          },
+          "auditor:round_001:3b383df81ea2b647dfcbad31deb9249204661eb0527c434f75dbe1bc9fc79b4c": {
+            "role": "auditor",
+            "round_id": "round_001",
+            "raw_file": "raw/round_001/auditor_report.md",
+            "trusted_audit": true,
+            "status": "partial",
+            "visible_report_lines": [
+              24,
+              24
+            ],
+            "attempts": 1,
+            "error": null
+          }
+        },
+        "missing_rounds": [
+          {
+            "role": "executor",
+            "round_id": "round_001"
+          },
+          {
+            "role": "auditor",
+            "round_id": "round_001"
+          }
+        ]
+      },
+      "generated_role_prompt_sha256": "5fddd7bb5a856f7e6f277039b39c41de8050293e673070116ff4cd3fa54306a3",
+      "injection_scope": "assembled_prompt_only; no task-role backend call",
+      "full_graph_retrieval_realized": false
+    }
+  ],
+  "remaining_empirical_validation": [
+    "No V2 A–F paired real benchmark scores, success-rate comparison or total task cost reduction claim",
+    "Real model construction used explicit partial line views; full raw preserved and sources remain partial",
+    "Real cross-role experience-chain effectiveness and real Utility Auditor attribution are not benchmark-validated",
+    "Default graph 30-second timeout may be too short for this host CLI; explicit overrides are recorded diagnostics, not optimized latency settings",
+    "Source hashes/line bindings prove traceability, not semantic entailment of generated claims",
+    "Only final serialized role text uses exact local tokenizer; hidden CLI system/tools need explicit safety margin"
+  ],
+  "cost_answers": {
+    "manager_history_token_reduction": null,
+    "auditor_history_token_reduction": null,
+    "executor_input_unchanged_in_regression": true,
+    "real_smoke_manager_retrieval_provider_tokens": 23650,
+    "real_smoke_auditor_retrieval_provider_tokens": 39383,
+    "real_smoke_retrieval_sum_tokens": 63033,
+    "whole_task_total_token_change": null,
+    "benchmark_success_rate_change": null,
+    "unknown_usage_kept_separate": true
+  },
+  "static_checks": {
+    "git_diff_check": true,
+    "bash_syntax": true,
+    "python_compileall": true
+  },
+  "raw_reports_deleted_or_rewritten": false,
+  "benchmark_scoring_or_rewards_modified": false
+}

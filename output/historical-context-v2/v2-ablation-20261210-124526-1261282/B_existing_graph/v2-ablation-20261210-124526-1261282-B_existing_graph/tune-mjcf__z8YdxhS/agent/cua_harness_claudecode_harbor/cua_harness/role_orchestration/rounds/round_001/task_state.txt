@@ -1,0 +1,5 @@
+当前任务状态:
+- 已完成: 无（还没有任何 verifier 证据）。
+- 未完成: 建立可复现的参考基线（`/app/model_ref.xml` 跑满 2 秒的仿真耗时 T_ref 与最终完整物理状态 S_ref，无 NaN/Inf）——待验证；产出并保存 `/app/model.xml`——待验证；`/app/model.xml` 仿真 2 秒耗时 ≤ 0.6·T_ref——待验证；`/app/model.xml` 的最终完整物理状态与 S_ref 在 atol=1e-5 内一致且无 NaN/Inf——待验证；通过 `/app/eval.py` 的正确性测试——待验证；`/app/model_ref.xml` 保持未改动——待验证。
+- 阻塞/风险: 尚无环境证据，无法确认 MuJoCo 版本、`/app/eval.py` 的计时与状态比对方式、以及模型自由度/接触/求解器结构，这些会直接影响“60% 耗时”与“同状态”两个约束的判定口径。
+- 不可信/不可复用: 无（暂无 task agent 自述）。

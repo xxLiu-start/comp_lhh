@@ -1,0 +1,11 @@
+当前任务状态:
+- 已完成:
+  - 只读勘察事实基线（round_001）：两输入文件各 800 行、request_id 无重复、每行恰好 `request_id`/`prompt_len`/`gen_len` 三字段且 prompt/gen 为 int 非 bool；b1 prompt 范围 32/2038/345423、gen 16/1021/122503，b2 prompt 36/677/140476、gen 16/1200/46597。
+  - cost_model 评估口径（round_001）：主入口 `plan_metrics(requests, plan)`，返回键 `cost,pad_tokens,real_tokens,latencies,pad_ratio,p95_latency_ms,sequential_timecost`；cost 含逐批 prefill/decode + 每唯一 shape `500·s²` compile + `1e7×批数`；pad_ratio=pad/real；p95 用 `ceil(0.95n)-1` 且每 shape 首批首请求 +1500ms；seq 按 batch_id 排序累加批内 max。
+  - baseline 结构（round_001）：逐请求 JSONL，含 `request_id/batch_id/shape{seq_align,heads_align,hidden_align}`，batch_id `b-%04d`，GRAN=64、MAX_SHAPES=8。
+  - 输入不可变基线（round_001）：两输入文件 sha256 已锁定，作为 C8 判据。
+- 未完成:
+  - 生成 `plan_b1.jsonl` 与 `plan_b2.jsonl` 并满足全部阈值（待验证，尚无 plan 产物）。
+  - C1 交付物存在、C2 覆盖唯一、C3 形状合法、C4 batch 内一致、C5 合并唯一形状 ≤8、C6 b1 阈值、C7 b2 阈值（均待验证，依赖 plan 生成）。
+- 阻塞/风险: 无已知阻塞；风险为在生成前未用粒度 64 复算确认 native 评估口径，或打包策略未同时压住批数/shape 数/pad_ratio 导致 C6/C7 不达标（待验证）。
+- 不可信/不可复用: 无（round_001 为 verifier 实测，可复用）。

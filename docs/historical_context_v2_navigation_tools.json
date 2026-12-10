@@ -1,0 +1,568 @@
+[
+  {
+    "name": "inspect_graph_overview",
+    "input_schema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "output_schema": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "graph_version": {
+              "type": "integer"
+            },
+            "root_type": {
+              "type": "string"
+            },
+            "node_counts": {
+              "type": "object"
+            },
+            "anchors": {
+              "type": "array"
+            }
+          },
+          "required": [
+            "graph_version",
+            "root_type",
+            "node_counts",
+            "anchors"
+          ]
+        },
+        {
+          "type": "object",
+          "required": [
+            "error"
+          ],
+          "properties": {
+            "error": {
+              "type": "string"
+            },
+            "evidence_available": {
+              "type": "boolean"
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "find_nodes_by_concept",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "concept": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 48
+        }
+      },
+      "required": [
+        "concept"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "nodes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "node_id",
+                  "node_type",
+                  "source",
+                  "metadata",
+                  "summary",
+                  "relation_path"
+                ],
+                "properties": {
+                  "node_id": {
+                    "type": "string"
+                  },
+                  "node_type": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "object"
+                  },
+                  "metadata": {
+                    "type": "object"
+                  },
+                  "summary": {
+                    "type": "string"
+                  },
+                  "search_description": {
+                    "type": "string"
+                  },
+                  "relation_path": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "required": [
+            "nodes"
+          ]
+        },
+        {
+          "type": "object",
+          "required": [
+            "error"
+          ],
+          "properties": {
+            "error": {
+              "type": "string"
+            },
+            "evidence_available": {
+              "type": "boolean"
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "inspect_node",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "node_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "node": {
+              "type": "object",
+              "required": [
+                "node_id",
+                "node_type",
+                "source",
+                "metadata",
+                "summary",
+                "relation_path"
+              ],
+              "properties": {
+                "node_id": {
+                  "type": "string"
+                },
+                "node_type": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "object"
+                },
+                "metadata": {
+                  "type": "object"
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "search_description": {
+                  "type": "string"
+                },
+                "relation_path": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          "required": [
+            "node"
+          ]
+        },
+        {
+          "type": "object",
+          "required": [
+            "error"
+          ],
+          "properties": {
+            "error": {
+              "type": "string"
+            },
+            "evidence_available": {
+              "type": "boolean"
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "inspect_neighbors",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "node_id": {
+          "type": "string"
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "incoming",
+            "outgoing",
+            "both"
+          ]
+        },
+        "relations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "about",
+              "applies_to",
+              "caused_by",
+              "contradicts",
+              "depends_on",
+              "diagnosed_by",
+              "identifies",
+              "related_to",
+              "repaired_by",
+              "revalidates",
+              "supersedes",
+              "supports",
+              "validated_by",
+              "verifies"
+            ]
+          }
+        }
+      },
+      "required": [
+        "node_id",
+        "direction"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "nodes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "node_id",
+                  "node_type",
+                  "source",
+                  "metadata",
+                  "summary",
+                  "relation_path"
+                ],
+                "properties": {
+                  "node_id": {
+                    "type": "string"
+                  },
+                  "node_type": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "object"
+                  },
+                  "metadata": {
+                    "type": "object"
+                  },
+                  "summary": {
+                    "type": "string"
+                  },
+                  "search_description": {
+                    "type": "string"
+                  },
+                  "relation_path": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "required": [
+            "nodes"
+          ]
+        },
+        {
+          "type": "object",
+          "required": [
+            "error"
+          ],
+          "properties": {
+            "error": {
+              "type": "string"
+            },
+            "evidence_available": {
+              "type": "boolean"
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "traverse_relation",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "node_id": {
+          "type": "string"
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "incoming",
+            "outgoing",
+            "both"
+          ]
+        },
+        "relation": {
+          "type": "string",
+          "enum": [
+            "about",
+            "applies_to",
+            "caused_by",
+            "contradicts",
+            "depends_on",
+            "diagnosed_by",
+            "identifies",
+            "related_to",
+            "repaired_by",
+            "revalidates",
+            "supersedes",
+            "supports",
+            "validated_by",
+            "verifies"
+          ]
+        },
+        "depth": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        }
+      },
+      "required": [
+        "node_id",
+        "direction",
+        "relation",
+        "depth"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "nodes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "node_id",
+                  "node_type",
+                  "source",
+                  "metadata",
+                  "summary",
+                  "relation_path"
+                ],
+                "properties": {
+                  "node_id": {
+                    "type": "string"
+                  },
+                  "node_type": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "object"
+                  },
+                  "metadata": {
+                    "type": "object"
+                  },
+                  "summary": {
+                    "type": "string"
+                  },
+                  "search_description": {
+                    "type": "string"
+                  },
+                  "relation_path": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "required": [
+            "nodes"
+          ]
+        },
+        {
+          "type": "object",
+          "required": [
+            "error"
+          ],
+          "properties": {
+            "error": {
+              "type": "string"
+            },
+            "evidence_available": {
+              "type": "boolean"
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "read_node_details",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "node_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "node_id": {
+              "type": "string"
+            },
+            "details": {
+              "type": "string"
+            },
+            "raw_refs": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            }
+          },
+          "required": [
+            "node_id",
+            "details",
+            "raw_refs"
+          ]
+        },
+        {
+          "type": "object",
+          "required": [
+            "error"
+          ],
+          "properties": {
+            "error": {
+              "type": "string"
+            },
+            "evidence_available": {
+              "type": "boolean"
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "read_raw_evidence",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "node_id": {
+          "type": "string"
+        },
+        "ref_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "read_level": {
+          "type": "string",
+          "enum": [
+            "raw",
+            "full_raw"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id",
+        "ref_index",
+        "read_level",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "node_id": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "raw_ref": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "node_id",
+            "text",
+            "raw_ref"
+          ]
+        },
+        {
+          "type": "object",
+          "required": [
+            "error"
+          ],
+          "properties": {
+            "error": {
+              "type": "string"
+            },
+            "evidence_available": {
+              "type": "boolean"
+            }
+          }
+        }
+      ]
+    }
+  }
+]

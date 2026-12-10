@@ -1,5 +1,7 @@
 # 开启历史图评估既有 21 道题
 
+当前默认图配置已升级为 V2（全局默认仍关闭，评估入口通过 on 显式开启）。V2 的六组消融、证据约束、主动工具检索、真实验证范围和限制见 [中文技术文档](../docs/historical_context_v2.md)。默认 30 秒图检索上限在本机宿主 CLI 烟测中可能不足；可用独立的 `--history-retrieval-timeout 900 --history-maintenance-timeout 180` 做诊断，不改变任务角色预算。这些数值是诊断上限，正式实验应统一配置并保存 fallback 记录。
+
 在当前仓库执行：
 
 ```bash
@@ -43,6 +45,9 @@ bash evaluation/run_historical_context_21.sh --task-concurrency 5 --print-config
 | `--graph-time-accounting exclude/wall` | 默认 exclude：图维护和检索不消耗整题超时预算；wall 恢复原墙钟预算；关闭图时始终使用原计时 |
 | `--history-config PATH` | 历史图参数；总开关由 on/off 决定 |
 | `--history-root PATH` | 宿主机图持久化根目录 |
+| `--history-retrieval-timeout SECONDS` | 覆盖图主动检索 session 与 Backend 时限，不改变原角色预算 |
+| `--history-maintenance-timeout SECONDS` | 覆盖图构建 Backend 时限，不改变原角色预算 |
+| `--history-tokenizer PATH`、`--history-context-window N` | 实际模型 tokenizer.json 和实际服务上下文窗口；默认从原模型/已验证 endpoint 获取 |
 | `--jobs-dir PATH`、`--job-name NAME` | 结果位置与批次名 |
 | `--auth-scheme none/bearer/x-api-key` | 沿用原入口认证方式，默认 none |
 | `--api-key-env NAME` | 使用指定环境变量的凭据，不把 Key 写进命令 |

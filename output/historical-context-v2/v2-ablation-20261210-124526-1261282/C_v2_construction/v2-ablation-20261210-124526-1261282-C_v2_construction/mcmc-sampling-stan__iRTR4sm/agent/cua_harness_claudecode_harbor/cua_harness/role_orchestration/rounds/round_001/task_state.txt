@@ -1,0 +1,12 @@
+当前任务状态:
+- 已完成: 无（尚无 verifier 证据）。
+- 未完成:
+  - 安装 RStan 2.32.7 及 Stan 依赖（待验证）。
+  - 确认 `/app/data.csv` 存在且含 `y`、`n` 列（待验证）。
+  - 编写 `/app/hierarchical_model.stan`（待验证）。
+  - 编写 `/app/analysis.R`（4 chains、100000 iters、seed=1）（待验证）。
+  - 运行采样并产出 `/app/posterior_alpha_mean.txt`、`/app/posterior_beta_mean.txt`（待验证）。
+- 阻塞/风险:
+  - RStan 2.32.7 依赖较旧的 R/Stan 工具链，安装可能耗时或失败（待验证）。
+  - 100000 iters × 4 chains 的采样耗时较长（待验证）。
+- 不可信/不可复用: 无（无 task agent 自述）。

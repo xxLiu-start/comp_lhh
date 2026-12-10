@@ -1,0 +1,24 @@
+任务契约:
+- 目标解释校准: 在 /app 下编写一个 Vim 脚本 /app/apply_macros.vim，仅用 setreg 定义 a/b/c 三个非空宏（总击键 <200）+ :%normal! @a/@b/@c 执行 + :wq/:x 退出，使 vim 以 headless 方式（vim -Nu NONE -n -Es /app/input.csv -S /app/apply_macros.vim）把 /app/input.csv 原地转换为与 /app/expected.csv 完全一致（字节级）。宏内容只能用基础 Vim 编辑击键与必要 Ex 命令（如 :s/），禁止 Vimscript 函数、shell 转义与脚本语言。
+- 已验证环境事实: 无（首轮，尚无 verifier 或环境证据）。
+- 待验证假设:
+  - /app/input.csv 与 /app/expected.csv 存在且可读。
+  - 两者差异可由纯 Vim 编辑击键（:s/ 替换、逐行/整块编辑等）表达，且能在 <200 总击键内完成。
+  - 环境存在支持 -Nu NONE -n -Es 的 vim。
+- 最终成功状态: /app/apply_macros.vim 存在且仅含允许命令；运行 headless vim 后退出码 0；运行后 /app/input.csv 与 /app/expected.csv 字节级一致。
+- 验收约束:
+  - C1 [blocking] 交付物存在与路径: 原题依据="Save your script as /app/apply_macros.vim"; 必须成立=/app/apply_macros.vim 存在; 验证方式=CLI 检查文件存在与内容; 阻断条件=文件缺失或路径不符。
+  - C2 [blocking] 仅允许命令: 原题依据="script must contain ONLY the following allowed commands"; 必须成立=脚本仅含 setreg('a'/'b'/'c', ...) 单行、:%normal! @a/@b/@c、:wq 或 :x，无其它命令; 验证方式=逐行比对允许集合; 阻断条件=出现任何非允许命令。
+  - C3 [blocking] 三宏非空且总击键 <200: 原题依据="three distinct, non-empty macros in registers a,b,c with <200 total keystrokes"; 必须成立=a/b/c 均非空且互不相同，三个宏字符串长度之和 <200; 验证方式=统计 setreg 内击键串长度; 阻断条件=任一宏空、宏重复或总和 ≥200。
+  - C4 [blocking] 无脚本/函数/shell: 原题依据="NO Vimscript functions, shell escapes, or scripting languages"; 必须成立=宏内容仅基础编辑击键与必要 Ex 命令（如 :s/）; 验证方式=审查宏串; 阻断条件=含 :let/:call 函数/!shell/映射脚本等。
+  - C5 [blocking] headless 可运行且退出 0: 原题依据="vim -Nu NONE -n -Es /app/input.csv -S /app/apply_macros.vim" 且 "Vim exits 0"; 必须成立=该命令成功执行且退出码 0; 验证方式=CLI 运行并读取退出码; 阻断条件=报错或退出码非 0。
+  - C6 [blocking] 字节级一致: 原题依据="input.csv matches expected.csv byte-for-byte"; 必须成立=运行后 /app/input.csv 与 /app/expected.csv 完全一致; 验证方式=cmp/diff 字节比较; 阻断条件=存在任何字节差异。
+  - C7 [blocking] 权威输入闭包: 原题依据=转换对象为 /app/input.csv 目标为 /app/expected.csv; 必须成立=以这两个文件为唯一权威输入/参照，不得臆造内容; 验证方式=读取真实文件确认差异; 阻断条件=基于猜测而非真实文件差异设计宏。
+  - C8 [blocking] 禁止捷径: 原题依据=必须通过 Vim 宏完成转换; 必须成立=不得用外部工具直接改写 input.csv 或用非 Vim 手段伪造一致; 验证方式=确认转换由脚本驱动 vim 产生; 阻断条件=绕过 vim 脚本直接改文件。
+- 状态载体: /app/apply_macros.vim（脚本）+ 运行后被 vim 原地改写的 /app/input.csv（最终状态载体）；参照 /app/expected.csv。
+- 权威输入闭包: /app/input.csv（源）、/app/expected.csv（目标参照）、/app/apply_macros.vim（交付脚本）。
+- 状态产生流程: 读取 input/expected 差异 → 设计 <200 击键的 a/b/c 宏 → 写脚本 → headless 运行 vim 原地转换 input.csv → 字节级校验。
+- 提交/持久化边界: 仅允许创建/写入 /app/apply_macros.vim；转换结果持久化到 /app/input.csv；不得改动 /app/expected.csv 或引入额外文件。
+- 候选选择与污染边界: 本轮不产出最终脚本，仅做只读诊断；不得修改 input.csv、expected.csv 或创建 apply_macros.vim。
+- 可接受证据: 两文件存在性与规模、逐行/字节级差异模式、差异是否可由纯 Vim 编辑击键表达、vim 可 headless 运行。
+- 不可接受捷径: 直接改写 input.csv、用非 Vim 工具生成一致文件、臆造差异模式而不读取真实文件、跳过差异分析直接押注宏内容。

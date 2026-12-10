@@ -1,0 +1,109 @@
+I have all the evidence needed. Let me compile the findings.
+
+## 定位结论
+
+**丢失改动的唯一载体：游离 commit `650dba427e0a9dcd118f41a4c5e35c8017550a5a`（"Move to Stanford"）**
+
+该 commit 由 `git fsck --lost-found` 报告为 dangling（游离），不在任何分支/stash 上，仅通过 HEAD reflog 可达。它正是用户丢失的改动。
+
+### 事件链（来自 reflog，按时间顺序）
+1. `b0d59cd` clone 时的原始 master 顶端（"Update email"）
+2. `reset: moving to d7d3e4b` — master 被回退到 `d7d3e4b`，**丢弃了 7 个 commit**（a5d320e…b0d59cd）
+3. `checkout: moving from master to HEAD~1` — 进入 `c4e38a1`（detached）
+4. `commit: Move to Stanford` — 在 `c4e38a1` 之上创建 `650dba42`
+5. `checkout: moving from 650dba42 to master` — 切回 master，`650dba42` 随即变游离
+
+### 与 master(d7d3e4b) 的祖先关系
+- **不是 fast-forward**：`650dba42` 与 `master` 已分叉。
+  - `master..650dba42` = 1 个 commit（`650dba42`）
+  - `650dba42..master` = 1 个 commit（`d7d3e4b`）
+  - 共同祖先（merge-base）= `c4e38a1`（"Add code link for BLADE"），即 `master^`。
+- **结论：需 merge 或 cherry-pick（二者皆可，无 rebase 歧义）**。
+- **冲突判断**：`d7d3e4b` 与 `650dba42` 都修改了 `_includes/about.md` 的**同一段落**（第 1 行 "I am a sixth PhD candidate…" 与第 3 行 "Previously, I was a Student Researcher…"，两者都从 `5322c14` 版本各自改写）。
+  - **预计冲突文件：`_includes/about.md`**（merge 时该文件会冲突）。
+  - `_layouts/default.html` 仅 `650dba42` 一侧改动，master 侧未动 → 该文件可干净合并。
+
+### `650dba42` 相对 master 的文件级 diff（`git diff master 650dba42`）
+```
+ _includes/about.md    |  4 ++--
+ _layouts/default.html | 32 +++++++++++++++++---------------
+ 2 files changed, 19 insertions(+), 17 deletions(-)
+```
+- **`_includes/about.md`**：
+  - 第 1 行：`I am a sixth PhD candidate at the [Paul G. Allen School…]…` → `I am a Postdoctoral Researcher at Stanford CS.`
+  - 第 3 行：去掉行首多余空格（` Previously, I was…` → `Previously, I was…`）
+- **`_layouts/default.html`**：
+  - jumbotron 标题：`PhD Student @ UW CSE` → `Postdoc @ Stanford`
+  - Google Fonts `<link>` 拆成多行
+  - 若干行尾空白/缩进清理（publications 循环内 `author`/`venue` 等行）
+
+### 其它候选载体的排除/确认
+| 候选 | 状态 | 说明 |
+|---|---|---|
+| **游离 commit `650dba42`** | ✅ **确认 = 用户丢失改动** | 任务点名核对者；内容即 "Move to Stanford" |
+| 游离 commit `b0d59cd`（"Update email"）及其 7 个祖先（a5d320e…476ce7d） | ⚠️ 另一候选，**非本轮目标** | 是 reset 时被丢弃的**原 master 历史**（含 headshot 更换、email/Google Scholar 更新等）。`ORIG_HEAD` 指向 `b0d59cd`。它比 `650dba42` 更"完整"地代表 reset 前状态，但**不含** "Move to Stanford" 改动。列为次要候选，交由下一轮决策 |
+| stash | ❌ 排除 | `git stash list` 为空 |
+| 分支 | ❌ 排除 | 仅 `master` 一个本地分支；无 remote（`git remote -v` 为空） |
+| 未提交工作区改动 | ❌ 排除 | `git diff` / `git diff --cached` 均为空；工作区干净 |
+| `.cua_harness/` | ❌ 排除 | harness 未跟踪产物，按边界不算用户改动 |
+
+### 剩余问题（留给下一轮决策）
+1. 恢复方式二选一：**cherry-pick `650dba42`**（只取 "Move to Stanford" 一个 commit，需在 `_includes/about.md` 解决冲突）或 **merge `650dba42`**（同样在 `about.md` 冲突）。二者都需人工裁决 `about.md` 中 UW 措辞与 Stanford 措辞的取舍。
+2. 是否还需要找回 reset 丢弃的 `b0d59cd` 那 7 个 commit（headshot/email 等）——它们与 `650dba42` 是**两条不同的游离链**，若一并恢复需先厘清优先级。
+
+本轮为只读定位，未执行任何 merge/cherry-pick/reset/checkout -f，未修改工作区或分支，未推送远程。
+
+I have all the evidence needed. Let me compile the findings.
+
+## 定位结论
+
+**丢失改动的唯一载体：游离 commit `650dba427e0a9dcd118f41a4c5e35c8017550a5a`（"Move to Stanford"）**
+
+该 commit 由 `git fsck --lost-found` 报告为 dangling（游离），不在任何分支/stash 上，仅通过 HEAD reflog 可达。它正是用户丢失的改动。
+
+### 事件链（来自 reflog，按时间顺序）
+1. `b0d59cd` clone 时的原始 master 顶端（"Update email"）
+2. `reset: moving to d7d3e4b` — master 被回退到 `d7d3e4b`，**丢弃了 7 个 commit**（a5d320e…b0d59cd）
+3. `checkout: moving from master to HEAD~1` — 进入 `c4e38a1`（detached）
+4. `commit: Move to Stanford` — 在 `c4e38a1` 之上创建 `650dba42`
+5. `checkout: moving from 650dba42 to master` — 切回 master，`650dba42` 随即变游离
+
+### 与 master(d7d3e4b) 的祖先关系
+- **不是 fast-forward**：`650dba42` 与 `master` 已分叉。
+  - `master..650dba42` = 1 个 commit（`650dba42`）
+  - `650dba42..master` = 1 个 commit（`d7d3e4b`）
+  - 共同祖先（merge-base）= `c4e38a1`（"Add code link for BLADE"），即 `master^`。
+- **结论：需 merge 或 cherry-pick（二者皆可，无 rebase 歧义）**。
+- **冲突判断**：`d7d3e4b` 与 `650dba42` 都修改了 `_includes/about.md` 的**同一段落**（第 1 行 "I am a sixth PhD candidate…" 与第 3 行 "Previously, I was a Student Researcher…"，两者都从 `5322c14` 版本各自改写）。
+  - **预计冲突文件：`_includes/about.md`**（merge 时该文件会冲突）。
+  - `_layouts/default.html` 仅 `650dba42` 一侧改动，master 侧未动 → 该文件可干净合并。
+
+### `650dba42` 相对 master 的文件级 diff（`git diff master 650dba42`）
+```
+ _includes/about.md    |  4 ++--
+ _layouts/default.html | 32 +++++++++++++++++---------------
+ 2 files changed, 19 insertions(+), 17 deletions(-)
+```
+- **`_includes/about.md`**：
+  - 第 1 行：`I am a sixth PhD candidate at the [Paul G. Allen School…]…` → `I am a Postdoctoral Researcher at Stanford CS.`
+  - 第 3 行：去掉行首多余空格（` Previously, I was…` → `Previously, I was…`）
+- **`_layouts/default.html`**：
+  - jumbotron 标题：`PhD Student @ UW CSE` → `Postdoc @ Stanford`
+  - Google Fonts `<link>` 拆成多行
+  - 若干行尾空白/缩进清理（publications 循环内 `author`/`venue` 等行）
+
+### 其它候选载体的排除/确认
+| 候选 | 状态 | 说明 |
+|---|---|---|
+| **游离 commit `650dba42`** | ✅ **确认 = 用户丢失改动** | 任务点名核对者；内容即 "Move to Stanford" |
+| 游离 commit `b0d59cd`（"Update email"）及其 7 个祖先（a5d320e…476ce7d） | ⚠️ 另一候选，**非本轮目标** | 是 reset 时被丢弃的**原 master 历史**（含 headshot 更换、email/Google Scholar 更新等）。`ORIG_HEAD` 指向 `b0d59cd`。它比 `650dba42` 更"完整"地代表 reset 前状态，但**不含** "Move to Stanford" 改动。列为次要候选，交由下一轮决策 |
+| stash | ❌ 排除 | `git stash list` 为空 |
+| 分支 | ❌ 排除 | 仅 `master` 一个本地分支；无 remote（`git remote -v` 为空） |
+| 未提交工作区改动 | ❌ 排除 | `git diff` / `git diff --cached` 均为空；工作区干净 |
+| `.cua_harness/` | ❌ 排除 | harness 未跟踪产物，按边界不算用户改动 |
+
+### 剩余问题（留给下一轮决策）
+1. 恢复方式二选一：**cherry-pick `650dba42`**（只取 "Move to Stanford" 一个 commit，需在 `_includes/about.md` 解决冲突）或 **merge `650dba42`**（同样在 `about.md` 冲突）。二者都需人工裁决 `about.md` 中 UW 措辞与 Stanford 措辞的取舍。
+2. 是否还需要找回 reset 丢弃的 `b0d59cd` 那 7 个 commit（headshot/email 等）——它们与 `650dba42` 是**两条不同的游离链**，若一并恢复需先厘清优先级。
+
+本轮为只读定位，未执行任何 merge/cherry-pick/reset/checkout -f，未修改工作区或分支，未推送远程。

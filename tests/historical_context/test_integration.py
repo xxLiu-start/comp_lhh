@@ -3,7 +3,7 @@
 Roles are deterministic, but the executor really writes a hash file and the
 Auditor independently recalculates it. Only optional graph LLM calls are mocked.
 """
-from dataclasses import replace
+from dataclasses import replace, asdict
 import hashlib
 import json
 from pathlib import Path
@@ -39,9 +39,11 @@ def report(text):
 class Role:
     def __init__(self, name, workspace):
         self.name, self.workspace, self.prompts, self.outputs = name, workspace, [], []
+        self.budgets=[]
 
     async def run_episode(self, prompt, env, budget, live_trajectory_path=None):
         self.prompts.append(prompt)
+        self.budgets.append(asdict(budget))
         i = len(self.prompts)
         if self.name == "manager":
             if i <= 2:
@@ -113,11 +115,11 @@ def no_remote(monkeypatch):
         monkeypatch.setattr(manager, name, noop)
 
 
-async def scenario(tmp_path, monkeypatch, *, enabled=True, fail=None, roles=None, resume=False, graph=None):
+async def scenario(tmp_path, monkeypatch, *, enabled=True, fail=None, roles=None, resume=False, graph=None, graph_llm=None, auditor_chars=24000):
     workspace = tmp_path / "workspace"
-    options = HistoricalContextConfig(enabled=enabled, root=str(tmp_path / "history"), manager_budget="auto", auditor_budget="auto", **(roles or {}))
-    config = HarnessConfig(max_total_episodes=3, workspace_path=str(workspace), harness_dir=str(tmp_path / "harness"), log_dir=str(tmp_path / "logs"), historical_context=options, benchmark_name="hash_fixture", benchmark_task_id="sha256-concat", run_id="run-001")
-    llm = GraphLLM(fail)
+    options = HistoricalContextConfig(**dict(enabled=enabled, root=str(tmp_path / "history"), manager_budget="auto", auditor_budget="auto", **(roles or {})))
+    config = HarnessConfig(max_total_episodes=3, workspace_path=str(workspace), harness_dir=str(tmp_path / "harness"), log_dir=str(tmp_path / "logs"), historical_context=options, benchmark_name="hash_fixture", benchmark_task_id="sha256-concat", run_id="run-001",auditor_output_chars=auditor_chars)
+    llm = graph_llm or GraphLLM(fail)
     graph = graph or (HistoricalContextGraph(config=options, benchmark="hash_fixture", task_id="sha256-concat", run_id="run-001", llm=llm) if enabled else None)
     if graph is not None:
         class GraphAgent:
@@ -142,6 +144,74 @@ def mandatory_auditor(prompt):
     end = prompt.index("Acceptance-constraint", start)
     # Optional graph injection comes after the complete original prompt.
     return prompt[:start], prompt[end:].split("\n\n<selected_historical_context>")[0]
+
+
+class ActiveHashLLM:
+    """Deterministic JSON model for the real three-role hash loop."""
+    def __init__(self): self.calls=[]
+    async def __call__(self,purpose,payload):
+        self.calls.append((purpose,payload))
+        if purpose=='maintain_graph':
+            from lh_harness.historical_context.evidence_validator import EXPERIENCE_FIELDS
+            kind='audit_context' if payload['role']=='auditor' else 'execution_context'
+            fragments=[]
+            for line in payload['report_lines']:
+                text=line['text']
+                if not text or text.startswith(('Status:','Integrity:','Contract audit:')): continue
+                experience={k:[] if t is list else '' for k,t in EXPERIENCE_FIELDS[kind].items()}
+                field='verified_claims' if kind=='audit_context' else 'action'
+                experience[field]=[text]
+                fragments.append(dict(key='line'+str(line['line']),node_type=kind,title=text.split('.')[0],summary='Historical experience: '+text.split('.')[0]+'.',
+                    search_description='SHA256 hash bytes verification',operational_insight='',experience=experience,
+                    evidence=[dict(start_line=line['line'],end_line=line['line'],quote=text)],
+                    fact_bindings=[dict(field='summary',evidence_indexes=[0]),dict(field='experience.'+field,evidence_indexes=[0])],anchors=['SHA256'],
+                    reliability='verified' if kind=='audit_context' else 'claimed',independent_evidence=text if kind=='audit_context' else ''))
+            relations=[]
+            if payload['role']=='auditor' and payload['round_id']=='round_002':
+                relations=[dict(source=fragments[0]['key'],target='E005',relation='verifies',reason='Independent recomputation matches',evidence_quote=fragments[0]['independent_evidence'],confidence=.95,validity='active')]
+            return {'fragments':fragments,'relations':relations}
+        if purpose=='retrieval_plan':
+            return {'goal':'SHA256 history','role':payload['role'],'stop':payload['round_id']=='round_001'}
+        if purpose=='navigate_graph': return {'tool_calls':[{'name':'find_nodes_by_concept','arguments':{'concept':'SHA256'}}]}
+        if purpose=='assess_evidence': return {'sufficiency':'sufficient','supported_findings':['Relevant hash evidence']}
+        if purpose=='select_active_context':
+            candidates=payload['candidates']
+            if not candidates: return {'selected_nodes':[]}
+            node=next((n for n in reversed(candidates) if n['node_id']=='E003'),candidates[-1])
+            return {'selected_nodes':[dict(node_id=node['node_id'],priority='Useful',read_level='summary',relevance_reason='Related hash action',evidence_reason='Archived source',applicability='Same hash composition',reliability=node['metadata']['reliability'])]}
+        if purpose=='compact_active_context': return {'selected_nodes':[]}
+        raise AssertionError(purpose)
+
+
+@pytest.mark.asyncio
+async def test_v2_actual_three_role_loop_injects_nodes_and_keeps_executor_bytes(tmp_path,monkeypatch,no_remote):
+    off,baseline,_,_=await scenario(tmp_path/'off',monkeypatch,enabled=False)
+    on,agents,graph,llm=await scenario(tmp_path/'v2',monkeypatch,roles={'version':'v2'},graph_llm=ActiveHashLLM())
+    assert off['completion_satisfied'] and on['completion_satisfied']
+    assert graph.store.snapshot()['nodes']
+    assert any(e['relation']=='verifies' for e in graph.store.snapshot()['edges'])
+    assert '<selected_historical_context>' in agents['manager'].prompts[2]
+    assert '<selected_historical_context>' in agents['auditor'].prompts[1]
+    assert 'E003' in agents['auditor'].prompts[1]
+    for before,after in zip(baseline['executor'].prompts,agents['executor'].prompts):
+        assert before.replace(str(tmp_path/'off'),'ROOT')==after.replace(str(tmp_path/'v2'),'ROOT')
+    for before,after in zip(baseline['manager'].prompts,agents['manager'].prompts):
+        assert mandatory_manager(before)==mandatory_manager(after)
+    assert any(p=='navigate_graph' for p,_ in llm.calls)
+    assert not any(r['kind']=='retrieval_failure' for r in graph.metrics.records)
+    for role in ('manager','executor','auditor'):
+        assert baseline[role].budgets==agents[role].budgets
+
+
+@pytest.mark.asyncio
+async def test_main_loop_long_report_cap_and_exact_fallback_prompt(tmp_path,monkeypatch,no_remote):
+    off,baseline,_,_=await scenario(tmp_path/'off',monkeypatch,enabled=False,auditor_chars=100)
+    on,agents,graph,_=await scenario(tmp_path/'on',monkeypatch,fail='generate_query',auditor_chars=100)
+    assert off['completion_satisfied'] and on['completion_satisfied']
+    for before,after in zip(baseline['auditor'].prompts,agents['auditor'].prompts):
+        assert before.replace(str(tmp_path/'off'),'ROOT')==after.replace(str(tmp_path/'on'),'ROOT')
+        assert '[truncated' in after
+    assert any(r['kind']=='prompt_equivalence' and r['role']=='auditor' and r['exact_original_prompt'] for r in graph.metrics.records)
 
 
 @pytest.mark.asyncio

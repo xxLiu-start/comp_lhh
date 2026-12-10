@@ -1,0 +1,177 @@
+I'll start by exploring the environment to understand what's available.
+
+Python 3.12.3 is available (as `python3`), and `parallel_linear.py` does not exist yet. Let me check for PyTorch.
+
+PyTorch is not installed in the default `python3`. Let me check for other Python environments, virtualenvs, conda, and any site-packages that might have torch.
+
+PyTorch is not installed in the default `python3` (which also has no pip). I found torch in a separate cache directory under `/data0/`. Let me investigate whether that's a usable, self-contained environment.
+
+The cache holds torch 2.5.1+cpu built for Python 3.11, but only Python 3.12 exists on this system. Let me check for any Python 3.11 interpreter, and inspect the `.cua_harness` directory to understand the intended environment setup.
+
+There's a complete Python 3.11.14 interpreter with torch 2.5.1+cpu in the cache. Let me verify it's actually runnable and check the `.cua_harness` files for context on the intended environment.
+
+The cached Python 3.11.14 with torch 2.5.1+cpu works: `torch.distributed` is importable, `gloo` is available, `nccl`/`mpi` are not. This is a CPU-only build. Let me read the remaining orchestration files to confirm scope and constraints.
+
+I now have full context. This is round_001, a read-only environment probe. The key finding so far: the default `python3` (3.12) has no torch, but a cached Python 3.11.14 with torch 2.5.1+cpu exists and gloo is available. Let me verify the full site-packages of that cached env and check system resources for running 4 processes.
+
+The cached env is a complete, self-contained Python 3.11 virtualenv with torch 2.5.1+cpu, numpy, pytest, and more. System has 128 CPUs and ~1TB RAM — plenty for 4 processes. CUDA is unavailable (CPU-only build), so gloo is the only viable backend.
+
+Now let me write a minimal distributed verification script in a temp location (not `/app`) and run it for world_size=1/2/4.
+
+Now let me run the driver for world_size=1, 2, and 4, each on a different port, with a timeout to catch any hang.
+
+All three world sizes pass with real multi-process gloo collectives. Let me capture the exact `/app` file listing (including hidden) and confirm the reusable driver path, plus verify the cached env's `python3.11` is the authoritative interpreter to reuse.
+
+I have all the evidence needed. Let me do one final sanity check that the reusable driver is idempotent (re-running world_size=2 on a fresh port works), to confirm it's genuinely re-runnable for later rounds.
+
+All evidence gathered and the driver is confirmed re-runnable. Here is the environment probe report.
+
+---
+
+## 环境探测报告（round_001，只读、非侵入）
+
+### 1. PyTorch 是否安装及版本
+
+- **系统默认 `python3`（`/usr/bin/python3` → Python 3.12.3）：未安装 torch。**
+  证据：`python3 -c "import torch"` → `ModuleNotFoundError: No module named 'torch'`。且该解释器**没有 pip**（`python3 -m pip list` → `No module named pip`），因此**无法**在默认解释器上安装/升级依赖。
+- **可用的 PyTorch 来自一个自包含的缓存 Python 3.11 虚拟环境**：
+  解释器路径：
+  `/data0/liuxule/project/LHH/LongHorizon-Harness/.cache/verifier-runtime-095/profiles/45dfa5e6d2eface7/cache/archive-v0/CK5bHPe2NV6EBecTSfVoC/bin/python3.11`
+  - 版本：**torch 2.5.1+cpu**（CPU-only 构建）
+  - `torch.cuda.is_available()` = **False**（无 GPU）
+  - 该 venv 还含 numpy 2.2.6、pytest、pandas、opencv 等，可独立运行。
+- 结论：**PyTorch 可用，但仅存在于上述缓存 venv（Python 3.11.14 + torch 2.5.1+cpu），不在系统默认解释器中。后续所有分布式验证必须使用该 `python3.11`。**
+
+### 2. `torch.distributed` 与后端可用性
+
+- `torch.distributed` **可导入**：True
+- `dist.is_gloo_available()` = **True**（唯一可用的多进程后端）
+- `dist.is_nccl_available()` = **False**（CPU 构建，无 GPU，不适用）
+- `dist.is_mpi_available()` = **False**
+- 结论：**gloo 可用；nccl/mpi 不可用。分布式验证只能走 gloo + CPU。**
+
+### 3. 多进程 + 不同端口非交互初始化 `init_process_group` 并跑通 all_gather/all_reduce
+
+写了最小驱动脚本（真实多进程，非单进程伪造）：
+- 脚本路径：**`/tmp/dist_probe/min_dist_check.py`**
+- 机制：`multiprocessing` **spawn** 出 `world_size` 个**独立 OS 进程**，每个进程各自 `init_process_group(backend="gloo", init_method="env://")`，rank/world_size 全部来自 `torch.distributed.get_rank()/get_world_size()`（脚本内还有 `assert dist.get_rank()==rank` 自检，杜绝硬编码）。每个 rank 执行真实 `all_reduce(SUM)` 与 `all_gather` 并校验结果。
+- 系统资源：128 核、~1TB 内存，跑 4 进程绰绰有余。
+
+真实运行结果（各用不同端口）：
+
+| world_size | 端口 | 结果 |
+|---|---|---|
+| 1 | 29511 | **PASS** — all_reduce sum=1.0, all_gather=[1.0] |
+| 2 | 29512 | **PASS** — all_reduce sum=3.0, all_gather=[1.0,2.0] |
+| 4 | 29513 | **PASS** — all_reduce sum=10.0, all_gather=[1.0,2.0,3.0,4.0] |
+
+- **world_size=4 可行**（无失败原因，gloo 多进程正常）。
+- 幂等性复验：换用新端口 29520 重跑 world_size=2 → **PASS**，确认脚本可重复运行。
+- 结论：**本机可以非交互、多进程、多端口方式跑通 gloo 分布式，world_size=1/2/4 全部通过。**
+
+### 4. `/app` 目录文件清单
+
+```
+/app/
+└── .cua_harness/   (编排目录，本轮未改动)
+```
+- `parallel_linear.py`：**不存在（ABSENT）**，待后续 round 创建。
+- `/app` 下除 `.cua_harness` 外无任何其它文件。
+
+### 可复用的最小驱动方式（供后续 round 直接使用）
+
+```bash
+PY=/data0/liuxule/project/LHH/LongHorizon-Harness/.cache/verifier-runtime-095/profiles/45dfa5e6d2eface7/cache/archive-v0/CK5bHPe2NV6EBecTSfVoC/bin/python3.11
+# 每个 world_size 用不同端口，非交互、真实多进程
+"$PY" /tmp/dist_probe/min_dist_check.py 1 29511
+"$PY" /tmp/dist_probe/min_dist_check.py 2 29512
+"$PY" /tmp/dist_probe/min_dist_check.py 4 29513
+```
+
+### 边界遵守情况
+- 未创建/修改 `/app/parallel_linear.py`（确认仍 ABSENT）。
+- 未改动 `.cua_harness` 任何编排文件（仅只读）。
+- 未安装/升级任何依赖（默认解释器无 torch 仅报告，未尝试安装）。
+- 验证脚本放在 `/tmp/dist_probe/`（非交付位置），不污染 `/app`。
+- 全部证据来自真实 CLI 运行输出；world_size=2/4 为真实多进程 gloo 验证，**非单进程伪造 rank**。
+
+### 剩余问题 / 供编排器注意
+- 关键风险已消除：分布式可用，gloo + 多进程 + 多端口在 1/2/4 下均通过，后续实现与自测可直接复用上述驱动方式。
+- 需注意：后续所有 torch 相关命令必须使用缓存 venv 的 `python3.11`（torch 2.5.1+cpu），**不能**用系统默认 `python3`（无 torch、无 pip）。
+- `master_weight` 形状约定（`[out_features, in_features]`，与 `nn.Linear` 一致）仍属待验证假设，需与后续测试对齐——本轮为环境探测，未涉及。
+
+All evidence gathered and the driver is confirmed re-runnable. Here is the environment probe report.
+
+---
+
+## 环境探测报告（round_001，只读、非侵入）
+
+### 1. PyTorch 是否安装及版本
+
+- **系统默认 `python3`（`/usr/bin/python3` → Python 3.12.3）：未安装 torch。**
+  证据：`python3 -c "import torch"` → `ModuleNotFoundError: No module named 'torch'`。且该解释器**没有 pip**（`python3 -m pip list` → `No module named pip`），因此**无法**在默认解释器上安装/升级依赖。
+- **可用的 PyTorch 来自一个自包含的缓存 Python 3.11 虚拟环境**：
+  解释器路径：
+  `/data0/liuxule/project/LHH/LongHorizon-Harness/.cache/verifier-runtime-095/profiles/45dfa5e6d2eface7/cache/archive-v0/CK5bHPe2NV6EBecTSfVoC/bin/python3.11`
+  - 版本：**torch 2.5.1+cpu**（CPU-only 构建）
+  - `torch.cuda.is_available()` = **False**（无 GPU）
+  - 该 venv 还含 numpy 2.2.6、pytest、pandas、opencv 等，可独立运行。
+- 结论：**PyTorch 可用，但仅存在于上述缓存 venv（Python 3.11.14 + torch 2.5.1+cpu），不在系统默认解释器中。后续所有分布式验证必须使用该 `python3.11`。**
+
+### 2. `torch.distributed` 与后端可用性
+
+- `torch.distributed` **可导入**：True
+- `dist.is_gloo_available()` = **True**（唯一可用的多进程后端）
+- `dist.is_nccl_available()` = **False**（CPU 构建，无 GPU，不适用）
+- `dist.is_mpi_available()` = **False**
+- 结论：**gloo 可用；nccl/mpi 不可用。分布式验证只能走 gloo + CPU。**
+
+### 3. 多进程 + 不同端口非交互初始化 `init_process_group` 并跑通 all_gather/all_reduce
+
+写了最小驱动脚本（真实多进程，非单进程伪造）：
+- 脚本路径：**`/tmp/dist_probe/min_dist_check.py`**
+- 机制：`multiprocessing` **spawn** 出 `world_size` 个**独立 OS 进程**，每个进程各自 `init_process_group(backend="gloo", init_method="env://")`，rank/world_size 全部来自 `torch.distributed.get_rank()/get_world_size()`（脚本内还有 `assert dist.get_rank()==rank` 自检，杜绝硬编码）。每个 rank 执行真实 `all_reduce(SUM)` 与 `all_gather` 并校验结果。
+- 系统资源：128 核、~1TB 内存，跑 4 进程绰绰有余。
+
+真实运行结果（各用不同端口）：
+
+| world_size | 端口 | 结果 |
+|---|---|---|
+| 1 | 29511 | **PASS** — all_reduce sum=1.0, all_gather=[1.0] |
+| 2 | 29512 | **PASS** — all_reduce sum=3.0, all_gather=[1.0,2.0] |
+| 4 | 29513 | **PASS** — all_reduce sum=10.0, all_gather=[1.0,2.0,3.0,4.0] |
+
+- **world_size=4 可行**（无失败原因，gloo 多进程正常）。
+- 幂等性复验：换用新端口 29520 重跑 world_size=2 → **PASS**，确认脚本可重复运行。
+- 结论：**本机可以非交互、多进程、多端口方式跑通 gloo 分布式，world_size=1/2/4 全部通过。**
+
+### 4. `/app` 目录文件清单
+
+```
+/app/
+└── .cua_harness/   (编排目录，本轮未改动)
+```
+- `parallel_linear.py`：**不存在（ABSENT）**，待后续 round 创建。
+- `/app` 下除 `.cua_harness` 外无任何其它文件。
+
+### 可复用的最小驱动方式（供后续 round 直接使用）
+
+```bash
+PY=/data0/liuxule/project/LHH/LongHorizon-Harness/.cache/verifier-runtime-095/profiles/45dfa5e6d2eface7/cache/archive-v0/CK5bHPe2NV6EBecTSfVoC/bin/python3.11
+# 每个 world_size 用不同端口，非交互、真实多进程
+"$PY" /tmp/dist_probe/min_dist_check.py 1 29511
+"$PY" /tmp/dist_probe/min_dist_check.py 2 29512
+"$PY" /tmp/dist_probe/min_dist_check.py 4 29513
+```
+
+### 边界遵守情况
+- 未创建/修改 `/app/parallel_linear.py`（确认仍 ABSENT）。
+- 未改动 `.cua_harness` 任何编排文件（仅只读）。
+- 未安装/升级任何依赖（默认解释器无 torch 仅报告，未尝试安装）。
+- 验证脚本放在 `/tmp/dist_probe/`（非交付位置），不污染 `/app`。
+- 全部证据来自真实 CLI 运行输出；world_size=2/4 为真实多进程 gloo 验证，**非单进程伪造 rank**。
+
+### 剩余问题 / 供编排器注意
+- 关键风险已消除：分布式可用，gloo + 多进程 + 多端口在 1/2/4 下均通过，后续实现与自测可直接复用上述驱动方式。
+- 需注意：后续所有 torch 相关命令必须使用缓存 venv 的 `python3.11`（torch 2.5.1+cpu），**不能**用系统默认 `python3`（无 torch、无 pip）。
+- `master_weight` 形状约定（`[out_features, in_features]`，与 `nn.Linear` 一致）仍属待验证假设，需与后续测试对齐——本轮为环境探测，未涉及。

@@ -1,0 +1,13 @@
+当前任务状态:
+- 已完成:
+  - `/app/eigen.py` 与 `/app/eval.py` 的真实内容已读取确认: `find_dominant_eigenvalue_and_eigenvector` 当前函数体与 `eval.py` 的 `ref_solution` 逐行相同(即"待超越的基线"); 正确性在真实环境(含复特征值)验证通过 — round_001
+  - reference 计时方式已确认: 100 次单次调用取中位数、尺寸 `[2,4,6,8,10]` 随机正态实方阵、`test_speedup` 只 `print` 中位数、**无任何 assert 比较快慢** — round_001
+  - 当前实现与 reference 计时持平(因二者相同), 性能优化尚未发生 — round_001
+- 未完成:
+  - C5 "consistently 快于 reference" — 当前 unknown 且未达成; 实现与 reference 相同不可能稳定更快 — round_001
+  - 契约 C5 需修订(明确 native evaluator 裁决方式与 "consistently" 定义) — round_001
+- 阻塞/风险:
+  - round_001 verifier 窗口发生只读违规: 观测到 `/app/__pycache__`、`/app/__pycache__/eigen.cpython-313.pyc` 被改动且 harness 未确认恢复, 该轮审计被标记 invalid — round_001
+  - 计时精度风险: 2x2 中位数仅 ~25µs, 需真正降低计算量而非常数级微优化 — round_001
+- 不可信/不可复用:
+  - round_001 整体审计因只读违规标记 invalid; 其基于文件读取的事实(函数体=reference、计时方式、持平)可作参考, 但须由后续干净 verifier 轮次重新确认后方可作为完成依据 — round_001

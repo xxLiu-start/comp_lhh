@@ -36,7 +36,7 @@ def atomic_json(path: Path, value: Any) -> None:
 
 def read_text(path: Path) -> str:
     fd = _open_nofollow(path)
-    with os.fdopen(fd, "r", encoding="utf-8") as stream:
+    with os.fdopen(fd, "r", encoding="utf-8",newline="") as stream:
         info = os.fstat(stream.fileno())
         if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
             raise ValueError("archive must be a private regular file")
@@ -104,7 +104,7 @@ class RawArchive:
         return asdict(RawReference(raw_file, fragment_file, f"{node_id}_source", start, end, digest(fragment), digest(raw)))
 
     def resolve(self, ref: dict, level: str = "raw") -> str:
-        if not re.fullmatch(r"raw/round_\d{3,}/[a-z_]+\.(md|jsonl)", ref["raw_file"]) or not re.fullmatch(r"fragments/[AET]\d{3,}\.[0-9a-f]{16}\.md", ref["fragment_file"]):
+        if not re.fullmatch(r"raw/round_\d{3,}/[a-z_]+\.(md|jsonl)", ref["raw_file"]) or not re.fullmatch(r"fragments/[AETPRV]\d{3,}\.[0-9a-f]{16}\.md", ref["fragment_file"]):
             raise ValueError("unsafe archive reference")
         raw = read_text(scoped_path(self.root, ref["raw_file"]))
         if digest(raw) != ref["raw_hash"]:
@@ -159,12 +159,14 @@ class FileStore:
         path = self.graph / "snapshot.json"
         if path.exists():
             try:
-                return json.loads(read_text(path))
+                state = json.loads(read_text(path))
+                state.setdefault("sources", {})
+                return state
             except json.JSONDecodeError:
                 pass
         # Recover from the requested node/edge files if the extra atomic
         # snapshot is lost. Never turn an existing graph into an empty graph.
-        state = {"revision": 0, "nodes": {}, "edges": [], "versions": {}, "history": [], "processed": []}
+        state = {"revision": 0, "nodes": {}, "edges": [], "versions": {}, "history": [], "processed": [], "sources": {}}
         for directory in ("nodes", "anchors"):
             for node_path in sorted((self.graph / directory).glob("*.json")):
                 node = ContextNode(**json.loads(read_text(node_path)))
@@ -173,6 +175,9 @@ class FileStore:
                     raise ValueError("invalid recovered node identity")
                 for ref in node.raw_refs:
                     self.archive.resolve(ref)
+                if node.metadata.get('schema_version')==2 and node.node_type!='semantic_anchor':
+                    from .evidence_validator import validate_node_evidence
+                    validate_node_evidence(self.archive,node)
                 state["nodes"][node.node_id] = node.to_dict()
         for version_path in sorted((self.graph / "versions").glob("*.json")):
             node = ContextNode(**json.loads(read_text(version_path)))
@@ -187,6 +192,7 @@ class FileStore:
         for edge in state["edges"]:
             ContextEdge(**edge).validate(state["nodes"])
         for entry in state["history"]:
+            state["sources"].update(entry.get("source_updates", {}))
             state["revision"] = max(state["revision"], entry["revision"])
             processed = entry.get("processed", "")
             for key in ([processed] if isinstance(processed, str) else processed):
@@ -200,7 +206,7 @@ class FileStore:
         with self.lock():
             return self._load()
 
-    def commit(self, nodes: list[dict], edges: list[dict], *, processed: str | list[str] = "", expected_revision: int | None = None) -> None:
+    def commit(self, nodes: list[dict], edges: list[dict], *, processed: str | list[str] = "", expected_revision: int | None = None, source_updates: dict | None = None,strict_edges:bool=False) -> None:
         with self.lock():
             state = self._load()
             if expected_revision is not None and expected_revision != state["revision"]:
@@ -222,12 +228,15 @@ class FileStore:
                     state["versions"][f'{node.node_id}.v{old["version"]}'] = old
                 elif node.version != 1:
                     raise ValueError("new nodes start at version 1")
+                if node.metadata.get("schema_version") == 2 and node.node_type != "semantic_anchor":
+                    from .evidence_validator import validate_node_evidence
+                    validate_node_evidence(self.archive, node)
                 for ref in node.raw_refs:
                     fragment = self.archive.resolve(ref)
-                    if node.content["summary"] not in fragment:
+                    if node.metadata.get("schema_version") != 2 and node.content["summary"] not in fragment:
                         raise ValueError("summary must be an extractive source span")
                     proof = node.content.get("details", {}).get("independent_evidence")
-                    if proof and (node.node_type != "audit_context" or proof not in fragment):
+                    if proof and node.metadata.get("schema_version") != 2 and (node.node_type != "audit_context" or proof not in fragment):
                         raise ValueError("independent evidence must be an audit source span")
                 state["nodes"][node.node_id] = node.to_dict()
             all_nodes = state["nodes"]
@@ -242,20 +251,27 @@ class FileStore:
                 for ref in edge.evidence_refs:
                     self.archive.resolve(ref)
                 key = edge.source, edge.target, edge.relation
+                if strict_edges and key in existing:
+                    previous=next(e for e in state['edges'] if (e['source'],e['target'],e['relation'])==key)
+                    if ContextEdge(**previous).to_dict()!=edge.to_dict():
+                        raise ValueError('conflicting existing relation; preserve it and use a new evidenced audit node with revalidates/supersedes/contradicts')
                 if key not in existing:
                     state["edges"].append(edge.to_dict())
                     existing.add(key)
             # Verification requires a directed auditor edge and explicit independent evidence.
             for node in nodes:
-                if node["node_type"] == "execution_context" and node["metadata"]["reliability"] == "verified":
+                if (node["node_type"] == "execution_context" or node["source"]["role"] == "executor") and node["metadata"]["reliability"] == "verified":
                     proofs = [e for e in state["edges"] if e["target"] == node["node_id"] and e["relation"] in {"verifies", "revalidates"}]
-                    if not any(all_nodes[e["source"]]["node_type"] == "audit_context" and all_nodes[e["source"]]["metadata"]["reliability"] == "verified" and all_nodes[e["source"]]["content"].get("details", {}).get("independent_evidence") for e in proofs):
+                    validations = [e for e in state['edges'] if e['source'] == node['node_id'] and e['relation'] == 'validated_by' and e.get('validity', 'active') == 'active']
+                    independent = any(all_nodes[e['target']]['source']['role'] == 'auditor' and all_nodes[e['target']]['metadata']['reliability'] == 'verified' and all_nodes[e['target']]['content'].get('details', {}).get('independent_evidence') for e in validations)
+                    if not independent and not any(e.get('validity', 'active') == 'active' and all_nodes[e["source"]]["node_type"] == "audit_context" and all_nodes[e["source"]]["metadata"]["reliability"] == "verified" and all_nodes[e["source"]]["content"].get("details", {}).get("independent_evidence") for e in proofs):
                         raise ValueError("executor claim has no independent audit evidence")
             state["revision"] += 1
+            state["sources"].update(source_updates or {})
             for report_key in ([processed] if isinstance(processed, str) else processed):
                 if report_key and report_key not in state["processed"]:
                     state["processed"].append(report_key)
-            state["history"].append({"revision": state["revision"], "nodes": [n["node_id"] for n in nodes], "edges": edges, "processed": processed})
+            state["history"].append({"revision": state["revision"], "nodes": [n["node_id"] for n in nodes], "edges": edges, "processed": processed, "source_updates": source_updates or {}})
             # No writes to canonical state occur until every operation validates.
             atomic_json(self.graph / "snapshot.json", state)
             self._materialize(state)
@@ -268,7 +284,7 @@ class FileStore:
             directory = "anchors" if node["node_type"] == "semantic_anchor" else "nodes"
             atomic_json(self.graph / directory / f"{key}.json", node)
             if directory == "anchors":
-                semantic[key] = {"title": node["content"]["title"], "search_description": node["content"]["search_description"], "aliases": node["content"].get("aliases", []), "task_tags": node["metadata"].get("task_tags", [])}
+                semantic[key] = {"title": node["content"]["title"], "search_description": node["content"]["search_description"], "aliases": node["content"].get("aliases", []), "task_tags": node["metadata"].get("task_tags", []), 'associated_node_ids':[n['node_id'] for n in state['nodes'].values() if key in n['anchors']]}
         for key, node in state["versions"].items():
             atomic_json(self.graph / "versions" / f"{key}.json", node)
         for index, edge in enumerate(state["edges"]):
@@ -278,7 +294,7 @@ class FileStore:
             atomic_json(self.graph / f"{name}.json", value)
         for name, records in (("edges", state["edges"]), ("graph_history", state["history"])):
             _atomic_bytes_write(self.graph / f"{name}.jsonl", "".join(json.dumps(item, ensure_ascii=False) + "\n" for item in records).encode())
-        atomic_json(self.graph / "manifest.json", {"schema_version": 1, "revision": state["revision"], "nodes": len(state["nodes"]), "edges": len(state["edges"])})
+        atomic_json(self.graph / "manifest.json", {"schema_version": 2 if any(n['metadata'].get('schema_version') == 2 for n in state['nodes'].values()) else 1, "revision": state["revision"], "nodes": len(state["nodes"]), "edges": len(state["edges"])})
 
     def rebuild_indexes(self) -> None:
         with self.lock():

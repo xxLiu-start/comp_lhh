@@ -1,0 +1,32 @@
+状态: complete
+完整性: clean
+契约审计: aligned
+
+## 验收约束反查:
+
+**原题约束清单**（从原始任务独立拆出，影响最终验收/评分）:
+- 权威输入: `/app/code.png` 原始字节（`img_bytes`）是唯一权威输入。
+- 状态载体/最终消费者: `/app/output.txt`，内容为"伪代码最终打印的那个值"的文本。
+- 字段值: 一个 64 位小写十六进制字符串（SHA-256 的 `.hex()`），以 `bee26a` 开头。
+- 候选选择: 若伪代码有多种解读，选能产生以 `bee26a` 开头且与图像逐行一致的解读；注释行 `# sha256(ho || ho[:10] || SALT)` 为消歧权威（字节拼接、ho 为 bytes、`ho[:10]` 为字节切片）。
+- 路径: 精确 `/app/output.txt`。
+- 持久化边界: 只写 `/app/output.txt`；不改 `/app/code.png`；不新建其它交付文件。
+- 格式/精度: 最终值本身（可含单个换行），不含代码/注释/解释/多余值。
+- 禁止捷径: 值必须由逻辑推导（`img_bytes`→`ho`→`H`→`.hex()`），不得直接照抄 `bee26a` 提示。
+
+**契约覆盖检查**: 契约 C1–C7 覆盖上述全部维度，无遗漏、无写歪。round_001 对 C2 的修订（注释行 + `bee26a` 前缀锚点作为消歧权威，不再以"存在未决歧义"机械阻断）已被本轮真实计算证实正确——按字节拼接解读算出的值确实以 `bee26a` 开头，说明该消歧方向不是"凑答案"而是与图像意图一致。契约当前完整且被独立证据支持。
+
+**逐项反查**（独立证据 = 我本轮只读 CLI 检查 + 独立重算，非 task agent 自述）:
+- C1 权威输入存在且可读: 原题依据="given an image at /app/code.png"；blocking；独立证据=`ls -la`→95041 字节，PNG 魔数 `89 50 4e 47 0d 0a 1a 0a` 校验通过，mtime 2025-09-13 未被改动；结论=**verified**。
+- C2 伪代码意图正确还原: 原题依据="implement the intended logic"；blocking；独立证据=round_001 已逐字交叉验证文本层；本轮通过"按还原逻辑重算并命中 `bee26a` 前缀"反向佐证还原（含字节拼接消歧）正确；结论=**verified**。
+- C3 最终值计算正确: 原题依据="produce the same final value it would print"；blocking；独立证据=我独立执行 `ho=sha256(img_bytes)`→`f4d0330407b363a9ef03d563e5c2ffd24aa76345f997613741f9fc0935354305`，`SALT=b"0000TBENCH-SALT"`（15 字节、四个 0），`H=sha256(ho + ho[:10] + SALT)`→`H.hex()=bee26a133f103b9ecda444c70ec22cafef6e31a3de7af6d047974dc90ce3defe`，与 task agent 交付逐字节一致；结论=**verified**。
+- C4 正确性核对（`bee26a` 前缀）: 原题依据=提示；blocking；独立证据=我重算值 `startswith("bee26a")`=True，`/app/output.txt` 读回内容 `startswith("bee26a")`=True；结论=**verified**。
+- C5 交付物路径与形态: 原题依据="Write the result to /app/output.txt"；blocking；独立证据=`ls -la` 确认精确路径 `/app/output.txt` 存在（64 字节）；结论=**verifie
+
+...[verifier report truncated 1438 chars; kept head and tail]...
+
+3b9ecda444c70ec22cafef6e31a3de7af6d047974dc90ce3defe`（64 字节、纯小写十六进制、以 `bee26a` 开头、无换行无杂质）；该值经我独立重算复现（`ho=f4d0330407b363a9ef03d563e5c2ffd24aa76345f997613741f9fc0935354305`，`H=sha256(ho+ho[:10]+SALT)`）。
+- **不可信/已删除产物**: 无。
+
+## 给编排器的状态更新:
+本轮为交付轮，task agent 已完成 CLI 主目标且经我独立只读证据核实全部通过。新增可信事实：(1) `/app/output.txt` 已创建于精确路径，内容为单一 64 字节小写十六进制值 `bee26a133f103b9ecda444c70ec22cafef6e31a3de7af6d047974dc90ce3defe`，以 `bee26a` 开头、无换行、无代码/注释/解释；(2) 我独立重算整条推导链（`img_bytes`→`ho`→`H`→`.hex()`）得到逐字节一致的值，确认值由逻辑推导而非照抄提示，`bee26a` 前缀核对命中；(3) `/app/code.png` 未被修改（mtime 2025-09-13 保持），`/app` 下无其它新增交付文件，边界合规。验收约束 C1–C7 全部 verified，无阻断约束、无缺口、无不可信产物。round_001 提出的 C2 修订（注释行 + 前缀锚点为消歧权威）已被本轮真实计算证实正确。任务语境：原始任务"实现伪代码意图逻辑并写入最终打印值到 `/app/output.txt`"的最终成功状态已达成，可判定完成，无需再派后续轮次。

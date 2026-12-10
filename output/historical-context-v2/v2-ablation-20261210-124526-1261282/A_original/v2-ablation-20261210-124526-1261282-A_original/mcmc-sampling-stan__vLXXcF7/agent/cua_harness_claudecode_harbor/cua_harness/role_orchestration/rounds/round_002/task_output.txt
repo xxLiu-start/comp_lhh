@@ -1,0 +1,119 @@
+I'll start by verifying the current environment state before making any changes.
+
+Confirmed: R 4.3.3, g++ 13.3.0, and `/usr/include/gc/gc.h` is missing (only `libgcc`/`libgcrypt` present, no Boehm GC). Let me check the R library setup and network before installing.
+
+Environment confirmed: root user, apt available, CRAN reachable, no relevant R packages installed yet. Let me install the Boehm GC dev header first.
+
+Boehm GC header now present at `/usr/include/gc/gc.h` (libgc-dev 8.2.6). Now let me install the R dependencies. I'll start with the Rcpp/StanHeaders/BH base, which rstan 2.32.7 depends on.
+
+Rcpp and BH installed, but StanHeaders/RcppEigen/RcppParallel failed — the linker can't find `-llapack`, `-lblas`, `-lgfortran`. I need the BLAS/LAPACK and gfortran dev libraries. Let me install those system prerequisites.
+
+BLAS/LAPACK and gfortran now available. Let me retry installing StanHeaders (which will pull RcppParallel and RcppEigen).
+
+RcppEigen now installed. RcppParallel needs `cmake >= 3.5`. Let me install cmake, then retry.
+
+cmake 3.28.3 installed. Now retry RcppParallel and StanHeaders.
+
+All base deps installed. Now I'll install rstan 2.32.7 exactly. Since rstan 2.32.7's DESCRIPTION pins StanHeaders to a specific version, I'll install it from the CRAN archive to avoid version conflicts, with `dependencies=FALSE` (deps already present) and `BuildVignettes=FALSE`.
+
+404 on the main CRAN archive. Let me check what rstan versions are actually available on CRAN and the archive.
+
+rstan 2.32.7 is the **current** CRAN version (not in the archive). It depends on `StanHeaders (>= 2.32.0)` — our 2.39.1.1 satisfies that. Let me install it from CRAN directly.
+
+rstan install failed. Let me capture the full error output to diagnose.
+
+rstan 2.32.7 needs more Imports: `inline`, `gridExtra`, `loo`, `pkgbuild`, `QuickJSR`, `ggplot2`. Let me install those. I'll pull their deps automatically (except rstan itself, which I'll handle separately).
+
+The dependency install is running in the background (ggplot2 and loo pull several packages). Let me wait for it to complete.
+
+All rstan Imports are now installed. Let me confirm the background job finished cleanly, then install rstan 2.32.7 itself.
+
+rstan compilation started in the background (it compiles the Stan C++ runtime, so it takes several minutes). Let me monitor progress.
+
+The rstan install completed (exit code 0). Let me verify the installation and run the acceptance checks.
+
+rstan 2.32.7 is installed and loads successfully. Let me do a final comprehensive verification to confirm all the acceptance criteria and system prerequisites are in place.
+
+All acceptance criteria are met. Let me record the non-obvious environment prerequisites as a memory, since they were discovered through iterative compilation failures and would save time in future rounds.
+
+子任务已完成。以下是真实执行过程与结果。
+
+## 执行过程
+
+**1. 环境确认（只读）**
+- R 4.3.3、g++ 13.3.0 可用；`/usr/include/gc/gc.h` 缺失（仅有 libgcc/libgcrypt，无 Boehm GC）；CRAN 可达；root 用户；apt 可用。
+
+**2. 补齐系统前置（apt-get install）**
+- `libgc-dev` → 生成 `/usr/include/gc/gc.h`（Boehm GC 8.2.6）。
+- 编译 RcppEigen 时链接器报 `cannot find -llapack/-lblas/-lgfortran` → 安装 `liblapack-dev`、`libblas-dev`、`gfortran`。
+- 编译 RcppParallel 时 configure 报 `requires cmake (>= 3.5)` → 安装 `cmake`（3.28.3）。
+
+**3. 安装 R 依赖（CRAN 源码，按顺序）**
+- 基础层：`Rcpp`、`BH`、`RcppEigen`、`RcppParallel`、`StanHeaders`。
+- rstan 2.32.7 的 Imports：`inline`、`gridExtra`、`loo`、`pkgbuild`、`QuickJSR`、`ggplot2`（及其传递依赖）。
+- 确认 rstan 2.32.7 是当前 CRAN 主版本（不在 Archive），故 `install.packages("rstan", dependencies=FALSE)` 精确得到 2.32.7。
+
+**4. 编译并安装 rstan 2.32.7**（后台运行约数分钟，Stan C++ 运行时编译，exit 0，`DONE (rstan)`）。
+
+## 验收结果（实测）
+
+- `requireNamespace("rstan")` → **TRUE**
+- `packageVersion("rstan")` → **2.32.7**（精确匹配，`stopifnot` 校验通过）
+- 系统头 `/usr/include/gc/gc.h` 存在（libgc-dev 1:8.2.6-1build1）
+- 依赖版本：Rcpp 1.1.2、BH 1.90.0.1、StanHeaders 2.39.1.1、RcppEigen 0.5.0.1.1、RcppParallel 6.2.1、inline 0.3.21、gridExtra 2.3.1、loo 2.10.1、pkgbuild 1.4.8、QuickJSR 1.11.0、ggplot2 4.0.5
+
+## 边界遵守
+
+- 未创建/修改任何交付文件（`/app` 下仍只有 `data.csv` 与 `.cua_harness`）。
+- 未运行任何 MCMC 采样。
+- `/app/data.csv` 未改动（mtime 仍为 2025-10-24，351 字节）。
+- 所有证据均来自 CLI 查询（包版本、requireNamespace、头文件存在性）。
+
+## 产物路径
+
+- 安装包位于 R 库路径 `/usr/local/lib/R/site-library/`（rstan 及其依赖）。
+- 系统前置位于 `/usr/include/gc/gc.h` 及 libblas/liblapack/gfortran/cmake。
+- 另将本轮发现的构建前置写入记忆 `rstan-2.32.7-build-prereqs.md`，供后续轮次复用。
+
+剩余问题：无。rstan 2.32.7 已安装且可加载，环境事实可被 verifier 复核。
+
+子任务已完成。以下是真实执行过程与结果。
+
+## 执行过程
+
+**1. 环境确认（只读）**
+- R 4.3.3、g++ 13.3.0 可用；`/usr/include/gc/gc.h` 缺失（仅有 libgcc/libgcrypt，无 Boehm GC）；CRAN 可达；root 用户；apt 可用。
+
+**2. 补齐系统前置（apt-get install）**
+- `libgc-dev` → 生成 `/usr/include/gc/gc.h`（Boehm GC 8.2.6）。
+- 编译 RcppEigen 时链接器报 `cannot find -llapack/-lblas/-lgfortran` → 安装 `liblapack-dev`、`libblas-dev`、`gfortran`。
+- 编译 RcppParallel 时 configure 报 `requires cmake (>= 3.5)` → 安装 `cmake`（3.28.3）。
+
+**3. 安装 R 依赖（CRAN 源码，按顺序）**
+- 基础层：`Rcpp`、`BH`、`RcppEigen`、`RcppParallel`、`StanHeaders`。
+- rstan 2.32.7 的 Imports：`inline`、`gridExtra`、`loo`、`pkgbuild`、`QuickJSR`、`ggplot2`（及其传递依赖）。
+- 确认 rstan 2.32.7 是当前 CRAN 主版本（不在 Archive），故 `install.packages("rstan", dependencies=FALSE)` 精确得到 2.32.7。
+
+**4. 编译并安装 rstan 2.32.7**（后台运行约数分钟，Stan C++ 运行时编译，exit 0，`DONE (rstan)`）。
+
+## 验收结果（实测）
+
+- `requireNamespace("rstan")` → **TRUE**
+- `packageVersion("rstan")` → **2.32.7**（精确匹配，`stopifnot` 校验通过）
+- 系统头 `/usr/include/gc/gc.h` 存在（libgc-dev 1:8.2.6-1build1）
+- 依赖版本：Rcpp 1.1.2、BH 1.90.0.1、StanHeaders 2.39.1.1、RcppEigen 0.5.0.1.1、RcppParallel 6.2.1、inline 0.3.21、gridExtra 2.3.1、loo 2.10.1、pkgbuild 1.4.8、QuickJSR 1.11.0、ggplot2 4.0.5
+
+## 边界遵守
+
+- 未创建/修改任何交付文件（`/app` 下仍只有 `data.csv` 与 `.cua_harness`）。
+- 未运行任何 MCMC 采样。
+- `/app/data.csv` 未改动（mtime 仍为 2025-10-24，351 字节）。
+- 所有证据均来自 CLI 查询（包版本、requireNamespace、头文件存在性）。
+
+## 产物路径
+
+- 安装包位于 R 库路径 `/usr/local/lib/R/site-library/`（rstan 及其依赖）。
+- 系统前置位于 `/usr/include/gc/gc.h` 及 libblas/liblapack/gfortran/cmake。
+- 另将本轮发现的构建前置写入记忆 `rstan-2.32.7-build-prereqs.md`，供后续轮次复用。
+
+剩余问题：无。rstan 2.32.7 已安装且可加载，环境事实可被 verifier 复核。

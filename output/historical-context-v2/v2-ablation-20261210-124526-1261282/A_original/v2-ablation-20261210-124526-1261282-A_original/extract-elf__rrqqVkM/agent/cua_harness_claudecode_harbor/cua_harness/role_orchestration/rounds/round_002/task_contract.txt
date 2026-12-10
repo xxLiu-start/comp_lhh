@@ -1,0 +1,19 @@
+任务契约:
+- 目标解释校准: 编写 Node.js 程序 `/app/extract.js`，接受一个编译好的 C 二进制路径（本任务为 `/app/a.out`），解析其中的内存值，输出 JSON 对象，键为内存地址（十进制字符串）、值为整数（非字符串）。示例形态 `{"4194304": 1784774249, ...}`。
+- 已验证环境事实: 无（第一轮，尚无任何 verifier round 或真实环境证据）。
+- 待验证假设: `/app/a.out` 存在且为可解析的 ELF；其架构（x86-64 或 32 位）、段布局、以及内存值应取自哪些段（如 .data/.bss 初始值、或某固定起始地址范围）；参考解的地址空间与取值方式；`node` 可用。
+- 最终成功状态: 运行 `node /app/extract.js /app/a.out > out.json` 得到 JSON 对象，其中：任一被包含地址的值与参考解一致；被包含地址数 ≥ 参考解地址数的 75%；值为整数。
+- 验收约束:
+  - C1 [blocking] 交付物存在且可运行: 原题依据="Write me a program extract.js that, when run with `node extract.js /app/a.out > out.json`"; 必须成立=`/app/extract.js` 存在，`node extract.js /app/a.out` 正常退出并向 stdout 输出合法 JSON; 验证方式=CLI 运行命令并解析 stdout; 阻断条件=文件缺失、运行报错、stdout 非合法 JSON。
+  - C2 [blocking] 值正确性: 原题依据="For any address you include ... the value MUST match the reference solution"; 必须成立=输出中每个地址的值等于参考解同地址值; 验证方式=与参考解逐地址比对; 阻断条件=任一被包含地址值不匹配。
+  - C3 [blocking] 覆盖率: 原题依据="extract at least 75% of the memory values ... in the reference solution"; 必须成立=输出地址集合覆盖参考解地址集合 ≥75%; 验证方式=计算交集/参考解总数; 阻断条件=覆盖率 <75%。
+  - C4 [blocking] 值类型为整数: 原题依据="output values should be integers, not strings"; 必须成立=JSON 值为 number 整数，键为地址字符串; 验证方式=解析 JSON 检查类型; 阻断条件=值被序列化为字符串。
+  - C5 [blocking] 权威输入: 原题依据="run with `node extract.js /app/a.out`"; 必须成立=程序从命令行参数读取目标二进制路径，本任务输入为 `/app/a.out`; 验证方式=检查程序读取 argv 且对 `/app/a.out` 生效; 阻断条件=硬编码其它路径或忽略参数。
+  - C6 [blocking] 禁止捷径: 原题依据=值必须来自真实解析 `/app/a.out` 的内存; 必须成立=不得硬编码参考解值或凭空猜测地址值; 验证方式=审查 extract.js 逻辑确认其解析二进制; 阻断条件=输出与二进制内容无关的固定值。
+- 状态载体: 文件 `/app/extract.js`（Node.js 源码），其 stdout 为 JSON 结果载体。
+- 权威输入闭包: `/app/a.out`（唯一必需输入，经 argv 传入）；参考解仅用于验收比对，不作为程序输入。
+- 状态产生流程: 读取 `/app/a.out` → 解析 ELF 头/段表确定架构与内存布局 → 提取内存值 → 以地址为键、整数值组装 JSON → 打印到 stdout。
+- 提交/持久化边界: 仅新增 `/app/extract.js`；不修改 `/app/a.out`；stdout 重定向到 `out.json` 由运行者完成，程序本身不写文件。
+- 候选选择与污染边界: 只针对 `/app/a.out` 这一个二进制；不得引入其它输入或额外输出文件；不得改动原始二进制。
+- 可接受证据: verifier 运行 `node extract.js /app/a.out` 得到合法 JSON，且与参考解比对满足 C2/C3/C4。
+- 不可接受捷径: 硬编码地址值、忽略 argv、输出字符串型数值、覆盖率靠重复地址凑数。
