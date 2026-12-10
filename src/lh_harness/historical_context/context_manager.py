@@ -86,7 +86,10 @@ class HistoricalContextGraph:
             name = archive_name or {"manager": "manager_output.md", "executor": "executor_output.md", "auditor": "auditor_report.md"}[role]
             raw = self.store.archive.save(round_id, name, text)
             self.store.archive.save(round_id, f"{role}_tool_trace.jsonl", result.actions_log)
-            if role != "manager" and self.config.maintenance and self.config.construction and extract and result.status != "cancelled":
+            if self.config.version == "v3" and self.config.maintenance and self.config.construction and extract and result.status != "cancelled":
+                await ContextGraphV3Maintainer(self.v3_store, self.bind(agent, env, budget), self.config, self.metrics).ingest(
+                    role, round_id, [raw, f"raw/{round_id}/{role}_tool_trace.jsonl"])
+            elif role != "manager" and self.config.maintenance and self.config.construction and extract and result.status != "cancelled":
                 if self.config.version == 'v1' and role in self._failed_sources:
                     # This source already has an unprocessed historical report,
                     # so its role cannot use complete graph history in this run.
@@ -104,12 +107,12 @@ class HistoricalContextGraph:
                     await ExperienceGraphMaintainer(self.store, self.bind(agent, env, budget), self.config, self.metrics).ingest(
                         role, round_id, extraction_raw_file or raw, completion_key=key, trusted_audit=trusted,
                         trace_file=f'raw/{round_id}/{role}_tool_trace.jsonl',visible_report_lines=visible_report_lines)
-                else:
+                elif self.config.version == 'v1':
                     await GraphMaintainer(self.store, self.bind(agent, env, budget), self.config.max_candidates, self.config.max_anchors).ingest(
                         role, round_id, extraction_raw_file or raw,
                         completion_key=f"{role}:{round_id}:{digest(text)}", trusted_audit=trusted)
         except Exception as exc:
-            if role != "manager":
+            if role != "manager" or self.config.version == "v3":
                 self._failed_sources.add(role)
                 if self.config.version == 'v2' and self.config.construction and extract:
                     try:
