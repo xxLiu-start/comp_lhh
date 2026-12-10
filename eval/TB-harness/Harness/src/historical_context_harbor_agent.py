@@ -144,7 +144,9 @@ class GraphHistoricalHarborAgent(OriginalHarnessHarborAgent):
                     config.historical_context_graph_bridge = self._history_bridge
             except Exception as exc:
                 self._history_init_error=str(exc)
-                logger.warning('historical graph initialization failed; unchanged original role flow continues',exc_info=True)
+                logger.warning('historical graph initialization failed',exc_info=True)
+                if self._history_options.version == 'v3':
+                    raise RuntimeError('Final Context Graph initialization failed; refusing non-graph history fallback') from exc
         return config
 
     def _backend_context_metadata(self):
