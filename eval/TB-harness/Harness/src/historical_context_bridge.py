@@ -79,8 +79,9 @@ class TBHistoricalContextBridge:
         selected = await self.graph.choose("manager", mandatory, original_history, f"round_{round_index:03d}",
             normalized_rounds(rounds), self.graph_agent, env, budget, query_context=query_context, render_prompt=renderer)
         if selected is None:
-            self.graph.record_assembly('manager', f'round_{round_index:03d}', original, original)
-            return original
+            safe = renderer("") if self.graph.config.version == 'v3' else original
+            self.graph.record_assembly('manager', f'round_{round_index:03d}', safe, original)
+            return safe
         prompt = renderer(selected)
         self.graph.record_assembly('manager', f'round_{round_index:03d}', prompt, original)
         return prompt
@@ -102,8 +103,9 @@ class TBHistoricalContextBridge:
             render_prompt=lambda history: mandatory + ('\n\n' + history if history else ''))
         chars = len(_clip_preserve(task_output.rstrip(), config.verifier_task_output_chars))
         if selected is None:
-            self.graph.record_assembly('auditor', f'round_{round_index:03d}', original, original, executor_report_chars=chars)
-            return original
+            safe = mandatory if self.graph.config.version == 'v3' else original
+            self.graph.record_assembly('auditor', f'round_{round_index:03d}', safe, original, executor_report_chars=chars)
+            return safe
         prompt = mandatory + ("\n\n" + selected if selected else "")
         self.graph.record_assembly('auditor', f'round_{round_index:03d}', prompt, original, executor_report_chars=chars)
         return prompt
