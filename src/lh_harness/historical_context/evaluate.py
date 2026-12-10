@@ -61,8 +61,7 @@ def main(argv=None) -> int:
     parser.add_argument("--historical-context", choices=("on", "off"), default="on",
                         help="on selects graph history; off runs the original LHH loop without graph calls or storage.")
     parser.add_argument("--task-concurrency", type=int, default=1, metavar="N")
-    parser.add_argument("--graph-time-accounting", choices=("exclude", "wall"), default="exclude",
-                        help="exclude (default): graph maintenance/retrieval do not consume task timeout; wall: original wall-clock budget. Graph overhead is always reported.")
+    parser.add_argument("--graph-time-accounting", choices=("exclude",), default="exclude", help="Graph maintenance and retrieval are always excluded from the task execution timeout; overhead remains measured.")
     parser.add_argument("--task-file", type=Path, default=ROOT / "evaluation/historical_context_21_tasks.txt")
     parser.add_argument("--baseline-root", type=Path, default=DEFAULT_BASELINE_ROOT)
     parser.add_argument("--dataset-output", "--tasks-dir", type=Path)
@@ -101,7 +100,7 @@ def main(argv=None) -> int:
         tokenizer = args.history_tokenizer or Path(config['agents'][0].get('model_name',''))/'tokenizer.json'
         if args.history_tokenizer or tokenizer.is_file():
             history=replace(history,tokenizer_path=str(tokenizer.resolve()))
-        exclude_graph_time = args.graph_time_accounting == "exclude"
+        exclude_graph_time = history.enabled
         configure_graph(config, tasks=tasks, dataset=dataset, concurrency=args.task_concurrency, history=history,
                         exclude_graph_time=exclude_graph_time)
         config["jobs_dir"] = str(args.jobs_dir.resolve())
