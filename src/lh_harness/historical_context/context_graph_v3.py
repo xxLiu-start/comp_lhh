@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+from contextlib import contextmanager
 import sqlite3
 import time
 from datetime import datetime, timezone
@@ -146,12 +147,20 @@ class ContextGraphV3Store:
                 );
             """)
 
+    @contextmanager
     def _connect(self):
         conn = sqlite3.connect(str(self.db_path), timeout=30)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys=ON")
         conn.execute("PRAGMA busy_timeout=30000")
-        return conn
+        try:
+            yield conn
+            conn.commit()
+        except BaseException:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
 
     @property
     def revision(self) -> int:
