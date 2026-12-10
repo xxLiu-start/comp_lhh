@@ -140,7 +140,7 @@ def main(argv=None) -> int:
         profile = helpers.endpoint_profile(config, require_image=needs_image)
         check = helpers.check_endpoint(url, "claude_code", config["agents"][0]["model_name"], profile,
                                        api_key=key, auth_scheme=args.auth_scheme)
-        if history.version == 'v2' and history.context_window is None and type(check.get('context_length')) is int:
+        if history.version in {'v2', 'v3'} and history.context_window is None and type(check.get('context_length')) is int:
             history=replace(history,context_window=check['context_length'])
             configure_graph(config,tasks=tasks,dataset=dataset,concurrency=args.task_concurrency,history=history,exclude_graph_time=exclude_graph_time)
         host = urlsplit(url).hostname
