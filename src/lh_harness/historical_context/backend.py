@@ -117,7 +117,7 @@ class AdapterJSONBackend:
         )
         started = time.monotonic()
         budget = copy(self.budget)
-        is_maintenance = purpose in {'maintain_graph', 'repair_graph_operations', 'audit_context_utility'}
+        is_maintenance = purpose in {'maintain_graph', 'repair_graph_operations', 'audit_context_utility', 'summarize_context_batch'}
         limit = self.maintenance_timeout_seconds if is_maintenance else self.retrieval_timeout_seconds
         budget.max_duration_seconds = min(budget.max_duration_seconds, limit)
         if hasattr(budget, "max_turns"):
