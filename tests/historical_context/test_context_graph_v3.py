@@ -121,7 +121,7 @@ async def test_v3_summary_choice_does_not_read_raw_source(tmp_path):
         "round_001", "auditor_report.md",
         "Audit: the Docker environment variable is missing.\n",
     )
-    await ContextGraphV3Maintainer(store, llm, config, None).ingest(
+    await ContextGraphV3Maintainer(store, llm, config, metrics).ingest(
         "auditor", "round_001", [raw_file]
     )
 
