@@ -31,6 +31,16 @@ RELATIONS = {
 ACTIONS = {"SKIP", "SUMMARY", "EXPAND", "EXPLORE"}
 
 
+def _metric(metrics, kind: str, **values):
+    """Telemetry is best-effort and must never roll back a committed graph operation."""
+    if metrics is None:
+        return
+    try:
+        metrics.add(kind, **values)
+    except Exception:
+        return
+
+
 def _round_number(round_id: str) -> int:
     match = re.fullmatch(r"round_(\d{3,})", round_id or "")
     if not match:
@@ -376,7 +386,7 @@ class ContextGraphV3Maintainer:
             try:
                 raw = read_text(path)
             except (OSError, ValueError) as exc:
-                self.metrics.add("context_graph_source_unavailable", role=role,
+                _metric(self.metrics, "context_graph_source_unavailable", role=role,
                                  round_id=round_id, raw_file=raw_file, error=str(exc))
                 continue
             if not raw.strip():
