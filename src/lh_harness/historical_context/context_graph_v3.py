@@ -26,7 +26,7 @@ NODE_TYPES = {
 }
 RELATIONS = {
     "RELATED_TO", "DEPENDS_ON", "REFERS_TO", "UPDATES",
-    "CONTRADICTS", "PRODUCES",
+    "CONTRADICTS", "PRODUCES", "PRECEDES",
 }
 ACTIONS = {"SKIP", "SUMMARY", "EXPAND", "EXPLORE"}
 
@@ -312,7 +312,9 @@ class ContextGraphV3Store:
     def neighbors(self, node_id: str, *, before_round: int, limit: int) -> list[dict]:
         with self._connect() as conn:
             rows = conn.execute("""
-                SELECT n.* FROM edges e JOIN nodes n
+                SELECT n.*,e.relation AS via_relation,e.reason AS relation_reason,
+                       e.confidence AS relation_confidence
+                FROM edges e JOIN nodes n
                   ON n.node_id=CASE WHEN e.source=? THEN e.target ELSE e.source END
                 WHERE (e.source=? OR e.target=?) AND n.active=1 AND n.round_index<?
                 ORDER BY n.round_index DESC,n.node_id LIMIT ?
@@ -334,6 +336,9 @@ class ContextGraphV3Store:
             "token_estimate": row["token_estimate"],
             "created_at": row["created_at"],
             "lexical_score": row["lexical_score"] if "lexical_score" in row.keys() else 0,
+            "via_relation": row["via_relation"] if "via_relation" in row.keys() else None,
+            "relation_reason": row["relation_reason"] if "relation_reason" in row.keys() else None,
+            "relation_confidence": row["relation_confidence"] if "relation_confidence" in row.keys() else None,
         }
 
     def read_full(self, node: dict) -> str:
@@ -536,10 +541,15 @@ class ContextGraphV3Retriever:
 
     @staticmethod
     def _descriptor(node: dict) -> dict:
-        return {k: node[k] for k in (
+        keys = (
             "node_id", "node_type", "role", "round_id", "title",
             "summary", "search_description", "keywords", "token_estimate",
-        )}
+        )
+        descriptor = {k: node[k] for k in keys}
+        for key in ("via_relation", "relation_reason", "relation_confidence"):
+            if node.get(key) is not None:
+                descriptor[key] = node[key]
+        return descriptor
 
     @staticmethod
     def _validate_choices(response: dict, allowed: dict[str, dict],
