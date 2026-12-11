@@ -78,17 +78,24 @@ class HistoricalContextGraph:
             logger.warning("historical context metric write failed", exc_info=True)
 
     @graph_work("maintenance")
-    async def archive(self, role, round_id, text, result, agent, env, budget, *, archive_name=None, extract=True, extraction_raw_file=None, visible_report_lines=None):
+    async def archive(self, role, round_id, text, result, agent, env, budget, *, archive_name=None, extract=True, extraction_raw_file=None, visible_report_lines=None, prompt_text=None):
         self._utility_runtime = (agent,env,budget)
         try:
             # Save full output and trajectory before any LLM call. Manager
             # output is archived for provenance but never extracted into nodes.
             name = archive_name or {"manager": "manager_output.md", "executor": "executor_output.md", "auditor": "auditor_report.md"}[role]
             raw = self.store.archive.save(round_id, name, text)
-            self.store.archive.save(round_id, f"{role}_tool_trace.jsonl", result.actions_log)
-            if self.config.version == "v3" and self.config.maintenance and self.config.construction and extract and result.status != "cancelled":
-                await ContextGraphV3Maintainer(self.v3_store, self.bind(agent, env, budget), self.config, self.metrics).ingest(
-                    role, round_id, [raw, f"raw/{round_id}/{role}_tool_trace.jsonl"])
+            trace_raw = self.store.archive.save(round_id, f"{role}_tool_trace.jsonl", result.actions_log or "")
+            prompt_raw = None
+            if isinstance(prompt_text, str) and prompt_text.strip():
+                prompt_raw = self.store.archive.save(round_id, f"{role}_input_prompt.md", prompt_text)
+            if self.config.version == "v3" and self.config.maintenance and self.config.construction and result.status != "cancelled":
+                raw_files = [prompt_raw] if prompt_raw else []
+                if extract:
+                    raw_files.extend([extraction_raw_file or raw, raw, trace_raw])
+                if raw_files:
+                    await ContextGraphV3Maintainer(self.v3_store, self.bind(agent, env, budget), self.config, self.metrics).ingest(
+                        role, round_id, list(dict.fromkeys(raw_files)))
             elif role != "manager" and self.config.maintenance and self.config.construction and extract and result.status != "cancelled":
                 if self.config.version == 'v1' and role in self._failed_sources:
                     # This source already has an unprocessed historical report,
