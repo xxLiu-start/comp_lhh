@@ -115,7 +115,8 @@ class TBHistoricalContextBridge:
         result = full_result(result)
         self.graph.record_episode(role, prompt, result)
         await self.graph.archive(role, f"round_{round_index:03d}", output, result, self.graph_agent, env, budget,
-            archive_name="auditor_original_output.md" if original_only else None, extract=not original_only)
+            archive_name="auditor_original_output.md" if original_only else None, extract=not original_only,
+            prompt_text=prompt)
 
     @graph_work('maintenance')
     async def audit_report(self, round_index, report, result, env, budget):
