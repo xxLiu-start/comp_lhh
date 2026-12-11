@@ -4,6 +4,7 @@ from __future__ import annotations
 from copy import copy
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 from lh_harness.historical_context.context_manager import HistoricalContextGraph
 from lh_harness.types import ManagedRound
@@ -46,6 +47,33 @@ def full_result(result):
     if stream and Path(stream).is_file():
         value.actions_log = Path(stream).read_text(encoding="utf-8")
     return value
+
+
+
+class UnavailableContextGraphV3:
+    """Fail-closed bridge: preserve mandatory current context, never raw history."""
+    def __init__(self, root, execution_clock):
+        self.config = SimpleNamespace(version="v3")
+        self.store = SimpleNamespace(root=Path(root))
+        self.execution_clock = execution_clock
+
+    def role_enabled(self, role):
+        return role in {"manager", "auditor"}
+
+    async def choose(self, *args, **kwargs):
+        return ""
+
+    def record_assembly(self, *args, **kwargs):
+        return None
+
+    def record_episode(self, *args, **kwargs):
+        return None
+
+    async def archive(self, *args, **kwargs):
+        return None
+
+    async def audit_utilities(self, *args, **kwargs):
+        return None
 
 
 class TBHistoricalContextBridge:
