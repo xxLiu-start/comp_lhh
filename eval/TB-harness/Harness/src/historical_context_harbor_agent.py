@@ -13,7 +13,7 @@ from lh_harness.historical_context.config import HistoricalContextConfig
 from lh_harness.historical_context.context_manager import HistoricalContextGraph
 from lh_harness.historical_context.storage import atomic_json
 from lh_harness.historical_context.timing import GraphExecutionClock
-from historical_context_bridge import EpisodeAdapter, TBHistoricalContextBridge
+from historical_context_bridge import EpisodeAdapter, TBHistoricalContextBridge, UnavailableContextGraphV3
 from harbor_backends import ORCHESTRATOR_DENYLIST
 
 logger = logging.getLogger(__name__)
@@ -146,7 +146,15 @@ class GraphHistoricalHarborAgent(OriginalHarnessHarborAgent):
                 self._history_init_error=str(exc)
                 logger.warning('historical graph initialization failed',exc_info=True)
                 if self._history_options.version == 'v3':
-                    raise RuntimeError('Final Context Graph initialization failed; refusing non-graph history fallback') from exc
+                    # Continue with mandatory current-task context only. Never
+                    # fall back to the raw historical rounds when the graph is unavailable.
+                    unavailable = UnavailableContextGraphV3(
+                        Path(self._history_options.root).expanduser().absolute(),
+                        self._history_clock,
+                    )
+                    self._history_bridge = TBHistoricalContextBridge(unavailable, self._history_graph_agent)
+                    self._history_bridge.exclude_graph_time = self.excludes_graph_time
+                    config.historical_context_graph_bridge = self._history_bridge
         return config
 
     def _backend_context_metadata(self):
@@ -156,6 +164,12 @@ class GraphHistoricalHarborAgent(OriginalHarnessHarborAgent):
                 "version": self._history_options.version,
                 "root": str(self._history_bridge.graph.store.root),
                 "usage_included_in_harbor_totals": True}
+            if self._history_init_error:
+                metadata["historical_context"].update(
+                    graph_available=False,
+                    initialization_error=self._history_init_error,
+                    fallback="mandatory_only",
+                )
         elif self._history_options.enabled and self._history_init_error:
             metadata['historical_context']={'enabled':True,'version':self._history_options.version,'initialization_error':self._history_init_error,'fallback':'original_history'}
         return metadata
