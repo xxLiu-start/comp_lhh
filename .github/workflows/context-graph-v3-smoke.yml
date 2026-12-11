@@ -1,0 +1,23 @@
+name: Context Graph V3 smoke tests
+on:
+  push:
+    branches:
+      - codex/context-graph-v3-on-demand
+  pull_request:
+    branches:
+      - main
+permissions:
+  contents: read
+jobs:
+  context-graph-v3:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install test dependencies
+        run: python -m pip install -e '.[test]'
+      - name: Test V3 context graph and graph-time accounting
+        run: python -m pytest -q tests/historical_context/test_context_graph_v3.py tests/historical_context/test_backend.py tests/historical_context/test_timing.py

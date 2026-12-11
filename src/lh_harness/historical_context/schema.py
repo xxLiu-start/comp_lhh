@@ -13,7 +13,7 @@ ROLE_TYPES = {"manager": "audit_context", "auditor": "execution_context"}
 
 
 def identifier(value: str) -> str:
-    if not isinstance(value, str) or not re.fullmatch(r"[AETPRV][0-9]{3,}", value):
+    if not isinstance(value, str) or not re.fullmatch(r"[AETPRVC][0-9]{3,}", value):
         raise ValueError("invalid graph identifier")
     return value
 

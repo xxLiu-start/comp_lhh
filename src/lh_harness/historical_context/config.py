@@ -44,6 +44,11 @@ class HistoricalContextConfig:
     require_exact_tokens: bool = False
     max_source_retries: int = 2
     max_operation_repairs: int = 1
+    context_chunk_lines: int = 80
+    context_chunk_chars: int = 6000
+    context_chunk_batch_size: int = 4
+    context_candidate_limit: int = 10
+    context_neighbor_limit: int = 8
 
     def __post_init__(self) -> None:
         for name in ("enabled", "maintenance", "retrieval", "manager", "auditor", "construction", "active_retrieval", "cross_role_retrieval", "utility_auditor", "retrieval_cache", "require_exact_tokens"):
@@ -51,8 +56,8 @@ class HistoricalContextConfig:
                 raise ValueError(f"{name} must be boolean")
         if not isinstance(self.root, str) or not self.root.strip():
             raise ValueError("storage root must be a nonempty path string")
-        if self.version not in {"v1", "v2"}:
-            raise ValueError("version must be v1 or v2")
+        if self.version not in {"v1", "v2", "v3"}:
+            raise ValueError("version must be v1, v2 or v3")
         if self.active_retrieval_strategy not in {'active', 'legacy'}:
             raise ValueError('unknown retrieval strategy')
         if type(self.max_operation_repairs) is not int or not 0 <= self.max_operation_repairs <= 3:
@@ -78,7 +83,7 @@ class HistoricalContextConfig:
         for budget in (self.manager_budget, self.auditor_budget):
             if budget != "auto" and (type(budget) is not int or budget < 0):
                 raise ValueError("history budgets must be nonnegative integers or auto")
-        for name in ("maintenance_timeout_seconds", "retrieval_timeout_seconds", "graph_max_output_tokens"):
+        for name in ("maintenance_timeout_seconds", "retrieval_timeout_seconds", "graph_max_output_tokens", "context_chunk_lines", "context_chunk_chars", "context_chunk_batch_size", "context_candidate_limit", "context_neighbor_limit"):
             if type(getattr(self, name)) is not int or getattr(self, name) < 1:
                 raise ValueError(f"{name} must be a positive integer")
 
@@ -91,7 +96,7 @@ class HistoricalContextConfig:
         h = data["historical_context"]
         if not isinstance(h, dict):
             raise ValueError("historical_context must be a TOML table")
-        allowed = {"enabled", "version", "storage_backend", "storage", "graph", "maintenance", "retrieval", "manager", "executor", "auditor", "token_budget", "fallback", "construction", "active_retrieval", "utility_auditor", "roles", "cache"}
+        allowed = {"enabled", "version", "storage_backend", "storage", "graph", "maintenance", "retrieval", "manager", "executor", "auditor", "token_budget", "fallback", "construction", "active_retrieval", "utility_auditor", "roles", "cache", "context_graph"}
         if set(h) - allowed:
             raise ValueError("unknown historical_context configuration")
         sections: dict[str, dict[str, Any]] = {}
@@ -106,6 +111,7 @@ class HistoricalContextConfig:
             "construction": {"enabled", "max_source_retries", "max_operation_repairs"},
             "active_retrieval": {"enabled", "strategy", "cross_role", "max_retrieval_rounds", "max_tool_calls", "max_expansion_depth", "timeout_seconds", "max_output_tokens"},
             "utility_auditor": {"enabled"}, "roles": {"manager", "executor", "auditor"}, "cache": {"enabled"},
+            "context_graph": {"chunk_lines", "chunk_chars", "chunk_batch_size", "candidate_limit", "neighbor_limit"},
         }
         for section, names in keys.items():
             value = h.get(section, {})
@@ -157,4 +163,9 @@ class HistoricalContextConfig:
             safety_margin=sections["token_budget"].get("safety_margin", 256), tokenizer_path=sections["token_budget"].get("tokenizer_path"),
             require_exact_tokens=sections["token_budget"].get("require_exact_tokens", False),
             max_source_retries=sections["construction"].get("max_source_retries", 2),
-            max_operation_repairs=sections['construction'].get('max_operation_repairs',1))
+            max_operation_repairs=sections['construction'].get('max_operation_repairs',1),
+            context_chunk_lines=sections['context_graph'].get('chunk_lines',80),
+            context_chunk_chars=sections['context_graph'].get('chunk_chars',6000),
+            context_chunk_batch_size=sections['context_graph'].get('chunk_batch_size',4),
+            context_candidate_limit=sections['context_graph'].get('candidate_limit',10),
+            context_neighbor_limit=sections['context_graph'].get('neighbor_limit',8))

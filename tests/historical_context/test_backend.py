@@ -240,3 +240,17 @@ async def test_failed_source_does_not_repeat_unusable_extraction(tmp_path):
     assert len(agent.budgets) == 1
     assert (graph.store.root/'raw/round_002/executor_output.md').read_text() == 'second report'
     assert graph.metrics.records[-1]['kind'] == 'maintenance_skipped'
+
+
+@pytest.mark.asyncio
+async def test_graph_deadline_is_independent_of_shorter_parent_role_budget(tmp_path):
+    parent_budget = SimpleNamespace(max_duration_seconds=.001, max_turns=50)
+    backend = AdapterJSONBackend(
+        TimedAgent(), object(), parent_budget, Metrics(tmp_path / "metrics.json"),
+        maintenance_timeout_seconds=.03,
+    )
+    with pytest.raises(ValueError, match="exceeded 0.03s"):
+        await backend("summarize_context_batch", {})
+    assert backend.agent.budgets[0].max_duration_seconds == .03
+    assert parent_budget.max_duration_seconds == .001
+

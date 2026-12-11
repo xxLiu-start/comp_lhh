@@ -4,6 +4,7 @@ from __future__ import annotations
 from copy import copy
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 from lh_harness.historical_context.context_manager import HistoricalContextGraph
 from lh_harness.types import ManagedRound
@@ -48,6 +49,33 @@ def full_result(result):
     return value
 
 
+
+class UnavailableContextGraphV3:
+    """Fail-closed bridge: preserve mandatory current context, never raw history."""
+    def __init__(self, root, execution_clock):
+        self.config = SimpleNamespace(version="v3")
+        self.store = SimpleNamespace(root=Path(root))
+        self.execution_clock = execution_clock
+
+    def role_enabled(self, role):
+        return role in {"manager", "auditor"}
+
+    async def choose(self, *args, **kwargs):
+        return ""
+
+    def record_assembly(self, *args, **kwargs):
+        return None
+
+    def record_episode(self, *args, **kwargs):
+        return None
+
+    async def archive(self, *args, **kwargs):
+        return None
+
+    async def audit_utilities(self, *args, **kwargs):
+        return None
+
+
 class TBHistoricalContextBridge:
     def __init__(self, graph: HistoricalContextGraph, graph_agent):
         self.graph, self.graph_agent = graph, graph_agent
@@ -59,9 +87,9 @@ class TBHistoricalContextBridge:
 
     @graph_work('retrieval')
     async def manager_prompt(self, *, original, task, rounds, round_index, task_state, task_contract, config, env, budget):
-        if not self.graph.role_enabled("manager"):
+        if not self.graph.role_enabled("manager") and self.graph.config.version != "v3":
             return original
-        arguments = dict(task=task, rounds=rounds, round_index=round_index, task_state=task_state,
+        arguments = dict(task=task, rounds=[] if self.graph.config.version == 'v3' else rounds, round_index=round_index, task_state=task_state,
             task_contract=task_contract, max_history_chars=config.role_history_chars, prompt_variant=config.role_prompt_variant)
         latest = next((r for r in reversed(rounds) if r.verifier_report.strip()), None)
         gate = ""
@@ -79,8 +107,9 @@ class TBHistoricalContextBridge:
         selected = await self.graph.choose("manager", mandatory, original_history, f"round_{round_index:03d}",
             normalized_rounds(rounds), self.graph_agent, env, budget, query_context=query_context, render_prompt=renderer)
         if selected is None:
-            self.graph.record_assembly('manager', f'round_{round_index:03d}', original, original)
-            return original
+            safe = renderer("") if self.graph.config.version == 'v3' else original
+            self.graph.record_assembly('manager', f'round_{round_index:03d}', safe, original)
+            return safe
         prompt = renderer(selected)
         self.graph.record_assembly('manager', f'round_{round_index:03d}', prompt, original)
         return prompt
@@ -92,7 +121,7 @@ class TBHistoricalContextBridge:
             task_state=task_state, task_contract=task_contract, prompt_variant=config.role_prompt_variant,
             max_task_output_chars=config.verifier_task_output_chars)
         original = build_role_verifier_prompt(**arguments, related_verifier_reports=related_verifier_reports)
-        if not self.graph.role_enabled("auditor"):
+        if not self.graph.role_enabled("auditor") and self.graph.config.version != "v3":
             return original
         mandatory = build_role_verifier_prompt(**arguments, related_verifier_reports="")
         query_context = json.dumps({**{k:arguments[k] for k in ('task','plan_text','task_state','task_contract')},
@@ -102,8 +131,9 @@ class TBHistoricalContextBridge:
             render_prompt=lambda history: mandatory + ('\n\n' + history if history else ''))
         chars = len(_clip_preserve(task_output.rstrip(), config.verifier_task_output_chars))
         if selected is None:
-            self.graph.record_assembly('auditor', f'round_{round_index:03d}', original, original, executor_report_chars=chars)
-            return original
+            safe = mandatory if self.graph.config.version == 'v3' else original
+            self.graph.record_assembly('auditor', f'round_{round_index:03d}', safe, original, executor_report_chars=chars)
+            return safe
         prompt = mandatory + ("\n\n" + selected if selected else "")
         self.graph.record_assembly('auditor', f'round_{round_index:03d}', prompt, original, executor_report_chars=chars)
         return prompt
@@ -113,7 +143,8 @@ class TBHistoricalContextBridge:
         result = full_result(result)
         self.graph.record_episode(role, prompt, result)
         await self.graph.archive(role, f"round_{round_index:03d}", output, result, self.graph_agent, env, budget,
-            archive_name="auditor_original_output.md" if original_only else None, extract=not original_only)
+            archive_name="auditor_original_output.md" if original_only else None, extract=not original_only,
+            prompt_text=prompt)
 
     @graph_work('maintenance')
     async def audit_report(self, round_index, report, result, env, budget):
