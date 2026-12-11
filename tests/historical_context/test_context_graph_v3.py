@@ -4,6 +4,7 @@ import sqlite3
 import pytest
 
 from lh_harness.historical_context.config import HistoricalContextConfig
+from lh_harness.historical_context.metrics import Metrics
 from lh_harness.historical_context.context_graph_v3 import (
     ContextGraphV3Maintainer,
     ContextGraphV3Retriever,
@@ -70,6 +71,7 @@ async def test_v3_single_round_build_then_select_and_expand_raw_context(tmp_path
     config = make_config(tmp_path)
     store = ContextGraphV3Store(tmp_path / "run")
     llm = MockContextLLM(action="EXPAND")
+    metrics = Metrics(tmp_path / "metrics.json")
     raw_text = (
         "Task: configure the Docker environment.\n"
         "Command: docker compose up -d\n"
@@ -78,7 +80,7 @@ async def test_v3_single_round_build_then_select_and_expand_raw_context(tmp_path
     )
     raw_file = store.archive.save("round_001", "executor_output.md", raw_text)
 
-    await ContextGraphV3Maintainer(store, llm, config, None).ingest(
+    await ContextGraphV3Maintainer(store, llm, config, metrics).ingest(
         "executor", "round_001", [raw_file]
     )
 
@@ -97,7 +99,7 @@ async def test_v3_single_round_build_then_select_and_expand_raw_context(tmp_path
     assert raw_text not in stored[0]
     assert raw_text not in stored[1]
 
-    selected = await ContextGraphV3Retriever(store, llm, config, None).select(
+    selected = await ContextGraphV3Retriever(store, llm, config, metrics).select(
         "manager",
         mandatory="Current task: fix Docker APP_ENV environment configuration.",
         original="",
@@ -114,6 +116,7 @@ async def test_v3_summary_choice_does_not_read_raw_source(tmp_path):
     config = make_config(tmp_path)
     store = ContextGraphV3Store(tmp_path / "run")
     llm = MockContextLLM(action="SUMMARY")
+    metrics = Metrics(tmp_path / "metrics.json")
     raw_file = store.archive.save(
         "round_001", "auditor_report.md",
         "Audit: the Docker environment variable is missing.\n",
@@ -122,7 +125,7 @@ async def test_v3_summary_choice_does_not_read_raw_source(tmp_path):
         "auditor", "round_001", [raw_file]
     )
 
-    retriever = ContextGraphV3Retriever(store, llm, config, None)
+    retriever = ContextGraphV3Retriever(store, llm, config, metrics)
     selected = await retriever.select(
         "manager",
         mandatory="Current task: Docker environment.",
@@ -140,7 +143,8 @@ async def test_v3_no_candidates_returns_empty_context_not_original_history(tmp_p
     config = make_config(tmp_path)
     store = ContextGraphV3Store(tmp_path / "run")
     llm = MockContextLLM()
-    retriever = ContextGraphV3Retriever(store, llm, config, None)
+    metrics = Metrics(tmp_path / "metrics.json")
+    retriever = ContextGraphV3Retriever(store, llm, config, metrics)
     original_history = "DO_NOT_INJECT_THIS_ORIGINAL_HISTORY"
     selected = await retriever.select(
         "manager",
@@ -160,6 +164,7 @@ async def test_v3_corrupt_raw_reference_fails_closed(tmp_path):
     config = make_config(tmp_path)
     store = ContextGraphV3Store(tmp_path / "run")
     llm = MockContextLLM(action="EXPAND")
+    metrics = Metrics(tmp_path / "metrics.json")
     raw_file = store.archive.save(
         "round_001", "executor_output.md",
         "Docker startup failed because APP_ENV was missing.\n",
@@ -179,6 +184,7 @@ async def test_v3_incremental_ingest_does_not_duplicate_processed_source(tmp_pat
     config = make_config(tmp_path)
     store = ContextGraphV3Store(tmp_path / "run")
     llm = MockContextLLM()
+    metrics = Metrics(tmp_path / "metrics.json")
     raw_file = store.archive.save(
         "round_001", "executor_output.md",
         "Docker startup failed because APP_ENV was missing.\n",
