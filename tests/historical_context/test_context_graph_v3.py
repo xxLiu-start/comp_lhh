@@ -5,6 +5,8 @@ import pytest
 
 from lh_harness.historical_context.config import HistoricalContextConfig
 from lh_harness.historical_context.metrics import Metrics
+from lh_harness.historical_context.context_manager import HistoricalContextGraph
+from lh_harness.types import EpisodeResult
 from lh_harness.historical_context.context_graph_v3 import (
     ContextGraphV3Maintainer,
     ContextGraphV3Retriever,
@@ -196,3 +198,65 @@ async def test_v3_incremental_ingest_does_not_duplicate_processed_source(tmp_pat
     await maintainer.ingest("executor", "round_001", [raw_file])
     assert len(llm.calls) == first_calls
     assert store.stats()["nodes"] == first_stats["nodes"] == 1
+
+
+@pytest.mark.asyncio
+async def test_v3_harness_archive_and_role_selection_uses_only_graph_context(tmp_path):
+    config = make_config(tmp_path)
+    llm = MockContextLLM(action="EXPAND")
+    graph = HistoricalContextGraph(
+        config=config, benchmark="fixture", task_id="task", run_id="trial", llm=llm
+    )
+    prompt = "Current task: configure Docker APP_ENV in the deployment environment.\\n"
+    output = "Docker startup failed because APP_ENV was missing.\\n"
+    result = EpisodeResult(status="done", actions_log='{"tool":"docker compose up"}\\n')
+
+    await graph.archive(
+        "executor", "round_001", output, result, None, None, None,
+        prompt_text=prompt,
+    )
+
+    root = graph.store.root
+    assert (root / "raw/round_001/executor_input_prompt.md").read_text() == prompt
+    assert (root / "raw/round_001/executor_output.md").read_text() == output
+    assert (root / "raw/round_001/executor_tool_trace.jsonl").is_file()
+    assert graph.v3_store.stats()["nodes"] >= 2
+
+    selected = await graph.choose(
+        "manager",
+        mandatory="Current task: configure Docker APP_ENV.",
+        original="DO_NOT_USE_RAW_ROUND_HISTORY",
+        round_id="round_002",
+        rounds=[],
+        agent=None,
+        env=None,
+        budget=None,
+        query_context="Docker APP_ENV deployment environment missing",
+    )
+    assert selected
+    assert "DO_NOT_USE_RAW_ROUND_HISTORY" not in selected
+    assert graph.last_selections["manager"]["injected_node_ids"]
+
+
+@pytest.mark.asyncio
+async def test_v3_context_manager_returns_empty_history_when_graph_has_no_nodes(tmp_path):
+    config = make_config(tmp_path)
+    graph = HistoricalContextGraph(
+        config=config, benchmark="fixture", task_id="empty", run_id="trial",
+        llm=MockContextLLM(),
+    )
+    selected = await graph.choose(
+        "manager",
+        mandatory="Current task: unrelated database migration.",
+        original="DO_NOT_INJECT_ORIGINAL_HISTORY",
+        round_id="round_002",
+        rounds=[],
+        agent=None,
+        env=None,
+        budget=None,
+        query_context="unrelated database migration",
+    )
+    assert selected == ""
+    assert graph.last_selections["manager"]["injected_node_ids"] == []
+
+
