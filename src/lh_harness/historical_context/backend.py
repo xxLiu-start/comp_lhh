@@ -119,7 +119,7 @@ class AdapterJSONBackend:
         budget = copy(self.budget)
         is_maintenance = purpose in {'maintain_graph', 'repair_graph_operations', 'audit_context_utility', 'summarize_context_batch'}
         limit = self.maintenance_timeout_seconds if is_maintenance else self.retrieval_timeout_seconds
-        budget.max_duration_seconds = min(budget.max_duration_seconds, limit)
+        budget.max_duration_seconds = limit  # Graph work has its own deadline, independent of the task-role budget.
         if hasattr(budget, "max_turns"):
             budget.max_turns = 1  # Pure JSON; never a second tool/workflow turn.
         kind = 'utility_audit' if purpose == 'audit_context_utility' else "graph_maintenance" if is_maintenance else "retrieval"
