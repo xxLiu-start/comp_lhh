@@ -514,7 +514,7 @@ class ContextGraphV3Maintainer:
                         self.store.commit_node(
                             node, relations, allowed_ids, source_key, index
                         )
-                        self.metrics.add(
+                        _metric(self.metrics, 
                             "context_graph_node_created", role=role, round_id=round_id,
                             node_id=node_id, node_type=node_type,
                             summary_tokens=estimate_tokens(summary),
@@ -525,7 +525,7 @@ class ContextGraphV3Maintainer:
                     for index, _ in batch:
                         if self.store.chunk_status(source_key, index) not in {"done", "skipped"}:
                             self.store.mark_chunk(source_key, index, "failed", error=str(exc))
-                    self.metrics.add(
+                    _metric(self.metrics, 
                         "context_graph_maintenance_failure", role=role,
                         round_id=round_id, raw_file=raw_file, error=str(exc),
                     )
@@ -602,7 +602,7 @@ class ContextGraphV3Retriever:
                 "candidate_node_ids": [], "selected_node_ids": [], "expanded_node_ids": [],
                 "injected_node_ids": [], "stop_reason": "no_graph_candidates",
             }
-            self.metrics.add("context_graph_retrieval", **self.last_session,
+            _metric(self.metrics, "context_graph_retrieval", **self.last_session,
                              elapsed_seconds=time.monotonic() - started)
             return ""
 
@@ -681,7 +681,7 @@ class ContextGraphV3Retriever:
                 "expanded_node_ids": [], "injected_node_ids": [],
                 "stop_reason": "model_selected_no_context",
             }
-            self.metrics.add("context_graph_retrieval", **self.last_session,
+            _metric(self.metrics, "context_graph_retrieval", **self.last_session,
                              elapsed_seconds=time.monotonic() - started)
             return ""
 
@@ -710,7 +710,7 @@ class ContextGraphV3Retriever:
                 "selected_node_ids": selected_ids, "expanded_node_ids": expanded_ids,
                 "injected_node_ids": [], "stop_reason": "context_budget_exhausted",
             }
-            self.metrics.add("context_graph_retrieval", **self.last_session,
+            _metric(self.metrics, "context_graph_retrieval", **self.last_session,
                              elapsed_seconds=time.monotonic() - started)
             return ""
 
@@ -730,5 +730,5 @@ class ContextGraphV3Retriever:
             "injected_context_tokens": estimate_tokens(rendered),
             "elapsed_seconds": round(time.monotonic() - started, 4),
         }
-        self.metrics.add("context_graph_retrieval", **self.last_session)
+        _metric(self.metrics, "context_graph_retrieval", **self.last_session)
         return rendered
