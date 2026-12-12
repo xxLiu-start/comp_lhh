@@ -184,9 +184,41 @@ class ContextGraphV3Store:
                     round_id TEXT NOT NULL,
                     status TEXT NOT NULL,
                     error TEXT,
-                    updated_at TEXT NOT NULL
+                    updated_at TEXT NOT NULL,
+                    expected_chunks INTEGER NOT NULL DEFAULT 0,
+                    created_nodes INTEGER NOT NULL DEFAULT 0,
+                    root_node_id TEXT,
+                    source_hash TEXT,
+                    ready_at TEXT
+                );
+                CREATE TABLE IF NOT EXISTS node_embeddings (
+                    node_id TEXT PRIMARY KEY,
+                    model TEXT NOT NULL,
+                    dimension INTEGER NOT NULL,
+                    vector_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    FOREIGN KEY(node_id) REFERENCES nodes(node_id)
                 );
             """)
+        self._migrate_schema()
+
+    def _migrate_schema(self):
+        """Add V4 manifest and term-frequency columns to existing V3 databases."""
+        with self._connect() as conn:
+            source_columns = {row["name"] for row in conn.execute("PRAGMA table_info(sources)")}
+            additions = {
+                "expected_chunks": "INTEGER NOT NULL DEFAULT 0",
+                "created_nodes": "INTEGER NOT NULL DEFAULT 0",
+                "root_node_id": "TEXT",
+                "source_hash": "TEXT",
+                "ready_at": "TEXT",
+            }
+            for name, declaration in additions.items():
+                if name not in source_columns:
+                    conn.execute(f"ALTER TABLE sources ADD COLUMN {name} {declaration}")
+            posting_columns = {row["name"] for row in conn.execute("PRAGMA table_info(postings)")}
+            if "term_freq" not in posting_columns:
+                conn.execute("ALTER TABLE postings ADD COLUMN term_freq INTEGER NOT NULL DEFAULT 1")
 
     @contextmanager
     def _connect(self):
