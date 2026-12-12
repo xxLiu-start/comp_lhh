@@ -529,7 +529,7 @@ async def test_v3_harness_archive_and_role_selection_uses_only_graph_context(tmp
         "auditor",
         mandatory="Current task: configure Docker APP_ENV.",
         original="DO_NOT_USE_RAW_ROUND_HISTORY",
-        round_id="round_002",
+        round_id="round_001",
         rounds=[],
         agent=None,
         env=None,
