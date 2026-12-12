@@ -276,14 +276,16 @@ class ContextGraphV3Store:
             return row["status"] if row else None
 
     def mark_chunk(self, source_key: str, chunk_index: int, status: str, *,
-                   node_id: str | None = None, error: str | None = None):
+                   node_id: str | None = None, error: str | None = None,
+                   chunk_hash: str | None = None):
         with self._connect() as conn:
             conn.execute("""
-                INSERT INTO source_chunks(source_key,chunk_index,status,node_id,error)
-                VALUES(?,?,?,?,?)
+                INSERT INTO source_chunks(source_key,chunk_index,status,node_id,error,chunk_hash)
+                VALUES(?,?,?,?,?,?)
                 ON CONFLICT(source_key,chunk_index) DO UPDATE SET
-                    status=excluded.status,node_id=excluded.node_id,error=excluded.error
-            """, (source_key, chunk_index, status, node_id, error))
+                    status=excluded.status,node_id=excluded.node_id,error=excluded.error,
+                    chunk_hash=COALESCE(excluded.chunk_hash,source_chunks.chunk_hash)
+            """, (source_key, chunk_index, status, node_id, error, chunk_hash))
 
     def mark_source(self, source_key: str, raw_file: str, role: str,
                     round_id: str, status: str, error: str | None = None, *,
@@ -302,15 +304,27 @@ class ContextGraphV3Store:
             """, (source_key, raw_file, role, round_id, status, error, _now(),
                   expected_chunks or 0, source_hash, root_node_id))
 
+    def source_matches_chunks(self, source_key: str, chunks: list[dict]) -> bool:
+        with self._connect() as conn:
+            rows = conn.execute("""
+                SELECT chunk_index,chunk_hash,status FROM source_chunks
+                WHERE source_key=? ORDER BY chunk_index
+            """, (source_key,)).fetchall()
+        if len(rows) != len(chunks):
+            return False
+        return all(
+            row["chunk_index"] == index
+            and row["chunk_hash"] == digest(chunk["text"])
+            and row["status"] in {"done", "skipped"}
+            for index, (row, chunk) in enumerate(zip(rows, chunks))
+        )
+
     def begin_source(self, source_key: str, raw_file: str, role: str, round_id: str,
                      chunks: list[dict], source_hash: str):
         existing = self.get_source(source_key)
-        if (existing and existing["status"] != "ready"
-                and (existing.get("expected_chunks", 0) == 0
-                     or existing.get("expected_chunks", 0) != len(chunks))):
-            # A V3-era or differently segmented manifest is rebuilt against
-            # the current semantic chunk boundaries. Old nodes remain immutable
-            # but are no longer counted as this source's committed chunks.
+        if existing and not self.source_matches_chunks(source_key, chunks):
+            # Chunk boundaries are part of the manifest. If the chunker changes,
+            # re-index this source rather than reusing stale line references.
             with self._connect() as conn:
                 conn.execute("DELETE FROM source_chunks WHERE source_key=?", (source_key,))
                 conn.execute("""
@@ -322,9 +336,13 @@ class ContextGraphV3Store:
                          expected_chunks=len(chunks), source_hash=source_hash)
         with self._connect() as conn:
             conn.executemany("""
-                INSERT OR IGNORE INTO source_chunks(source_key,chunk_index,status,node_id,error)
-                VALUES(?,?,'pending',NULL,NULL)
-            """, [(source_key, index) for index in range(len(chunks))])
+                INSERT OR IGNORE INTO source_chunks(
+                    source_key,chunk_index,status,node_id,error,chunk_hash
+                ) VALUES(?,?,'pending',NULL,NULL,?)
+            """, [
+                (source_key, index, digest(chunk["text"]))
+                for index, chunk in enumerate(chunks)
+            ])
 
     def source_manifests(self, *, before_round: int, roles: tuple[str, ...] | list[str]):
         if not roles:
@@ -562,11 +580,12 @@ class ContextGraphV3Store:
                       "Recorded earlier in the same role stream.", 1.0,
                       json.dumps(node["raw_refs"][0], ensure_ascii=False), _now()))
             conn.execute("""
-                INSERT INTO source_chunks(source_key,chunk_index,status,node_id,error)
-                VALUES(?,?,'done',?,NULL)
+                INSERT INTO source_chunks(source_key,chunk_index,status,node_id,error,chunk_hash)
+                VALUES(?,?,'done',?,NULL,?)
                 ON CONFLICT(source_key,chunk_index) DO UPDATE SET
-                    status='done',node_id=excluded.node_id,error=NULL
-            """, (source_key, chunk_index, node_id))
+                    status='done',node_id=excluded.node_id,error=NULL,
+                    chunk_hash=excluded.chunk_hash
+            """, (source_key, chunk_index, node_id, node["raw_refs"][0]["content_hash"]))
             conn.execute(
                 "UPDATE sources SET created_nodes=created_nodes+1,updated_at=? WHERE source_key=?",
                 (_now(), source_key),
