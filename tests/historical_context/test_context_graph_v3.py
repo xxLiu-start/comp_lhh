@@ -73,7 +73,7 @@ class MockContextLLM:
 def make_config(tmp_path, **overrides):
     values = dict(
         enabled=True,
-        version="v3",
+        version="v4",
         root=str(tmp_path),
         manager_budget=20_000,
         auditor_budget=20_000,
