@@ -2,7 +2,7 @@
 
 本分支只保留两种正式运行模式：
 1. Original LHH：原始三角色流程、原始执行时间预算和原始评分，不启用图。
-2. Final Context Graph V3：完整上下文独立归档，图中只保存摘要、元数据和原文引用；LLM 选择摘要节点，必要时按需读取原文。
+2. Graph Context V4：完整上下文独立归档，图中只保存摘要、元数据和原文引用；LLM 选择摘要节点，必要时按需读取原文。
 
 V3 不再运行六组 V2 消融；六组配置和 V2 消融启动脚本已从此分支移除。
 
@@ -46,7 +46,7 @@ V4 保留原始轨迹归档，并将历史上下文组织为两层图节点：
 - SQLite BM25 对节点标题、摘要、搜索描述和关键词进行角色范围内召回。
 - 可选 OpenAI-compatible Embedding endpoint 提供语义向量召回；只有显式配置 embedding URL/model 时才启用，不假设 Qwen Chat endpoint 一定提供 embeddings。
 - Episode Root 是图内召回的最后入口；LLM 可以从 Root 沿 `CONTAINS` 关系进入 Experience 子图。
-- LLM 查看节点摘要后决定 `SUMMARY`、`EXPAND` 或 `EXPLORE`。展开只读取所选节点的原始片段；不把整份来源轨迹默认注入上下文。
+- LLM 查看节点摘要后决定 `SUMMARY`、`EXPAND` 或 `EXPLORE`，最多进行 2 跳有界关系导航（节点数有硬上限）。展开只读取所选节点的原始片段；不把整份来源轨迹默认注入上下文。
 
 ### 角色权限
 - Manager 只检索 Auditor 来源。
@@ -70,6 +70,8 @@ embedding_base_url = "http://your-embedding-service/v1"
 embedding_model = "your-embedding-model"
 embedding_api_key_env = "OPENAI_API_KEY"
 embedding_batch_size = 32
+max_navigation_hops = 2
+max_navigation_nodes = 32
 ```
 
 如果当前模型服务只提供 Chat Completions 而没有 Embeddings API，保持 `semantic_search = false`。此时仍使用 LLM 查询扩展、BM25、Episode Root 和关系导航；不要把 Chat 模型地址误认为 Embeddings endpoint。
