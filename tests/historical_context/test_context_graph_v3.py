@@ -577,6 +577,24 @@ async def test_v3_harness_archive_and_role_selection_uses_only_graph_context(tmp
 
 
 @pytest.mark.asyncio
+async def test_v4_nonempty_original_history_without_manifest_fails_closed(tmp_path):
+    config = make_config(tmp_path)
+    graph = HistoricalContextGraph(
+        config=config, benchmark="fixture", task_id="missing-manifest", run_id="trial",
+        llm=MockContextLLM(),
+    )
+    with pytest.raises(GraphRetrievalError, match="no role-authorized nodes"):
+        await graph.choose(
+            "manager",
+            mandatory="Current task: configure Docker.",
+            original="Previous Auditor report: Docker deployment failed.",
+            round_id="round_002",
+            rounds=[], agent=None, env=None, budget=None,
+            query_context="Docker deployment failure",
+        )
+
+
+@pytest.mark.asyncio
 async def test_v4_context_manager_propagates_graph_retrieval_error(tmp_path):
     config = make_config(tmp_path)
     llm = MockContextLLM()
