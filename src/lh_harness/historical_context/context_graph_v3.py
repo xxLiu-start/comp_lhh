@@ -1087,13 +1087,15 @@ class ContextGraphV3Maintainer:
                 for node in batch
             ]
             vectors = await self.embedding_client.embed(texts)
+            embedding_input_tokens = sum(estimate_tokens(text) for text in texts)
             if len(vectors) != len(batch):
                 raise ValueError("embedding model returned a mismatched vector count")
             self.store.upsert_embeddings(
                 [node["node_id"] for node in batch], vectors, model
             )
             _metric(self.metrics, "context_graph_embeddings_indexed",
-                    source_key=source_key, model=model, count=len(batch))
+                    source_key=source_key, model=model, count=len(batch),
+                    input_tokens=embedding_input_tokens)
 
     async def repair_unready_sources(self, *, before_round: int, roles: tuple[str, ...]):
         """Rebuild interrupted/legacy manifests before any role consumes history."""
@@ -1312,6 +1314,10 @@ class ContextGraphV3Retriever:
         semantic_query_count = 0
         if self.embedding_client is not None:
             vectors = await self.embedding_client.embed(queries)
+            _metric(self.metrics, "context_graph_query_embeddings",
+                    role=role, round_id=round_id,
+                    query_count=len(queries),
+                    input_tokens=sum(estimate_tokens(item) for item in queries))
             if len(vectors) != len(queries):
                 raise GraphRetrievalError("embedding service returned a mismatched query vector count")
             for index, vector in enumerate(vectors):
