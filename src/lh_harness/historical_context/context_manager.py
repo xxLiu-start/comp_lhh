@@ -90,8 +90,12 @@ class HistoricalContextGraph:
             if isinstance(prompt_text, str) and prompt_text.strip():
                 prompt_raw = self.store.archive.save(round_id, f"{role}_input_prompt.md", prompt_text)
             if self.config.version == "v3" and self.config.maintenance and self.config.construction and result.status != "cancelled":
-                raw_files = [prompt_raw] if prompt_raw else []
-                if extract:
+                # Only index evidence that is consumed by a later role:
+                # Executor evidence feeds the Auditor; Auditor evidence feeds
+                # the next Manager. Manager outputs and role input prompts are
+                # archived for provenance but are not reusable experience.
+                raw_files = []
+                if extract and role in {"executor", "auditor"}:
                     raw_files.extend([extraction_raw_file or raw, raw, trace_raw])
                 if raw_files:
                     await ContextGraphV3Maintainer(self.v3_store, self.bind(agent, env, budget), self.config, self.metrics).ingest(
@@ -158,7 +162,23 @@ class HistoricalContextGraph:
             if self.config.version == 'v3':
                 selector = ContextGraphV3Retriever(self.v3_store, self.bind(agent, env, budget), self.config, self.metrics)
                 selected = await selector.select(role, mandatory, original, round_id, query_context=query_context, render_prompt=render_prompt)
-                self.last_selections[role] = selector.last_session
+                session = dict(selector.last_session)
+                # If the graph has no usable candidates or its selected
+                # evidence cannot fit the prompt, preserve the baseline role
+                # prompt instead of silently deleting all historical context.
+                if (not selected and original and session.get("stop_reason") in {
+                    "no_graph_candidates", "context_budget_exhausted"
+                }):
+                    session["fallback_used"] = True
+                    session["fallback_reason"] = session.get("stop_reason")
+                    self.metrics.add(
+                        "context_graph_fallback", role=role, round_id=round_id,
+                        reason=session["fallback_reason"],
+                        original_history_tokens=estimate_tokens(original),
+                    )
+                    self.last_selections[role] = session
+                    return None
+                self.last_selections[role] = session
                 return selected
             if self.config.version == 'v2':
                 await self.retry_missing(agent, env, budget)
@@ -181,12 +201,16 @@ class HistoricalContextGraph:
             return selected
         except Exception as exc:
             logger.warning("historical context retrieval failed: %s", exc)
+            fallback = self.config.retrieval_failure
             try:
-                self.metrics.add("retrieval_failure", role=role, round_id=round_id, error=str(exc), fallback="empty_history" if self.config.version == 'v3' else self.config.retrieval_failure,
-                    original_history_tokens=estimate_tokens(original), injected_history_tokens=0 if self.config.version == 'v3' or self.config.retrieval_failure == "mandatory_only" else estimate_tokens(original))
+                self.metrics.add("retrieval_failure", role=role, round_id=round_id, error=str(exc),
+                    fallback=fallback, original_history_tokens=estimate_tokens(original),
+                    injected_history_tokens=0 if fallback == "mandatory_only" else estimate_tokens(original))
             except Exception:
                 logger.warning("could not persist retrieval failure metric", exc_info=True)
-            return "" if self.config.version == 'v3' or self.config.retrieval_failure == "mandatory_only" else None
+            # None tells the role prompt builder to retain its exact baseline
+            # prompt, including its original history. Empty history is opt-in.
+            return None if fallback == "original_history" else ""
 
     def role_enabled(self, role):
         return self.config.enabled and getattr(self.config, role, False) and (self.config.version == 'v3' or self.config.retrieval and (self.config.version == 'v1' or self.config.active_retrieval))
