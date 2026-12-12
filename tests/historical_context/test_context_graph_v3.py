@@ -38,6 +38,8 @@ class MockContextLLM:
                     for chunk in payload["chunks"]
                 ]
             }
+        if purpose == "plan_context_graph_search":
+            return {"queries": [payload["current_task_context"][:240]]}
         if purpose == "select_context_nodes":
             return {
                 "choices": [
