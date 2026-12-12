@@ -7,7 +7,9 @@ the whole graph to the LLM.
 from __future__ import annotations
 
 import json
+import math
 import re
+from collections import Counter
 from contextlib import contextmanager
 import sqlite3
 import time
@@ -18,16 +20,19 @@ from typing import Any
 from .maintenance import terms
 from .storage import RawArchive, digest, estimate_tokens, read_text, scoped_path
 from .token_budget import PromptTokenBudget
+from .embeddings import OpenAICompatibleEmbeddingClient
 
 
 NODE_TYPES = {
-    "goal", "constraint", "state", "decision", "action", "observation",
-    "tool", "artifact", "report", "other",
+    "episode_root", "goal", "constraint", "state", "decision", "action",
+    "observation", "tool", "artifact", "report", "other",
 }
 RELATIONS = {
+    "CONTAINS", "SAME_PATTERN", "CAUSES", "FIXES", "VERIFIED_BY",
     "RELATED_TO", "DEPENDS_ON", "REFERS_TO", "UPDATES",
     "CONTRADICTS", "PRODUCES", "PRECEDES",
 }
+ROLE_SOURCE_MAP = {"manager": ("auditor",), "auditor": ("executor",)}
 ACTIONS = {"SKIP", "SUMMARY", "EXPAND", "EXPLORE"}
 
 
@@ -81,8 +86,30 @@ def _chunk_lines(text: str, *, max_lines: int, max_chars: int):
     return chunks
 
 
+class GraphConstructionError(RuntimeError):
+    """A historical source could not be committed as a complete graph episode."""
+
+
 class GraphRetrievalError(RuntimeError):
     """Historical graph was expected, but usable graph context was unavailable."""
+
+
+def _term_counts(text: str) -> Counter:
+    counts = Counter(re.findall(r"[a-z0-9_./-]+", text.lower()))
+    for span in re.findall(r"[\\u4e00-\\u9fff]+", text):
+        for index in range(max(1, len(span) - 1)):
+            counts[span[index:index + 2]] += 1
+    return counts
+
+
+def _embedding_client(config):
+    if not getattr(config, "context_semantic_search", False):
+        return None
+    return OpenAICompatibleEmbeddingClient(
+        config.context_embedding_base_url,
+        config.context_embedding_model,
+        api_key_env=config.context_embedding_api_key_env,
+    )
 
 
 class ContextGraphV3Store:
