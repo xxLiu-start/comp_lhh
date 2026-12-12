@@ -1444,7 +1444,7 @@ class ContextGraphV3Retriever:
                 explore_roots.append(node)
 
         frontier = list({node["node_id"]: node for node in explore_roots}.values())
-        visited_graph_nodes = set(candidate_map)
+        visited_graph_nodes = {node["node_id"] for node in frontier}
         navigation_hops = 0
         navigation_nodes_visited = 0
         for hop in range(self.config.context_max_navigation_hops):
@@ -1467,6 +1467,7 @@ class ContextGraphV3Retriever:
                 fresh = [
                     node for node in neighbors
                     if node["node_id"] not in visited_graph_nodes
+                    and node["node_id"] not in entry_ids
                     and node["node_id"] not in neighbor_map
                 ]
                 if not fresh:
