@@ -1079,10 +1079,11 @@ class ContextGraphV3Maintainer:
 
 
 class ContextGraphV3Retriever:
-    """LLM chooses summaries or expands exact raw fragments on demand."""
+    """LLM-led multi-route graph retrieval with summary-first evidence expansion."""
 
-    def __init__(self, store: ContextGraphV3Store, llm, config, metrics):
+    def __init__(self, store: ContextGraphV3Store, llm, config, metrics, *, embedding_client=None):
         self.store, self.llm, self.config, self.metrics = store, llm, config, metrics
+        self.embedding_client = embedding_client or _embedding_client(config)
         self.last_session: dict[str, Any] = {}
 
     @staticmethod
@@ -1091,8 +1092,9 @@ class ContextGraphV3Retriever:
             "node_id", "node_type", "role", "round_id", "title",
             "summary", "search_description", "keywords", "token_estimate",
         )
-        descriptor = {k: node[k] for k in keys}
-        for key in ("via_relation", "relation_reason", "relation_confidence"):
+        descriptor = {key: node[key] for key in keys}
+        for key in ("via_relation", "relation_reason", "relation_confidence",
+                    "lexical_score", "semantic_score", "retrieval_score", "retrieval_routes"):
             if node.get(key) is not None:
                 descriptor[key] = node[key]
         return descriptor
@@ -1123,99 +1125,161 @@ class ContextGraphV3Retriever:
             output.append({"node_id": node_id, "action": action, "reason": reason})
         return output
 
+    async def _retrieve_candidates(self, role, query, round_id, allowed_roles):
+        current_round = _round_number(round_id)
+        plan = await self.llm("plan_context_graph_search", {
+            "instructions": (
+                "Plan semantic searches over the historical context graph for the CURRENT role. "
+                "Return {queries:[string,...]} with 1 to 4 distinct short queries. Search by task intent, "
+                "problem pattern, state, tool/error, attempted repair and verification outcome. Include "
+                "paraphrases that may differ from the current task's wording. Do not answer the task or invent history."
+            ),
+            "role": role, "allowed_source_roles": list(allowed_roles),
+            "round_id": round_id, "current_task_context": query,
+        })
+        queries = plan.get("queries") if isinstance(plan, dict) else None
+        if (not isinstance(queries, list) or not 1 <= len(queries) <= 4
+                or not all(isinstance(item, str) and item.strip() for item in queries)):
+            raise GraphRetrievalError(f"{role} produced an invalid graph-search plan for {round_id}")
+        queries = list(dict.fromkeys([query, *[item.strip() for item in queries]]))
+
+        fused: dict[str, dict] = {}
+        route_ranks: dict[str, dict[str, int]] = {}
+
+        def add_route(route, nodes):
+            for rank, node in enumerate(nodes, start=1):
+                node_id = node["node_id"]
+                current = fused.setdefault(node_id, dict(node))
+                current.setdefault("retrieval_routes", [])
+                if route not in current["retrieval_routes"]:
+                    current["retrieval_routes"].append(route)
+                route_ranks.setdefault(node_id, {})[route] = rank
+
+        for index, search_query in enumerate(queries):
+            nodes = self.store.search(
+                search_query, before_round=current_round,
+                limit=self.config.context_candidate_limit,
+                roles=allowed_roles,
+            )
+            add_route(f"bm25_query_{index + 1}", nodes)
+
+        semantic_query_count = 0
+        if self.embedding_client is not None:
+            vectors = await self.embedding_client.embed(queries)
+            if len(vectors) != len(queries):
+                raise GraphRetrievalError("embedding service returned a mismatched query vector count")
+            for index, vector in enumerate(vectors):
+                nodes = self.store.semantic_search(
+                    vector, before_round=current_round, roles=allowed_roles,
+                    limit=self.config.context_candidate_limit,
+                    model=self.config.context_embedding_model,
+                )
+                add_route(f"semantic_query_{index + 1}", nodes)
+                semantic_query_count += 1
+
+        # Episode Roots are a deliberate recall backstop inside the graph.
+        # They ensure a valid historical source remains discoverable even when
+        # lexical terms differ or a child experience was legitimately skipped.
+        roots = self.store.episode_roots(
+            before_round=current_round, roles=allowed_roles,
+            limit=max(4, self.config.context_candidate_limit),
+        )
+        add_route("episode_root", roots)
+
+        for node_id, node in fused.items():
+            ranks = route_ranks.get(node_id, {})
+            node["retrieval_score"] = sum(1.0 / (60 + rank) for rank in ranks.values())
+        ranked = sorted(
+            fused.values(),
+            key=lambda node: (
+                -node.get("retrieval_score", 0.0),
+                -_round_number(node["round_id"]),
+                node["node_id"],
+            ),
+        )
+        # Keep at least one Episode Root in the prompt catalog so the model
+        # can enter an episode and traverse to its child evidence nodes.
+        root = next((node for node in roots if node["node_id"] in fused), None)
+        selected = ranked[:self.config.context_candidate_limit]
+        if root and all(node["node_id"] != root["node_id"] for node in selected):
+            selected = selected[:max(0, self.config.context_candidate_limit - 1)] + [fused[root["node_id"]]]
+        return selected, {
+            "query_count": len(queries),
+            "semantic_query_count": semantic_query_count,
+            "bm25_candidate_count": sum(
+                1 for node in fused.values()
+                if any(route.startswith("bm25_") for route in node.get("retrieval_routes", []))
+            ),
+            "semantic_candidate_count": sum(
+                1 for node in fused.values()
+                if any(route.startswith("semantic_") for route in node.get("retrieval_routes", []))
+            ),
+            "episode_root_candidate_count": len(roots),
+        }
+
     async def select(self, role: str, mandatory: str, original: str, round_id: str,
                      *, query_context: str | None = None, render_prompt=None) -> str:
         started = time.monotonic()
         current_round = _round_number(round_id)
         query = query_context or mandatory
-        # Let the role model formulate graph-search concepts instead of relying
-        # only on a fixed lexical query copied from the role prompt.
-        search_plan = await self.llm("plan_context_graph_search", {
-            "instructions": (
-                "Plan a small set of precise searches over the historical context graph for this role. "
-                "Return JSON {queries:[string,...]}. Use task-specific entities, tools, errors, artifacts, "
-                "methods and constraints that are likely to appear in historical node summaries. "
-                "Provide 1 to 4 short, distinct queries. Do not answer the task and do not invent history."
-            ),
-            "role": role,
-            "round_id": round_id,
-            "current_task_context": query,
-        })
-        queries = search_plan.get("queries") if isinstance(search_plan, dict) else None
-        if (not isinstance(queries, list) or not 1 <= len(queries) <= 4
-                or not all(isinstance(item, str) and item.strip() for item in queries)):
-            raise GraphRetrievalError(
-                f"{role} produced an invalid graph-search plan for {round_id}"
-            )
-        # Keep the task's original query as a recall anchor while adding
-        # model-generated semantic search directions.
-        candidates_by_id = {}
-        for search_query in [query, *queries]:
-            for node in self.store.search(
-                search_query, before_round=current_round,
-                limit=self.config.context_candidate_limit,
-            ):
-                candidates_by_id[node["node_id"]] = node
-        candidates = sorted(
-            candidates_by_id.values(),
-            key=lambda node: (
-                -node.get("lexical_score", 0),
-                -int(node["round_id"].split("_", 1)[1]),
-                node["node_id"],
-            ),
-        )[:self.config.context_candidate_limit]
+        allowed_roles = ROLE_SOURCE_MAP.get(role)
+        if not allowed_roles:
+            raise GraphRetrievalError(f"role {role} has no configured historical graph source")
+        candidates, route_metrics = await self._retrieve_candidates(
+            role, query, round_id, allowed_roles
+        )
         if not candidates:
             self.last_session = {
                 "role": role, "round_id": round_id, "graph_revision": self.store.revision,
                 "candidate_node_ids": [], "selected_node_ids": [], "expanded_node_ids": [],
                 "injected_node_ids": [], "stop_reason": "no_graph_candidates",
+                **route_metrics,
             }
             _metric(self.metrics, "context_graph_retrieval", **self.last_session,
-                             elapsed_seconds=time.monotonic() - started)
-            history_expected = bool(original.strip()) or self.store.has_prior_sources(
-                before_round=current_round
+                    elapsed_seconds=time.monotonic() - started)
+            raise GraphRetrievalError(
+                f"{role} has prior graph sources but no role-authorized nodes could be retrieved for {round_id}"
             )
-            if history_expected:
-                raise GraphRetrievalError(
-                    f"{role} has prior trajectory history but graph search returned no nodes "
-                    f"for {round_id}; graph construction/indexing or retrieval is inconsistent"
-                )
-            return ""
 
-        candidate_map = {n["node_id"]: n for n in candidates}
+        candidate_map = {node["node_id"]: node for node in candidates}
         response = await self.llm("select_context_nodes", {
             "instructions": (
-                "Select useful historical context for the CURRENT role and task. You see only indexed node "
-                "summaries, not the whole graph. Compare each summary with the current task context. Return "
-                "{choices:[{node_id,action,reason}]}. action must be SKIP, SUMMARY, EXPAND or EXPLORE. "
-                "SUMMARY means the summary is sufficient. EXPAND means the exact original fragment is needed. "
-                "EXPLORE means inspect only the selected node's immediate graph neighbors before deciding. "
-                "Do not invent node IDs. If any candidate is relevant, select it. An empty choices list is "
-                "valid only when every candidate is demonstrably irrelevant to the current task. Prefer fewer "
-                "high-value nodes, but do not silently discard all historical context when it is applicable."
+                "Navigate the supplied historical graph for the CURRENT role and task. Candidates contain "
+                "summaries only. Choose SUMMARY when the summary is sufficient; choose EXPAND when exact "
+                "commands, parameters, observations or evidence from that node's raw fragment are required; "
+                "choose EXPLORE to inspect its graph neighbors before selecting child evidence; choose SKIP only "
+                "when the node is demonstrably irrelevant. Episode Root nodes are entry points: prefer EXPLORE "
+                "to inspect their contained experience nodes rather than expanding an entire episode raw file. "
+                "Never request raw content merely out of habit. Select at least one useful node when any candidate "
+                "is applicable. Return {choices:[{node_id,action,reason}]}; never invent node IDs."
             ),
-            "role": role,
-            "round_id": round_id,
-            "current_task_context": query,
-            "candidate_nodes": [self._descriptor(n) for n in candidates],
+            "role": role, "allowed_source_roles": list(allowed_roles),
+            "round_id": round_id, "current_task_context": query,
+            "candidate_nodes": [self._descriptor(node) for node in candidates],
         })
         choices = self._validate_choices(response, candidate_map, allow_explore=True)
         entries: list[tuple[dict, str, str]] = []
         explore_roots = []
         selected_ids = []
         expanded_ids = []
+        entry_ids = set()
 
         def add_choice(node: dict, action: str):
+            if node["node_id"] in entry_ids:
+                return
             if action == "SUMMARY":
                 entries.append((node, node["summary"], "summary"))
                 selected_ids.append(node["node_id"])
+                entry_ids.add(node["node_id"])
             elif action == "EXPAND":
-                # Any missing/corrupt selected source invalidates the whole
-                # retrieval; never substitute an unindexed/original history.
+                if node["node_type"] == "episode_root":
+                    explore_roots.append(node)
+                    return
                 text = self.store.read_full(node)
                 entries.append((node, text, "expanded"))
                 selected_ids.append(node["node_id"])
                 expanded_ids.append(node["node_id"])
+                entry_ids.add(node["node_id"])
 
         for choice in choices:
             node = candidate_map[choice["node_id"]]
@@ -1229,25 +1293,28 @@ class ContextGraphV3Retriever:
             for root in explore_roots:
                 neighbors = self.store.neighbors(
                     root["node_id"], before_round=current_round,
-                    limit=self.config.context_neighbor_limit,
+                    limit=self.config.context_neighbor_limit, roles=allowed_roles,
                 )
-                neighbor_map.update({n["node_id"]: n for n in neighbors})
+                neighbor_map.update({node["node_id"]: node for node in neighbors})
+                if not neighbors and root["node_id"] not in entry_ids:
+                    # A source with only a Root is still a valid, searchable
+                    # episode; its concise summary is safer than injecting raw.
+                    entries.append((root, root["summary"], "summary"))
+                    selected_ids.append(root["node_id"])
+                    entry_ids.add(root["node_id"])
             if neighbor_map:
                 expanded = await self.llm("select_context_expansion", {
                     "instructions": (
-                        "You are expanding a selected context node by one graph hop only. Choose useful neighbor "
-                        "summaries and return {choices:[{node_id,action,reason}]}. action may be SKIP, SUMMARY or "
-                        "EXPAND. EXPAND requests the exact raw fragment. Do not invent IDs and do not request "
-                        "another exploration hop."
+                        "Inspect one-hop graph neighbors of the selected Episode Roots or experience nodes. "
+                        "Choose SUMMARY if a neighbor summary is enough, EXPAND only when its exact raw evidence "
+                        "is necessary, or SKIP if irrelevant. Do not expand an Episode Root into a full source. "
+                        "Return {choices:[{node_id,action,reason}]}; do not invent IDs or request another hop."
                     ),
-                    "role": role,
-                    "round_id": round_id,
-                    "exploration_roots": [self._descriptor(n) for n in explore_roots],
-                    "neighbor_nodes": [self._descriptor(n) for n in neighbor_map.values()],
+                    "role": role, "round_id": round_id,
+                    "exploration_roots": [self._descriptor(node) for node in explore_roots],
+                    "neighbor_nodes": [self._descriptor(node) for node in neighbor_map.values()],
                 })
-                for choice in self._validate_choices(
-                    expanded, neighbor_map, allow_explore=False
-                ):
+                for choice in self._validate_choices(expanded, neighbor_map, allow_explore=False):
                     node = neighbor_map[choice["node_id"]]
                     if choice["action"] in {"SUMMARY", "EXPAND"}:
                         add_choice(node, choice["action"])
@@ -1257,29 +1324,28 @@ class ContextGraphV3Retriever:
                 "role": role, "round_id": round_id, "graph_revision": self.store.revision,
                 "candidate_node_ids": list(candidate_map), "selected_node_ids": [],
                 "expanded_node_ids": [], "injected_node_ids": [],
-                "stop_reason": "model_selected_no_context",
+                "stop_reason": "model_selected_no_context", **route_metrics,
             }
             _metric(self.metrics, "context_graph_retrieval", **self.last_session,
-                             elapsed_seconds=time.monotonic() - started)
+                    elapsed_seconds=time.monotonic() - started)
             raise GraphRetrievalError(
                 f"{role} has graph candidates for {round_id}, but the selector returned no usable nodes"
             )
 
         renderer = render_prompt or (
-            lambda history: mandatory + ("\n\n" + history if history else "")
+            lambda history: mandatory + ("\\n\\n" + history if history else "")
         )
         budget = PromptTokenBudget(
-            self.config, role, mandatory, original,
-            render_prompt=renderer,
+            self.config, role, mandatory, original, render_prompt=renderer,
         )
         history_parts = []
         injected_ids = []
         for node, text, level in entries:
             block = (
-                f"[Context {node['node_id']} | {node['role']} | {node['round_id']} | {level}]\n"
+                f"[Context {node['node_id']} | {node['role']} | {node['round_id']} | {level}]\\n"
                 f"{text.strip()}"
             )
-            proposed = "\n\n".join([*history_parts, block])
+            proposed = "\\n\\n".join([*history_parts, block])
             if budget.fits(proposed):
                 history_parts.append(block)
                 injected_ids.append(node["node_id"])
@@ -1289,17 +1355,17 @@ class ContextGraphV3Retriever:
                 "candidate_node_ids": list(candidate_map),
                 "selected_node_ids": selected_ids, "expanded_node_ids": expanded_ids,
                 "injected_node_ids": [], "stop_reason": "context_budget_exhausted",
+                **route_metrics,
             }
             _metric(self.metrics, "context_graph_retrieval", **self.last_session,
-                             elapsed_seconds=time.monotonic() - started)
+                    elapsed_seconds=time.monotonic() - started)
             raise GraphRetrievalError(
                 f"{role} selected graph nodes for {round_id}, but none fit the role prompt budget"
             )
 
-        rendered = "\n\n".join(history_parts)
+        rendered = "\\n\\n".join(history_parts)
         self.last_session = {
-            "role": role,
-            "round_id": round_id,
+            "role": role, "round_id": round_id,
             "graph_revision": self.store.revision,
             "candidate_node_ids": list(candidate_map),
             "selected_node_ids": selected_ids,
@@ -1311,6 +1377,7 @@ class ContextGraphV3Retriever:
             "expanded_count": len(expanded_ids),
             "injected_context_tokens": estimate_tokens(rendered),
             "elapsed_seconds": round(time.monotonic() - started, 4),
+            **route_metrics,
         }
         _metric(self.metrics, "context_graph_retrieval", **self.last_session)
         return rendered
