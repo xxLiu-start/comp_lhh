@@ -158,6 +158,15 @@ class HistoricalContextGraph:
             except Exception:
                 logger.warning("could not persist historical context failure metric", exc_info=True)
 
+    @graph_work("maintenance")
+    async def reconcile_v3_sources(self, *, before_round, roles, agent, env, budget):
+        maintainer = ContextGraphV3Maintainer(
+            self.v3_store, self.bind(agent, env, budget), self.config, self.metrics
+        )
+        await maintainer.repair_unready_sources(
+            before_round=before_round, roles=roles
+        )
+
     def complete(self, role, rounds) -> bool:
         source = "auditor" if role == "manager" else "executor"
         field = "auditor_report" if source == "auditor" else "executor_output"
@@ -187,11 +196,9 @@ class HistoricalContextGraph:
                     }
                     self.metrics.add("context_graph_retrieval", **self.last_selections[role])
                     return ""
-                maintainer = ContextGraphV3Maintainer(
-                    self.v3_store, self.bind(agent, env, budget), self.config, self.metrics
-                )
-                await maintainer.repair_unready_sources(
-                    before_round=current_round, roles=source_roles
+                await self.reconcile_v3_sources(
+                    before_round=current_round, roles=source_roles,
+                    agent=agent, env=env, budget=budget,
                 )
                 self.v3_store.assert_sources_ready(
                     before_round=current_round,
