@@ -1,4 +1,4 @@
-# Original LHH 与 Final Context Graph V3 对比评估
+# Original LHH 与 Graph Context V4 对比评估
 
 本分支只保留两种正式运行模式：
 1. Original LHH：原始三角色流程、原始执行时间预算和原始评分，不启用图。
@@ -27,42 +27,54 @@ bash evaluation/run_historical_context_21.sh --historical-context off --task-con
 bash evaluation/run_historical_context_21.sh --historical-context on --task-concurrency 3 --base-url http://172.17.0.1:8010/v1
 ```
 
-## Hybrid safety and maintenance optimization
+## Graph Context V4：构建完整性与主动检索
 
-The optimized V3 path keeps raw reports and tool traces as the source of truth.
-Only Executor and Auditor outputs/tool traces are indexed as reusable graph
-context; Manager outputs and role input prompts remain archived for provenance
-but are not converted into graph nodes.
+V4 保留原始轨迹归档，并将历史上下文组织为两层图节点：
+- Episode Root：每个非空 Executor/Auditor 历史来源必须具有一个任务级摘要根节点。
+- Experience Nodes：按语义块提取状态、动作、观察、错误、修复、产物和验证经验；每个节点绑定精确的原始行区间。
+- Root 通过 `CONTAINS` 关系连接本来源的 Experience Nodes。图数据库只保存摘要、元数据、索引、关系和原始证据引用，不把完整轨迹复制到节点摘要字段。
 
-V3 uses strict graph-only historical retrieval. The first round, when no
-earlier trajectory exists, proceeds normally without historical graph context.
-Once earlier trajectories exist, the role must retrieve at least one usable
-graph node. If the graph has no candidates, the selector rejects every candidate,
-selected raw evidence is unavailable, or no selected node fits the role prompt
-budget, V3 raises `GraphRetrievalError` and stops the task. It never falls back
-to the original unindexed history. The error is propagated through role context
-assembly so the benchmark trial is marked as failed rather than silently
-continuing with incomplete historical context.
+### 构建完整性（V4.1）
+- Source Manifest 记录角色、轮次、原始文件哈希、预期 Chunk 数、完成 Chunk 数、Root ID 和构建状态。
+- 每个 Chunk 必须进入 `done` 或带原因的 `skipped` 终态；失败 Chunk 会按配置重试。
+- 即使所有 Chunk 都是无价值日志而被跳过，也必须基于完整来源生成 Episode Root。
+- Source 只有在 Root、Chunk 状态、倒排索引和原始引用校验通过后才标记为 `ready`。
+- 中断或旧版 V3 的未完成 Source 会在角色消费历史之前尝试重建；重建仍失败则抛出 `GraphConstructionError`，任务停止。
 
-Each selected node is presented to the LLM with its summary first. The LLM can
-choose summary-only use or request the exact archived raw trajectory fragment
-when concrete commands, sequence, or evidence are required. The final role
-context contains only selected summaries and explicitly expanded raw fragments.
+### 多路召回与 LLM 导航（V4.2–V4.3）
+- LLM 根据当前任务生成多个检索方向。
+- SQLite BM25 对节点标题、摘要、搜索描述和关键词进行角色范围内召回。
+- 可选 OpenAI-compatible Embedding endpoint 提供语义向量召回；只有显式配置 embedding URL/model 时才启用，不假设 Qwen Chat endpoint 一定提供 embeddings。
+- Episode Root 是图内召回的最后入口；LLM 可以从 Root 沿 `CONTAINS` 关系进入 Experience 子图。
+- LLM 查看节点摘要后决定 `SUMMARY`、`EXPAND` 或 `EXPLORE`。展开只读取所选节点的原始片段；不把整份来源轨迹默认注入上下文。
 
-Graph ingestion uses larger chunks and batches to reduce per-chunk LLM calls.
-These are efficiency-oriented defaults, not benchmark-validated optima. The
-original benchmark evaluator, scoring path, role execution budgets and task
-list remain unchanged.
+### 角色权限
+- Manager 只检索 Auditor 来源。
+- Auditor 只检索 Executor 来源。
+- 角色过滤在 SQLite 查询和邻居遍历代码中执行，不仅依赖 Prompt 声明。
+- 当前任务 Mandatory Context 和当前轮独立审计仍由原始 Harness 逻辑负责，不可被历史图覆盖。
 
-## V3 图机制
-- Manager、Executor、Auditor 的输出和工具轨迹均独立归档。
-- 原始内容保存在 raw/，图节点只保存摘要、关键词、角色、轮次和原文引用。
-- SQLite 倒排索引只检索局部候选节点；LLM 不会接收整张图。
-- 新上下文按分块增量构建；节点和关系只增量写入，不进行每轮全图物化。
-- 节点选择动作：SKIP、SUMMARY、EXPAND、EXPLORE。
-- EXPAND 只读取该节点引用的原文片段；EXPLORE 最多查看一跳邻居。
-- 检索失败、候选为空、原文校验失败或预算不允许注入时，不回退到原始历史；只保留当前任务必需指令、状态、契约和当前轮审计信息。
-- 当前任务 Mandatory Context 不由图裁剪，历史图不能替代当前 Auditor 的独立验证。
+### 严格失败规则
+- 第一轮没有此前的角色历史来源：正常执行，不调用历史检索。
+- 已有对应角色的历史来源但 Source 未达到 Graph Ready：尝试修复；修复失败抛出 `GraphConstructionError`。
+- 已有 ready 来源但多路召回和 Episode Root 检索仍无法提供节点：抛出 `GraphRetrievalError`。
+- LLM 选择不到可用节点、原始证据损坏或所选上下文无法满足预算：抛出 `GraphRetrievalError`。
+- 不回退到未索引的原始历史上下文。
+
+### 可选语义检索配置
+在 `configs/historical_context.toml` 的 `[historical_context.context_graph]` 中配置真实的 OpenAI-compatible Embeddings endpoint：
+
+```toml
+semantic_search = true
+embedding_base_url = "http://your-embedding-service/v1"
+embedding_model = "your-embedding-model"
+embedding_api_key_env = "OPENAI_API_KEY"
+embedding_batch_size = 32
+```
+
+如果当前模型服务只提供 Chat Completions 而没有 Embeddings API，保持 `semantic_search = false`。此时仍使用 LLM 查询扩展、BM25、Episode Root 和关系导航；不要把 Chat 模型地址误认为 Embeddings endpoint。
+
+原始 Benchmark 任务清单、评分器、角色执行流程和任务预算均不修改。
 
 ## 时间与成本
 Final Context Graph 固定排除图初始化、维护、摘要生成、索引更新、节点选择、关联探索和原文读取的任务预算计时。图模型调用仍有独立 900 秒保护上限；这不是 Agent 任务执行预算。
@@ -84,7 +96,7 @@ runtime/historical_context/{benchmark}/{task_id}/{trial_id}/
 ## 验证边界
 代码修改后仍需在目标 Linux / Harbor / Docker 环境执行单题真实模型验证，再执行完整 21 题配对评估。代码写入成功、单元测试、模拟模型和配置预检都不能替代真实 Benchmark 结果。
 
-## 单题端到端验收（Final Context Graph V3）
+## 单题端到端验收（Graph Context V4）
 
 先用单题检查真实模型、图构建、图检索、原文展开、Prompt 注入和评分链路：
 
