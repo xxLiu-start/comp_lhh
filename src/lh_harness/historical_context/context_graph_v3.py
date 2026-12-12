@@ -1346,6 +1346,7 @@ class ContextGraphV3Retriever:
 
     async def _retrieve_candidates(self, role, query, round_id, allowed_roles):
         current_round = _round_number(round_id)
+        history_cutoff = current_round + (1 if role == "auditor" else 0)
         plan = await self.llm("plan_context_graph_search", {
             "instructions": (
                 "Plan semantic searches over the historical context graph for the CURRENT role. "
@@ -1376,7 +1377,7 @@ class ContextGraphV3Retriever:
 
         for index, search_query in enumerate(queries):
             nodes = self.store.search(
-                search_query, before_round=current_round,
+                search_query, before_round=history_cutoff,
                 limit=self.config.context_candidate_limit,
                 roles=allowed_roles,
             )
@@ -1393,7 +1394,7 @@ class ContextGraphV3Retriever:
                 raise GraphRetrievalError("embedding service returned a mismatched query vector count")
             for index, vector in enumerate(vectors):
                 nodes = self.store.semantic_search(
-                    vector, before_round=current_round, roles=allowed_roles,
+                    vector, before_round=history_cutoff, roles=allowed_roles,
                     limit=self.config.context_candidate_limit,
                     model=self.config.context_embedding_model,
                 )
@@ -1404,7 +1405,7 @@ class ContextGraphV3Retriever:
         # They ensure a valid historical source remains discoverable even when
         # lexical terms differ or a child experience was legitimately skipped.
         roots = self.store.episode_roots(
-            before_round=current_round, roles=allowed_roles,
+            before_round=history_cutoff, roles=allowed_roles,
             limit=max(4, self.config.context_candidate_limit),
         )
         add_route("episode_root", roots)
@@ -1444,6 +1445,7 @@ class ContextGraphV3Retriever:
                      *, query_context: str | None = None, render_prompt=None) -> str:
         started = time.monotonic()
         current_round = _round_number(round_id)
+        history_cutoff = current_round + (1 if role == "auditor" else 0)
         query = query_context or mandatory
         allowed_roles = ROLE_SOURCE_MAP.get(role)
         if not allowed_roles:
