@@ -302,7 +302,8 @@ class ContextGraphV3Store:
                      chunks: list[dict], source_hash: str):
         existing = self.get_source(source_key)
         if (existing and existing["status"] != "ready"
-                and existing.get("expected_chunks", 0) not in {0, len(chunks)}):
+                and (existing.get("expected_chunks", 0) == 0
+                     or existing.get("expected_chunks", 0) != len(chunks))):
             # A V3-era or differently segmented manifest is rebuilt against
             # the current semantic chunk boundaries. Old nodes remain immutable
             # but are no longer counted as this source's committed chunks.
@@ -1076,7 +1077,6 @@ class ContextGraphV3Maintainer:
                                 f"source {source_key} has chunks that could not be summarized: "
                                 f"{[index for index, _ in batch]}"
                             )
-                self._ensure_episode_root  # keep method visible to static analyzers
                 await self._ensure_episode_root(role, round_id, raw_file, raw, source_key)
                 await self._ensure_embeddings(source_key)
                 self.store.finalize_source(
