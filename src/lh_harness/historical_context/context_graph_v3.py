@@ -1192,14 +1192,21 @@ class ContextGraphV3Maintainer:
                     source["role"], source["round_id"], [source["raw_file"]]
                 )
             else:
-                self.store.rebuild_source_index(source["source_key"])
-                if self.embedding_client is not None:
-                    await self._ensure_embeddings(source["source_key"])
-                self.store.finalize_source(
-                    source["source_key"],
-                    embedding_model=self.config.context_embedding_model
-                    if self.embedding_client is not None else None,
-                )
+                try:
+                    self.store.rebuild_source_index(source["source_key"])
+                    if self.embedding_client is not None:
+                        await self._ensure_embeddings(source["source_key"])
+                    self.store.finalize_source(
+                        source["source_key"],
+                        embedding_model=self.config.context_embedding_model
+                        if self.embedding_client is not None else None,
+                    )
+                except Exception as exc:
+                    if isinstance(exc, GraphConstructionError):
+                        raise
+                    raise GraphConstructionError(
+                        f"failed to reconcile graph indexes for {source['source_key']}: {exc}"
+                    ) from exc
 
     async def ingest(self, role: str, round_id: str, raw_files: list[str]):
         if role not in {"executor", "auditor"}:
