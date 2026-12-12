@@ -598,21 +598,63 @@ class ContextGraphV3Store:
 
     def search(self, query: str, *, before_round: int, limit: int,
                roles: tuple[str, ...] | list[str] | None = None) -> list[dict]:
-        query_terms = sorted(terms(query))[:96]
+        query_counts = _term_counts(query)
+        query_terms = sorted(query_counts)[:96]
         if not query_terms or limit < 1:
             return []
+        role_clause = ""
+        role_values = []
+        if roles:
+            role_clause = " AND n.role IN (" + ",".join("?" for _ in roles) + ")"
+            role_values = list(roles)
         placeholders = ",".join("?" for _ in query_terms)
         with self._connect() as conn:
-            rows = conn.execute(f"""
-                SELECT n.*,COUNT(DISTINCT p.term) AS lexical_score
+            total_docs = conn.execute(
+                "SELECT COUNT(*) AS n FROM nodes n WHERE n.round_index<? AND n.active=1" + role_clause,
+                [before_round, *role_values],
+            ).fetchone()["n"]
+            if not total_docs:
+                return []
+            df_rows = conn.execute(f"""
+                SELECT p.term,COUNT(DISTINCT p.node_id) AS df
                 FROM postings p JOIN nodes n ON n.node_id=p.node_id
-                WHERE p.term IN ({placeholders})
-                  AND n.round_index < ? AND n.active=1
-                GROUP BY n.node_id
-                ORDER BY lexical_score DESC,n.round_index DESC,n.node_id
-                LIMIT ?
-            """, (*query_terms, before_round, limit)).fetchall()
-        return [self._row_node(row) for row in rows]
+                WHERE p.term IN ({placeholders}) AND n.round_index<? AND n.active=1
+                {role_clause}
+                GROUP BY p.term
+            """, [*query_terms, before_round, *role_values]).fetchall()
+            document_frequency = {row["term"]: row["df"] for row in df_rows}
+            rows = conn.execute(f"""
+                SELECT n.*,p.term,p.term_freq,
+                       (SELECT COALESCE(SUM(p2.term_freq),1) FROM postings p2 WHERE p2.node_id=n.node_id) AS doc_length
+                FROM postings p JOIN nodes n ON n.node_id=p.node_id
+                WHERE p.term IN ({placeholders}) AND n.round_index<? AND n.active=1
+                {role_clause}
+            """, [*query_terms, before_round, *role_values]).fetchall()
+        if not rows:
+            return []
+        doc_lengths = {row["node_id"]: row["doc_length"] for row in rows}
+        average_length = max(1.0, sum(doc_lengths.values()) / max(1, len(doc_lengths)))
+        scores = {}
+        records = {}
+        k1, b = 1.5, 0.75
+        for row in rows:
+            node_id, term = row["node_id"], row["term"]
+            frequency = row["term_freq"]
+            df = document_frequency.get(term, 0)
+            inverse = math.log(1.0 + (total_docs - df + 0.5) / (df + 0.5))
+            length = row["doc_length"]
+            denominator = frequency + k1 * (1.0 - b + b * length / average_length)
+            contribution = inverse * (frequency * (k1 + 1.0) / denominator)
+            contribution *= math.log1p(query_counts[term])
+            scores[node_id] = scores.get(node_id, 0.0) + contribution
+            records[node_id] = row
+        ranked = sorted(scores, key=lambda node_id: (-scores[node_id], -records[node_id]["round_index"], node_id))
+        output = []
+        for node_id in ranked[:limit]:
+            item = self._row_node(records[node_id])
+            item["lexical_score"] = scores[node_id]
+            output.append(item)
+        return output
 
     def get_node(self, node_id: str, *, before_round: int | None = None) -> dict | None:
         with self._connect() as conn:
@@ -627,7 +669,14 @@ class ContextGraphV3Store:
                 ).fetchone()
         return self._row_node(row) if row else None
 
-    def neighbors(self, node_id: str, *, before_round: int, limit: int) -> list[dict]:
+    def neighbors(self, node_id: str, *, before_round: int, limit: int,
+                  roles: tuple[str, ...] | list[str] | None = None) -> list[dict]:
+        role_clause = ""
+        values = [node_id, node_id, node_id, before_round]
+        if roles:
+            role_clause = " AND n.role IN (" + ",".join("?" for _ in roles) + ")"
+            values.extend(roles)
+        values.append(limit)
         with self._connect() as conn:
             rows = conn.execute("""
                 SELECT n.*,e.relation AS via_relation,e.reason AS relation_reason,
@@ -635,8 +684,7 @@ class ContextGraphV3Store:
                 FROM edges e JOIN nodes n
                   ON n.node_id=CASE WHEN e.source=? THEN e.target ELSE e.source END
                 WHERE (e.source=? OR e.target=?) AND n.active=1 AND n.round_index<?
-                ORDER BY n.round_index DESC,n.node_id LIMIT ?
-            """, (node_id, node_id, node_id, before_round, limit)).fetchall()
+            """ + role_clause + " ORDER BY n.round_index DESC,n.node_id LIMIT ?", values).fetchall()
         return [self._row_node(row) for row in rows]
 
     @staticmethod
