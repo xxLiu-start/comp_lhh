@@ -96,6 +96,8 @@ class HistoricalContextConfig:
                 raise ValueError(f"{name} must be a positive integer")
         if type(self.context_construction_retries) is not int or self.context_construction_retries < 0:
             raise ValueError("context_construction_retries must be a nonnegative integer")
+        if self.context_max_navigation_hops > 4 or self.context_max_navigation_nodes > 128:
+            raise ValueError("V4 graph navigation limits exceed safe bounds")
         if type(self.context_semantic_search) is not bool:
             raise ValueError("context_semantic_search must be boolean")
         if bool(self.context_embedding_base_url) != bool(self.context_embedding_model):
