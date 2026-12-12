@@ -11,6 +11,7 @@ from lh_harness.historical_context.context_graph_v3 import (
     ContextGraphV3Maintainer,
     ContextGraphV3Retriever,
     ContextGraphV3Store,
+    GraphConstructionError,
     GraphRetrievalError,
 )
 
@@ -22,6 +23,13 @@ class MockContextLLM:
 
     async def __call__(self, purpose, payload):
         self.calls.append((purpose, payload))
+        if purpose == "summarize_episode_root":
+            return {
+                "title": "Docker deployment history",
+                "summary": "Historical Docker environment configuration and validation experience.",
+                "search_description": "Docker Compose APP_ENV deployment environment failure and repair",
+                "keywords": ["Docker", "Compose", "APP_ENV", "deployment"],
+            }
         if purpose == "summarize_context_batch":
             return {
                 "nodes": [
@@ -41,10 +49,14 @@ class MockContextLLM:
         if purpose == "plan_context_graph_search":
             return {"queries": [payload["current_task_context"][:240]]}
         if purpose == "select_context_nodes":
+            candidate = next(
+                (node for node in payload["candidate_nodes"] if node["node_type"] != "episode_root"),
+                payload["candidate_nodes"][0],
+            )
             return {
                 "choices": [
                     {
-                        "node_id": payload["candidate_nodes"][0]["node_id"],
+                        "node_id": candidate["node_id"],
                         "action": self.action,
                         "reason": "The current task concerns the same Docker environment variable.",
                     }
@@ -72,7 +84,7 @@ def make_config(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_v3_single_round_build_then_select_and_expand_raw_context(tmp_path):
+async def test_v4_source_manifest_builds_episode_root_and_selects_raw_context(tmp_path):
     config = make_config(tmp_path)
     store = ContextGraphV3Store(tmp_path / "run")
     llm = MockContextLLM(action="EXPAND")
@@ -83,16 +95,24 @@ async def test_v3_single_round_build_then_select_and_expand_raw_context(tmp_path
         "Error: APP_ENV is missing from the environment.\n"
         "Next: inspect the environment file.\n"
     )
-    raw_file = store.archive.save("round_001", "executor_output.md", raw_text)
+    raw_file = store.archive.save("round_001", "auditor_report.md", raw_text)
 
     await ContextGraphV3Maintainer(store, llm, config, metrics).ingest(
-        "executor", "round_001", [raw_file]
+        "auditor", "round_001", [raw_file]
     )
 
     stats = store.stats()
-    assert stats["nodes"] == 1
-    assert stats["sources"]["processed"] == 1
-    node = store.search("Docker APP_ENV environment missing", before_round=2, limit=10)[0]
+    assert stats["nodes"] == 2
+    assert stats["sources"]["ready"] == 1
+    manifest = store.source_manifests(before_round=2, roles=("auditor",))[0]
+    assert manifest["status"] == "ready"
+    assert manifest["root_node_id"]
+    root = store.get_node(manifest["root_node_id"])
+    assert root["node_type"] == "episode_root"
+    node = next(
+        node for node in store.search("Docker APP_ENV environment missing", before_round=2, limit=10)
+        if node["node_type"] != "episode_root"
+    )
     assert node["summary"] in raw_text or node["summary"] == "Docker Compose failed because APP_ENV was missing."
     assert node["raw_refs"][0]["raw_file"] == raw_file
 
@@ -113,7 +133,8 @@ async def test_v3_single_round_build_then_select_and_expand_raw_context(tmp_path
     )
     assert "APP_ENV is missing" in selected
     assert "docker compose up -d" in selected
-    assert llm.calls[-1][0] == "select_context_nodes"
+    assert any(purpose == "plan_context_graph_search" for purpose, _ in llm.calls)
+    assert any(purpose == "select_context_nodes" for purpose, _ in llm.calls)
 
 
 @pytest.mark.asyncio
@@ -182,18 +203,18 @@ async def test_v3_first_round_without_history_is_not_an_error(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_v3_prior_archived_trajectory_without_nodes_is_graph_error(tmp_path):
+async def test_v4_unreadable_prior_source_fails_graph_construction_barrier(tmp_path):
     config = make_config(tmp_path)
     graph = HistoricalContextGraph(
         config=config, benchmark="fixture", task_id="missing-nodes", run_id="trial",
         llm=MockContextLLM(),
     )
     graph.v3_store.mark_source(
-        "executor:round_001:raw/round_001/executor_output.md:hash",
-        "raw/round_001/executor_output.md", "executor", "round_001", "partial",
+        "auditor:round_001:raw/round_001/auditor_report.md:hash",
+        "raw/round_001/auditor_report.md", "auditor", "round_001", "partial",
         "node extraction failed",
     )
-    with pytest.raises(GraphRetrievalError, match="graph search returned no nodes"):
+    with pytest.raises(GraphConstructionError, match="cannot read archived source"):
         await graph.choose(
             "manager", mandatory="Current task: configure database.", original="",
             round_id="round_002", rounds=[], agent=None, env=None, budget=None,
@@ -211,7 +232,7 @@ async def test_v3_candidates_rejected_by_selector_raise_graph_error(tmp_path):
         "Docker startup failed because APP_ENV was missing.\\n",
     )
     await ContextGraphV3Maintainer(store, llm, config, None).ingest(
-        "executor", "round_001", [raw_file]
+        "auditor", "round_001", [raw_file]
     )
     retriever = ContextGraphV3Retriever(store, llm, config, Metrics(tmp_path / "metrics.json"))
     with pytest.raises(GraphRetrievalError, match="selector returned no usable nodes"):
@@ -257,7 +278,7 @@ async def test_v3_incremental_ingest_does_not_duplicate_processed_source(tmp_pat
     first_stats = store.stats()
     await maintainer.ingest("executor", "round_001", [raw_file])
     assert len(llm.calls) == first_calls
-    assert store.stats()["nodes"] == first_stats["nodes"] == 1
+    assert store.stats()["nodes"] == first_stats["nodes"] == 2
 
 
 @pytest.mark.asyncio
@@ -283,7 +304,7 @@ async def test_v3_harness_archive_and_role_selection_uses_only_graph_context(tmp
     assert graph.v3_store.stats()["nodes"] >= 2
 
     selected = await graph.choose(
-        "manager",
+        "auditor",
         mandatory="Current task: configure Docker APP_ENV.",
         original="DO_NOT_USE_RAW_ROUND_HISTORY",
         round_id="round_002",
@@ -299,7 +320,7 @@ async def test_v3_harness_archive_and_role_selection_uses_only_graph_context(tmp
 
 
 @pytest.mark.asyncio
-async def test_v3_context_manager_propagates_graph_retrieval_error(tmp_path):
+async def test_v4_context_manager_propagates_graph_retrieval_error(tmp_path):
     config = make_config(tmp_path)
     graph = HistoricalContextGraph(
         config=config, benchmark="fixture", task_id="empty", run_id="trial",
