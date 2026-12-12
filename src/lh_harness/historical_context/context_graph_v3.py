@@ -420,9 +420,15 @@ class ContextGraphV3Store:
                         HAVING COUNT(p.term)=0
                     )
                 """, (source["source_key"], source["source_key"])).fetchone()["n"]
+                missing_nodes = conn.execute("""
+                    SELECT COUNT(*) AS n FROM source_chunks c
+                    LEFT JOIN nodes n ON n.node_id=c.node_id
+                    WHERE c.source_key=? AND c.status='done'
+                      AND (n.node_id IS NULL OR n.active=0)
+                """, (source["source_key"],)).fetchone()["n"]
             if (counts["total"] != source["expected_chunks"]
                     or counts["terminal"] != source["expected_chunks"]
-                    or counts["failed"] or counts["missing_hash"] or unindexed):
+                    or counts["failed"] or counts["missing_hash"] or unindexed or missing_nodes):
                 raise GraphConstructionError(
                     f"historical source {source['source_key']} failed manifest/index integrity checks"
                 )
@@ -527,7 +533,7 @@ class ContextGraphV3Store:
             rows = conn.execute("""
                 SELECT n.* FROM nodes n
                 JOIN source_chunks c ON c.node_id=n.node_id
-                WHERE c.source_key=? AND c.status='done'
+                WHERE c.source_key=? AND c.status='done' AND n.active=1
                 ORDER BY c.chunk_index
             """, (source_key,)).fetchall()
         return [self._row_node(row) for row in rows]
