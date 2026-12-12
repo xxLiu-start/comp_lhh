@@ -482,6 +482,33 @@ class ContextGraphV3Store:
             row = conn.execute("SELECT * FROM sources WHERE source_key=?", (source_key,)).fetchone()
         return dict(row) if row else None
 
+    def rebuild_source_index(self, source_key: str):
+        """Repair missing/stale postings from immutable node summaries."""
+        source = self.get_source(source_key)
+        if source is None or not source.get("root_node_id"):
+            raise GraphConstructionError(f"source {source_key} has no Episode Root to index")
+        nodes = [self.get_node(source["root_node_id"]), *self.source_nodes(source_key)]
+        if any(node is None for node in nodes):
+            raise GraphConstructionError(f"source {source_key} references a missing graph node")
+        with self._connect() as conn:
+            for node in nodes:
+                content = node["content"] if "content" in node else {
+                    "title": node["title"], "summary": node["summary"],
+                    "search_description": node["search_description"],
+                    "keywords": node["keywords"],
+                }
+                counts = _term_counts(" ".join([
+                    content["title"], content["summary"],
+                    content["search_description"], *content["keywords"],
+                ]))
+                if not counts:
+                    raise GraphConstructionError(f"node {node['node_id']} has no searchable summary terms")
+                conn.execute("DELETE FROM postings WHERE node_id=?", (node["node_id"],))
+                conn.executemany(
+                    "INSERT INTO postings(term,node_id,term_freq) VALUES(?,?,?)",
+                    [(term, node["node_id"], frequency) for term, frequency in counts.items()],
+                )
+
     def source_nodes(self, source_key: str) -> list[dict]:
         with self._connect() as conn:
             rows = conn.execute("""
@@ -1123,20 +1150,25 @@ class ContextGraphV3Maintainer:
                 with self.store._connect() as conn:
                     conn.execute("""
                         UPDATE sources SET status='failed',root_node_id=NULL,ready_at=NULL,
+                            created_nodes=(SELECT COUNT(*) FROM source_chunks
+                                           WHERE source_key=? AND status='done'),
                             error='Episode Root missing during integrity reconciliation',updated_at=?
                         WHERE source_key=?
-                    """, (_now(), source["source_key"]))
+                    """, (source["source_key"], _now(), source["source_key"]))
                 source["status"] = "failed"
             if (source["status"] != "ready"
                     or not self.store.source_matches_chunks(source["source_key"], chunks)):
                 await self.ingest(
                     source["role"], source["round_id"], [source["raw_file"]]
                 )
-            elif self.embedding_client is not None:
-                await self._ensure_embeddings(source["source_key"])
+            else:
+                self.store.rebuild_source_index(source["source_key"])
+                if self.embedding_client is not None:
+                    await self._ensure_embeddings(source["source_key"])
                 self.store.finalize_source(
                     source["source_key"],
-                    embedding_model=self.config.context_embedding_model,
+                    embedding_model=self.config.context_embedding_model
+                    if self.embedding_client is not None else None,
                 )
 
     async def ingest(self, role: str, round_id: str, raw_files: list[str]):
