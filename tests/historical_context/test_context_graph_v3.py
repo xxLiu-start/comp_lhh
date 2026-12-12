@@ -357,6 +357,41 @@ async def test_v4_resegments_changed_source_and_deactivates_stale_nodes(tmp_path
 
 
 @pytest.mark.asyncio
+async def test_v4_reconciliation_repairs_missing_postings_and_root_edges(tmp_path):
+    config = make_config(tmp_path)
+    store = ContextGraphV3Store(tmp_path / "run")
+    llm = MockContextLLM()
+    raw_file = store.archive.save(
+        "round_001", "auditor_report.md",
+        "Docker deployment failure because APP_ENV was missing.\\n",
+    )
+    maintainer = ContextGraphV3Maintainer(store, llm, config, None)
+    await maintainer.ingest("auditor", "round_001", [raw_file])
+    manifest = store.source_manifests(before_round=2, roles=("auditor",))[0]
+    child = store.source_nodes(manifest["source_key"])[0]
+    with store._connect() as conn:
+        conn.execute("DELETE FROM postings WHERE node_id=?", (child["node_id"],))
+        conn.execute(
+            "DELETE FROM edges WHERE source=? AND target=? AND relation='CONTAINS'",
+            (manifest["root_node_id"], child["node_id"]),
+        )
+
+    await maintainer.repair_unready_sources(
+        before_round=2, roles=("auditor",)
+    )
+    store.assert_sources_ready(before_round=2, roles=("auditor",))
+    assert store.search(
+        "Docker APP_ENV missing", before_round=2, limit=10, roles=("auditor",)
+    )
+    with store._connect() as conn:
+        edge_count = conn.execute(
+            "SELECT COUNT(*) AS n FROM edges WHERE source=? AND target=? AND relation='CONTAINS'",
+            (manifest["root_node_id"], child["node_id"]),
+        ).fetchone()["n"]
+    assert edge_count == 1
+
+
+@pytest.mark.asyncio
 async def test_v4_auditor_can_retrieve_executor_from_same_round(tmp_path):
     config = make_config(tmp_path)
     store = ContextGraphV3Store(tmp_path / "run")
