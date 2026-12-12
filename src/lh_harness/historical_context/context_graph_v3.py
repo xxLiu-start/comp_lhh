@@ -337,7 +337,8 @@ class ContextGraphV3Store:
                 ).fetchone()
         return row is not None
 
-    def assert_sources_ready(self, *, before_round: int, roles: tuple[str, ...] | list[str]):
+    def assert_sources_ready(self, *, before_round: int, roles: tuple[str, ...] | list[str],
+                             embedding_model: str | None = None):
         manifests = self.source_manifests(before_round=before_round, roles=roles)
         for source in manifests:
             if source["status"] != "ready" or not source.get("root_node_id"):
@@ -367,7 +368,32 @@ class ContextGraphV3Store:
                 raise GraphConstructionError(
                     f"historical source {source['source_key']} failed manifest/index integrity checks"
                 )
+            if embedding_model:
+                with self._connect() as conn:
+                    expected_embeddings = conn.execute("""
+                        SELECT COUNT(*) AS n FROM (
+                            SELECT node_id FROM source_chunks
+                            WHERE source_key=? AND status='done'
+                            UNION SELECT root_node_id FROM sources WHERE source_key=?
+                        )
+                    """, (source["source_key"], source["source_key"])).fetchone()["n"]
+                    actual_embeddings = conn.execute("""
+                        SELECT COUNT(*) AS n FROM node_embeddings
+                        WHERE model=? AND node_id IN (
+                            SELECT node_id FROM source_chunks WHERE source_key=? AND status='done'
+                            UNION SELECT root_node_id FROM sources WHERE source_key=?
+                        )
+                    """, (embedding_model, source["source_key"], source["source_key"])).fetchone()["n"]
+                if actual_embeddings != expected_embeddings:
+                    raise GraphConstructionError(
+                        f"historical source {source['source_key']} has incomplete semantic embeddings"
+                    )
         return manifests
+
+    def get_source(self, source_key: str) -> dict | None:
+        with self._connect() as conn:
+            row = conn.execute("SELECT * FROM sources WHERE source_key=?", (source_key,)).fetchone()
+        return dict(row) if row else None
 
     def source_nodes(self, source_key: str) -> list[dict]:
         with self._connect() as conn:
@@ -379,7 +405,7 @@ class ContextGraphV3Store:
             """, (source_key,)).fetchall()
         return [self._row_node(row) for row in rows]
 
-    def finalize_source(self, source_key: str):
+    def finalize_source(self, source_key: str, *, embedding_model: str | None = None):
         with self._connect() as conn:
             source = conn.execute(
                 "SELECT * FROM sources WHERE source_key=?", (source_key,)
@@ -397,12 +423,28 @@ class ContextGraphV3Store:
                 "SELECT 1 FROM nodes WHERE node_id=? AND node_type='episode_root'",
                 (root,),
             ).fetchone() if root else None
+            embedding_count_ok = True
+            if embedding_model:
+                expected_embeddings = conn.execute("""
+                    SELECT COUNT(*) AS n FROM (
+                        SELECT node_id FROM source_chunks WHERE source_key=? AND status='done'
+                        UNION SELECT root_node_id FROM sources WHERE source_key=?
+                    )
+                """, (source_key, source_key)).fetchone()["n"]
+                actual_embeddings = conn.execute("""
+                    SELECT COUNT(*) AS n FROM node_embeddings
+                    WHERE model=? AND node_id IN (
+                        SELECT node_id FROM source_chunks WHERE source_key=? AND status='done'
+                        UNION SELECT root_node_id FROM sources WHERE source_key=?
+                    )
+                """, (embedding_model, source_key, source_key)).fetchone()["n"]
+                embedding_count_ok = actual_embeddings == expected_embeddings
             if (chunks["total"] != source["expected_chunks"]
                     or chunks["terminal"] != source["expected_chunks"]
-                    or chunks["failed"] or not root_exists):
+                    or chunks["failed"] or not root_exists or not embedding_count_ok):
                 conn.execute("""
                     UPDATE sources SET status='failed',error=?,updated_at=? WHERE source_key=?
-                """, ("source chunks or Episode Root failed integrity validation", _now(), source_key))
+                """, ("source chunks, Episode Root or embedding index failed integrity validation", _now(), source_key))
                 raise GraphConstructionError(
                     f"source {source_key} did not pass Graph Ready validation"
                 )
