@@ -1,5 +1,6 @@
 import json
 import sqlite3
+from pathlib import Path
 
 import pytest
 
@@ -86,6 +87,15 @@ def make_config(tmp_path, **overrides):
     )
     values.update(overrides)
     return HistoricalContextConfig(**values)
+
+
+def test_v4_config_file_loads_explicit_v4_mode():
+    config_path = Path(__file__).resolve().parents[2] / "configs" / "historical_context.toml"
+    config = HistoricalContextConfig.load(config_path)
+    assert config.version == "v4"
+    assert config.context_semantic_search is False
+    assert config.context_max_navigation_hops == 2
+    assert config.context_max_navigation_nodes == 32
 
 
 class FakeEmbeddingClient:
