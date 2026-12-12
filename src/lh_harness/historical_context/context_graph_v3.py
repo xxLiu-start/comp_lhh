@@ -497,6 +497,18 @@ class ContextGraphV3Store:
                 "SELECT 1 FROM nodes WHERE node_id=? AND node_type='episode_root'",
                 (root,),
             ).fetchone() if root else None
+            unindexed = conn.execute("""
+                SELECT COUNT(*) AS n FROM (
+                    SELECT required.node_id
+                    FROM (
+                        SELECT node_id FROM source_chunks WHERE source_key=? AND status='done'
+                        UNION SELECT root_node_id FROM sources WHERE source_key=?
+                    ) AS required
+                    LEFT JOIN postings p ON p.node_id=required.node_id
+                    GROUP BY required.node_id
+                    HAVING COUNT(p.term)=0
+                )
+            """, (source_key, source_key)).fetchone()["n"]
             embedding_count_ok = True
             if embedding_model:
                 expected_embeddings = conn.execute("""
@@ -515,7 +527,8 @@ class ContextGraphV3Store:
                 embedding_count_ok = actual_embeddings == expected_embeddings
             if (chunks["total"] != source["expected_chunks"]
                     or chunks["terminal"] != source["expected_chunks"]
-                    or chunks["failed"] or not root_exists or not embedding_count_ok):
+                    or chunks["failed"] or chunks["missing_hash"] or unindexed
+                    or not root_exists or not embedding_count_ok):
                 conn.execute("""
                     UPDATE sources SET status='failed',error=?,updated_at=? WHERE source_key=?
                 """, ("source chunks, Episode Root or embedding index failed integrity validation", _now(), source_key))
