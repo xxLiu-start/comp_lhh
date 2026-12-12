@@ -167,7 +167,8 @@ class HistoricalContextGraph:
                 # evidence cannot fit the prompt, preserve the baseline role
                 # prompt instead of silently deleting all historical context.
                 if (not selected and original and session.get("stop_reason") in {
-                    "no_graph_candidates", "context_budget_exhausted"
+                    "no_graph_candidates", "context_budget_exhausted",
+                    "model_selected_no_context",
                 }):
                     session["fallback_used"] = True
                     session["fallback_reason"] = session.get("stop_reason")
