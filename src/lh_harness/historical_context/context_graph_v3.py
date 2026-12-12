@@ -554,7 +554,7 @@ class ContextGraphV3Store:
             """, (source_key,)).fetchone()
             root = source["root_node_id"]
             root_exists = conn.execute(
-                "SELECT 1 FROM nodes WHERE node_id=? AND node_type='episode_root'",
+                "SELECT 1 FROM nodes WHERE node_id=? AND node_type='episode_root' AND active=1",
                 (root,),
             ).fetchone() if root else None
             unindexed = conn.execute("""
