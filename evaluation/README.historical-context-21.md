@@ -49,13 +49,13 @@ V4 保留原始轨迹归档，并将历史上下文组织为两层图节点：
 - LLM 查看节点摘要后决定 `SUMMARY`、`EXPAND` 或 `EXPLORE`，最多进行 2 跳有界关系导航（节点数有硬上限）。展开只读取所选节点的原始片段；不把整份来源轨迹默认注入上下文。
 
 ### 角色权限
-- Manager 只检索 Auditor 来源。
-- Auditor 只检索 Executor 来源。
+- Manager 只检索此前轮次的 Auditor 来源（round < current）。
+- Auditor 只检索 Executor 来源，并可在当前轮 Executor 输出归档后检索同轮来源（round <= current）。
 - 角色过滤在 SQLite 查询和邻居遍历代码中执行，不仅依赖 Prompt 声明。
 - 当前任务 Mandatory Context 和当前轮独立审计仍由原始 Harness 逻辑负责，不可被历史图覆盖。
 
 ### 严格失败规则
-- 第一轮没有此前的角色历史来源：正常执行，不调用历史检索。
+- 第一轮 Manager 没有此前 Auditor 来源时正常执行；第一轮 Auditor 在当前 Executor 输出归档后仍可检索同轮 Executor 经验。
 - 已有对应角色的历史来源但 Source 未达到 Graph Ready：尝试修复；修复失败抛出 `GraphConstructionError`。
 - 已有 ready 来源但多路召回和 Episode Root 检索仍无法提供节点：抛出 `GraphRetrievalError`。
 - LLM 选择不到可用节点、原始证据损坏或所选上下文无法满足预算：抛出 `GraphRetrievalError`。
