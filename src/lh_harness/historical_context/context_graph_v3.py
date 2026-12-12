@@ -300,6 +300,19 @@ class ContextGraphV3Store:
 
     def begin_source(self, source_key: str, raw_file: str, role: str, round_id: str,
                      chunks: list[dict], source_hash: str):
+        existing = self.get_source(source_key)
+        if (existing and existing["status"] != "ready"
+                and existing.get("expected_chunks", 0) not in {0, len(chunks)}):
+            # A V3-era or differently segmented manifest is rebuilt against
+            # the current semantic chunk boundaries. Old nodes remain immutable
+            # but are no longer counted as this source's committed chunks.
+            with self._connect() as conn:
+                conn.execute("DELETE FROM source_chunks WHERE source_key=?", (source_key,))
+                conn.execute("""
+                    UPDATE sources SET expected_chunks=?,created_nodes=0,
+                        root_node_id=NULL,ready_at=NULL,status='processing',error=NULL,
+                        source_hash=?,updated_at=? WHERE source_key=?
+                """, (len(chunks), source_hash, _now(), source_key))
         self.mark_source(source_key, raw_file, role, round_id, "processing",
                          expected_chunks=len(chunks), source_hash=source_hash)
         with self._connect() as conn:
