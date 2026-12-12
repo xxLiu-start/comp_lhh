@@ -491,6 +491,8 @@ class ContextGraphV3Store:
         if any(node is None for node in nodes):
             raise GraphConstructionError(f"source {source_key} references a missing graph node")
         with self._connect() as conn:
+            indexed_terms = {}
+            needs_rebuild = False
             for node in nodes:
                 content = node["content"] if "content" in node else {
                     "title": node["title"], "summary": node["summary"],
@@ -503,10 +505,21 @@ class ContextGraphV3Store:
                 ]))
                 if not counts:
                     raise GraphConstructionError(f"node {node['node_id']} has no searchable summary terms")
+                indexed_terms[node["node_id"]] = counts
+                existing_count = conn.execute(
+                    "SELECT COUNT(*) AS n FROM postings WHERE node_id=?",
+                    (node["node_id"],),
+                ).fetchone()["n"]
+                if existing_count != len(counts):
+                    needs_rebuild = True
+            if not needs_rebuild:
+                return
+            for node in nodes:
                 conn.execute("DELETE FROM postings WHERE node_id=?", (node["node_id"],))
                 conn.executemany(
                     "INSERT INTO postings(term,node_id,term_freq) VALUES(?,?,?)",
-                    [(term, node["node_id"], frequency) for term, frequency in counts.items()],
+                    [(term, node["node_id"], frequency)
+                     for term, frequency in indexed_terms[node["node_id"]].items()],
                 )
 
     def source_nodes(self, source_key: str) -> list[dict]:
