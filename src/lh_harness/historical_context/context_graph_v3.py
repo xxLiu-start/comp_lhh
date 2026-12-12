@@ -1069,11 +1069,15 @@ class ContextGraphV3Maintainer:
                 raise GraphConstructionError(
                     f"cannot reconcile historical source {source['raw_file']}: {exc}"
                 ) from exc
+            if not raw.strip():
+                raise GraphConstructionError(
+                    f"historical source {source['raw_file']} became empty after archival"
+                )
             chunks = _chunk_lines(
                 raw, max_lines=self.config.context_chunk_lines,
                 max_chars=self.config.context_chunk_chars,
             )
-            if not chunks and raw:
+            if not chunks:
                 chunks = [{"start_line": 1, "end_line": 1, "text": raw}]
             if (source["status"] != "ready"
                     or not self.store.source_matches_chunks(source["source_key"], chunks)):
@@ -1127,7 +1131,7 @@ class ContextGraphV3Maintainer:
                                 role, round_id, raw_file, source_key, batch
                             )
                         except Exception as exc:
-                            for index, _ in batch:
+                            for index, chunk in batch:
                                 if self.store.chunk_status(source_key, index) not in {"done", "skipped"}:
                                     self.store.mark_chunk(
                                         source_key, index, "failed", error=str(exc)[:1000],
