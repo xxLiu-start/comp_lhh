@@ -4,7 +4,7 @@
 1. Original LHH：原始三角色流程、原始执行时间预算和原始评分，不启用图。
 2. Graph Context V4：完整上下文独立归档，图中只保存摘要、元数据和原文引用；LLM 选择摘要节点，必要时按需读取原文。
 
-V3 不再运行六组 V2 消融；六组配置和 V2 消融启动脚本已从此分支移除。
+V4 不再运行六组 V2 消融；六组配置和 V2 消融启动脚本已从此分支移除。
 
 ## 运行
 
@@ -79,7 +79,7 @@ max_navigation_nodes = 32
 原始 Benchmark 任务清单、评分器、角色执行流程和任务预算均不修改。
 
 ## 时间与成本
-Final Context Graph 固定排除图初始化、维护、摘要生成、索引更新、节点选择、关联探索和原文读取的任务预算计时。图模型调用仍有独立 900 秒保护上限；这不是 Agent 任务执行预算。
+Graph Context V4 固定排除图初始化、维护、摘要生成、索引更新、节点选择、关联探索和原文读取的任务预算计时。图模型调用仍有独立 900 秒保护上限；这不是 Agent 任务执行预算。
 
 图时间不会从成本统计中消失：graph_time.json 记录墙钟、图维护时间、检索时间和任务有效执行时间；图模型 Provider Token 计入总用量；端到端时间仍包括图开销。图版可能实际运行更久，必须同时报告 Agent 执行时间、端到端时间和总 Token。
 
@@ -114,4 +114,4 @@ bash evaluation/run_context_graph_v3_single_task.sh \
 
 单题结束后，先检查 trial 的 `graph_time.json`、图根目录的 `metrics.json` 和 `context_graph_v3/context_graph.sqlite3`。至少确认 Manager、Executor、Auditor 的输入/输出归档、节点创建、节点选择、原文展开和实际注入记录。若图候选为空或原文校验失败，历史注入必须为 0；不得用原始历史轨迹兜底。
 
-本脚本需要在已经启动 Qwen 服务、可访问 Docker daemon 且 21 题基线数据/镜像已准备好的 Linux 环境运行。GitHub Actions 的 V3 smoke test 使用模拟 LLM，不会连接你的 Qwen 服务或运行 Terminal-Bench 容器。
+本脚本需要在已经启动 Qwen 服务、可访问 Docker daemon 且 21 题基线数据/镜像已准备好的 Linux 环境运行。GitHub Actions 的 V4 smoke test 使用模拟 LLM，不会连接你的 Qwen 服务或运行 Terminal-Bench 容器。
