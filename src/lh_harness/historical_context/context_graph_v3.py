@@ -1532,7 +1532,7 @@ class ContextGraphV3Retriever:
                     parents_without_neighbors.append(parent)
                     continue
                 neighbors = self.store.neighbors(
-                    parent["node_id"], before_round=current_round,
+                    parent["node_id"], before_round=history_cutoff,
                     limit=min(self.config.context_neighbor_limit, remaining),
                     roles=allowed_roles,
                 )
