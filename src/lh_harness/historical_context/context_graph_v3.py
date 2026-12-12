@@ -392,8 +392,21 @@ class ContextGraphV3Store:
                     f"historical source {source['source_key']} failed manifest/index integrity checks"
                 )
             try:
+                raw_cache = {}
                 for node in [root, *self.source_nodes(source["source_key"])]:
-                    self.read_full(node)
+                    for ref in node["raw_refs"]:
+                        raw_text = raw_cache.get(ref["raw_file"])
+                        if raw_text is None:
+                            raw_text = read_text(scoped_path(self.root, ref["raw_file"]))
+                            raw_cache[ref["raw_file"]] = raw_text
+                        if digest(raw_text) != ref["raw_hash"]:
+                            raise ValueError("raw content hash mismatch")
+                        lines = raw_text.splitlines(keepends=True)
+                        if not 1 <= ref["start_line"] <= ref["end_line"] <= len(lines):
+                            raise ValueError("invalid raw evidence line range")
+                        fragment = "".join(lines[ref["start_line"] - 1:ref["end_line"]])
+                        if digest(fragment) != ref["content_hash"]:
+                            raise ValueError("raw fragment hash mismatch")
             except Exception as exc:
                 raise GraphConstructionError(
                     f"historical source {source['source_key']} has an invalid raw evidence reference: {exc}"
