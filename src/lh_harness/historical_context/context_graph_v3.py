@@ -605,10 +605,42 @@ class ContextGraphV3Retriever:
         started = time.monotonic()
         current_round = _round_number(round_id)
         query = query_context or mandatory
-        candidates = self.store.search(
-            query, before_round=current_round,
-            limit=self.config.context_candidate_limit,
-        )
+        # Let the role model formulate graph-search concepts instead of relying
+        # only on a fixed lexical query copied from the role prompt.
+        search_plan = await self.llm("plan_context_graph_search", {
+            "instructions": (
+                "Plan a small set of precise searches over the historical context graph for this role. "
+                "Return JSON {queries:[string,...]}. Use task-specific entities, tools, errors, artifacts, "
+                "methods and constraints that are likely to appear in historical node summaries. "
+                "Provide 1 to 4 short, distinct queries. Do not answer the task and do not invent history."
+            ),
+            "role": role,
+            "round_id": round_id,
+            "current_task_context": query,
+        })
+        queries = search_plan.get("queries") if isinstance(search_plan, dict) else None
+        if (not isinstance(queries, list) or not 1 <= len(queries) <= 4
+                or not all(isinstance(item, str) and item.strip() for item in queries)):
+            raise GraphRetrievalError(
+                f"{role} produced an invalid graph-search plan for {round_id}"
+            )
+        # Keep the task's original query as a recall anchor while adding
+        # model-generated semantic search directions.
+        candidates_by_id = {}
+        for search_query in [query, *queries]:
+            for node in self.store.search(
+                search_query, before_round=current_round,
+                limit=self.config.context_candidate_limit,
+            ):
+                candidates_by_id[node["node_id"]] = node
+        candidates = sorted(
+            candidates_by_id.values(),
+            key=lambda node: (
+                -node.get("lexical_score", 0),
+                -int(node["round_id"].split("_", 1)[1]),
+                node["node_id"],
+            ),
+        )[:self.config.context_candidate_limit]
         if not candidates:
             self.last_session = {
                 "role": role, "round_id": round_id, "graph_revision": self.store.revision,
