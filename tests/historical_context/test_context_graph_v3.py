@@ -357,6 +357,54 @@ async def test_v4_resegments_changed_source_and_deactivates_stale_nodes(tmp_path
 
 
 @pytest.mark.asyncio
+async def test_v4_auditor_can_retrieve_executor_from_same_round(tmp_path):
+    config = make_config(tmp_path)
+    store = ContextGraphV3Store(tmp_path / "run")
+    llm = MockContextLLM(action="SUMMARY")
+    raw_file = store.archive.save(
+        "round_001", "executor_output.md",
+        "Executor completed the Docker configuration and verified APP_ENV.\\n",
+    )
+    await ContextGraphV3Maintainer(store, llm, config, None).ingest(
+        "executor", "round_001", [raw_file]
+    )
+
+    retriever = ContextGraphV3Retriever(
+        store, llm, config, Metrics(tmp_path / "metrics.json")
+    )
+    selected = await retriever.select(
+        "auditor", mandatory="Audit the current Executor result.",
+        original="", round_id="round_001",
+        query_context="Docker APP_ENV configuration verification",
+    )
+    assert "Docker Compose failed because APP_ENV was missing." in selected
+    assert retriever.last_session["injected_node_ids"]
+
+
+@pytest.mark.asyncio
+async def test_v4_manager_does_not_retrieve_current_round_auditor(tmp_path):
+    config = make_config(tmp_path)
+    store = ContextGraphV3Store(tmp_path / "run")
+    llm = MockContextLLM(action="SUMMARY")
+    raw_file = store.archive.save(
+        "round_001", "auditor_report.md",
+        "Current round audit reports Docker APP_ENV verification.\\n",
+    )
+    await ContextGraphV3Maintainer(store, llm, config, None).ingest(
+        "auditor", "round_001", [raw_file]
+    )
+    retriever = ContextGraphV3Retriever(
+        store, llm, config, Metrics(tmp_path / "metrics.json")
+    )
+    with pytest.raises(GraphRetrievalError, match="no role-authorized nodes"):
+        await retriever.select(
+            "manager", mandatory="Manager current round prompt.",
+            original="", round_id="round_001",
+            query_context="Docker APP_ENV verification",
+        )
+
+
+@pytest.mark.asyncio
 async def test_v4_manager_candidates_are_limited_to_auditor_sources(tmp_path):
     config = make_config(tmp_path)
     store = ContextGraphV3Store(tmp_path / "run")
