@@ -1,6 +1,6 @@
 [historical_context]
 enabled = false
-version = "v3"
+version = "v4"
 storage_backend = "filesystem"
 
 [historical_context.storage]
