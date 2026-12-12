@@ -407,10 +407,10 @@ class ContextGraphV3Store:
         role = node["source"]["role"]
         round_id = node["source"]["round_id"]
         round_index = _round_number(round_id)
-        indexed_terms = sorted(terms(" ".join([
+        indexed_terms = _term_counts(" ".join([
             node["content"]["title"], node["content"]["summary"],
             node["content"]["search_description"], *node["content"]["keywords"],
-        ])))
+        ]))
         with self._connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
             conn.execute("""
@@ -426,8 +426,8 @@ class ContextGraphV3Store:
                 node["token_estimate"], node["created_at"],
             ))
             conn.executemany(
-                "INSERT OR IGNORE INTO postings(term,node_id) VALUES(?,?)",
-                [(term, node_id) for term in indexed_terms],
+                "INSERT OR REPLACE INTO postings(term,node_id,term_freq) VALUES(?,?,?)",
+                [(term, node_id, frequency) for term, frequency in indexed_terms.items()],
             )
             for edge in proposed_edges:
                 target = edge.get("target_id")
@@ -469,10 +469,135 @@ class ContextGraphV3Store:
                     status='done',node_id=excluded.node_id,error=NULL
             """, (source_key, chunk_index, node_id))
             conn.execute(
+                "UPDATE sources SET created_nodes=created_nodes+1,updated_at=? WHERE source_key=?",
+                (_now(), source_key),
+            )
+            conn.execute(
                 "UPDATE graph_meta SET value=CAST(value AS INTEGER)+1 WHERE key='revision'"
             )
 
-    def search(self, query: str, *, before_round: int, limit: int) -> list[dict]:
+    def commit_episode_root(self, node: dict[str, Any], source_key: str,
+                            child_ids: list[str]):
+        node_id = node["node_id"]
+        content = node["content"]
+        indexed_terms = _term_counts(" ".join([
+            content["title"], content["summary"], content["search_description"],
+            *content["keywords"],
+        ]))
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            source = conn.execute(
+                "SELECT * FROM sources WHERE source_key=?", (source_key,)
+            ).fetchone()
+            if source is None:
+                raise GraphConstructionError("Episode Root has no source manifest")
+            for child_id in child_ids:
+                child = conn.execute(
+                    "SELECT node_id FROM nodes WHERE node_id=? AND role=? AND round_id=?",
+                    (child_id, source["role"], source["round_id"]),
+                ).fetchone()
+                if child is None:
+                    raise GraphConstructionError(f"Episode Root references missing child {child_id}")
+            conn.execute("""
+                INSERT INTO nodes(node_id,node_type,role,round_id,round_index,title,summary,
+                    search_description,keywords,raw_refs,token_estimate,created_at,active)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,1)
+            """, (
+                node_id, "episode_root", source["role"], source["round_id"],
+                _round_number(source["round_id"]), content["title"], content["summary"],
+                content["search_description"], json.dumps(content["keywords"], ensure_ascii=False),
+                json.dumps(node["raw_refs"], ensure_ascii=False), node["token_estimate"], node["created_at"],
+            ))
+            conn.executemany(
+                "INSERT OR REPLACE INTO postings(term,node_id,term_freq) VALUES(?,?,?)",
+                [(term, node_id, frequency) for term, frequency in indexed_terms.items()],
+            )
+            for child_id in child_ids:
+                conn.execute("""
+                    INSERT OR IGNORE INTO edges(source,target,relation,reason,confidence,evidence_ref,created_at)
+                    VALUES(?,?,?,?,?,?,?)
+                """, (node_id, child_id, "CONTAINS",
+                      "Episode Root groups evidence nodes from the same archived source.",
+                      1.0, json.dumps(node["raw_refs"][0], ensure_ascii=False), _now()))
+            conn.execute("""
+                UPDATE sources SET root_node_id=?,created_nodes=created_nodes+1,updated_at=?
+                WHERE source_key=?
+            """, (node_id, _now(), source_key))
+            conn.execute(
+                "UPDATE graph_meta SET value=CAST(value AS INTEGER)+1 WHERE key='revision'"
+            )
+
+    def upsert_embeddings(self, node_ids: list[str], vectors: list[list[float]], model: str):
+        if len(node_ids) != len(vectors):
+            raise ValueError("embedding IDs and vectors have different lengths")
+        with self._connect() as conn:
+            for node_id, vector in zip(node_ids, vectors):
+                if not vector or any(not math.isfinite(value) for value in vector):
+                    raise ValueError("invalid node embedding")
+                conn.execute("""
+                    INSERT INTO node_embeddings(node_id,model,dimension,vector_json,created_at)
+                    VALUES(?,?,?,?,?)
+                    ON CONFLICT(node_id) DO UPDATE SET model=excluded.model,
+                        dimension=excluded.dimension,vector_json=excluded.vector_json,
+                        created_at=excluded.created_at
+                """, (node_id, model, len(vector), json.dumps(vector), _now()))
+
+    def missing_embedding_nodes(self, source_key: str, model: str) -> list[dict]:
+        with self._connect() as conn:
+            rows = conn.execute("""
+                SELECT n.* FROM nodes n
+                LEFT JOIN node_embeddings e ON e.node_id=n.node_id AND e.model=?
+                WHERE n.node_id IN (
+                    SELECT node_id FROM source_chunks WHERE source_key=? AND status='done'
+                    UNION SELECT root_node_id FROM sources WHERE source_key=?
+                ) AND e.node_id IS NULL
+                ORDER BY n.node_id
+            """, (model, source_key, source_key)).fetchall()
+        return [self._row_node(row) for row in rows]
+
+    def semantic_search(self, vector: list[float], *, before_round: int, roles: tuple[str, ...],
+                        limit: int, model: str) -> list[dict]:
+        if not vector or not roles or limit < 1:
+            return []
+        placeholders = ",".join("?" for _ in roles)
+        with self._connect() as conn:
+            rows = conn.execute(f"""
+                SELECT n.*,e.dimension,e.vector_json
+                FROM node_embeddings e JOIN nodes n ON n.node_id=e.node_id
+                WHERE e.model=? AND n.round_index<? AND n.active=1
+                  AND n.role IN ({placeholders})
+            """, (model, before_round, *roles)).fetchall()
+        norm_query = math.sqrt(sum(value * value for value in vector))
+        scored = []
+        for row in rows:
+            if row["dimension"] != len(vector) or not norm_query:
+                continue
+            other = json.loads(row["vector_json"])
+            norm_other = math.sqrt(sum(value * value for value in other))
+            if not norm_other:
+                continue
+            score = sum(a * b for a, b in zip(vector, other)) / (norm_query * norm_other)
+            if score > 0:
+                item = self._row_node(row)
+                item["semantic_score"] = score
+                scored.append(item)
+        scored.sort(key=lambda item: (-item["semantic_score"], -_round_number(item["round_id"]), item["node_id"]))
+        return scored[:limit]
+
+    def episode_roots(self, *, before_round: int, roles: tuple[str, ...], limit: int) -> list[dict]:
+        if not roles or limit < 1:
+            return []
+        placeholders = ",".join("?" for _ in roles)
+        with self._connect() as conn:
+            rows = conn.execute(f"""
+                SELECT * FROM nodes WHERE node_type='episode_root' AND active=1
+                  AND round_index<? AND role IN ({placeholders})
+                ORDER BY round_index DESC,node_id DESC LIMIT ?
+            """, (before_round, *roles, limit)).fetchall()
+        return [self._row_node(row) for row in rows]
+
+    def search(self, query: str, *, before_round: int, limit: int,
+               roles: tuple[str, ...] | list[str] | None = None) -> list[dict]:
         query_terms = sorted(terms(query))[:96]
         if not query_terms or limit < 1:
             return []
