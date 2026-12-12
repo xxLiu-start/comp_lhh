@@ -38,7 +38,7 @@ class HistoricalContextGraph:
         self.config = config
         self.graph_root = Path(config.root).expanduser().absolute() / path_component(benchmark) / path_component(task_id) / path_component(run_id)
         self.store = FileStore(self.graph_root)
-        self.v3_store = ContextGraphV3Store(self.graph_root) if config.version == 'v3' else None
+        self.v3_store = ContextGraphV3Store(self.graph_root) if config.version in {'v3','v4'} else None
         self.metrics = Metrics(self.store.root / "metrics.json")
         self.llm = llm
         self._failed_sources: set[str] = set()
@@ -49,7 +49,7 @@ class HistoricalContextGraph:
         self._assembled_prompts={}
 
     def bind(self, agent, env, budget):
-        if self.config.version in {'v2','v3'} and self.config.tokenizer_path is None:
+        if self.config.version in {'v2','v3','v4'} and self.config.tokenizer_path is None:
             leaf, seen = agent, set()
             while hasattr(leaf,'original') and id(leaf) not in seen:
                 seen.add(id(leaf)); leaf=leaf.original
@@ -60,8 +60,8 @@ class HistoricalContextGraph:
             maintenance_timeout_seconds=self.config.maintenance_timeout_seconds,
             retrieval_timeout_seconds=self.config.retrieval_timeout_seconds,
             maintenance_max_output_tokens=self.config.graph_max_output_tokens,
-            retrieval_max_output_tokens=self.config.active_max_output_tokens if self.config.version in {'v2','v3'} else self.config.graph_max_output_tokens,
-            json_repair_attempts=1 if self.config.version in {'v2','v3'} else 0)
+            retrieval_max_output_tokens=self.config.active_max_output_tokens if self.config.version in {'v2','v3','v4'} else self.config.graph_max_output_tokens,
+            json_repair_attempts=1 if self.config.version in {'v2','v3','v4'} else 0)
 
     @graph_bookkeeping
     def record_episode(self, role, prompt, result):
@@ -92,7 +92,7 @@ class HistoricalContextGraph:
             prompt_raw = None
             if isinstance(prompt_text, str) and prompt_text.strip():
                 prompt_raw = self.store.archive.save(round_id, f"{role}_input_prompt.md", prompt_text)
-            if self.config.version == "v3" and self.config.maintenance and self.config.construction and result.status != "cancelled":
+            if self.config.version in {"v3","v4"} and self.config.maintenance and self.config.construction and result.status != "cancelled":
                 # Only index evidence that is consumed by a later role:
                 # Executor evidence feeds the Auditor; Auditor evidence feeds
                 # the next Manager. Manager outputs and role input prompts are
@@ -126,9 +126,9 @@ class HistoricalContextGraph:
                         role, round_id, extraction_raw_file or raw,
                         completion_key=f"{role}:{round_id}:{digest(text)}", trusted_audit=trusted)
         except Exception as exc:
-            if role != "manager" or self.config.version == "v3":
+            if role != "manager" or self.config.version in {"v3","v4"}:
                 self._failed_sources.add(role)
-                if self.config.version == "v3" and extract and role in {"executor", "auditor"}:
+                if self.config.version in {"v3","v4"} and extract and role in {"executor", "auditor"}:
                     self.metrics.add(
                         "context_graph_construction_error", role=role,
                         round_id=round_id, error_type=type(exc).__name__, error=str(exc),
@@ -180,7 +180,7 @@ class HistoricalContextGraph:
         try:
             if not self.role_enabled(role):
                 return None
-            if self.config.version == "v3":
+            if self.config.version in {"v3","v4"}:
                 current_round = int(round_id.split("_", 1)[1])
                 source_roles = ROLE_SOURCE_MAP.get(role, ())
                 # Manager runs before the current round's Executor/Auditor;
@@ -213,7 +213,7 @@ class HistoricalContextGraph:
                 )
             if self.config.version == 'v1' and not self.complete(role, rounds):
                 raise ValueError("history graph is incomplete; preserving original history")
-            if self.config.version == "v3":
+            if self.config.version in {"v3","v4"}:
                 selector = ContextGraphV3Retriever(
                     self.v3_store, self.bind(agent, env, budget), self.config, self.metrics
                 )
@@ -243,7 +243,7 @@ class HistoricalContextGraph:
                 **self.coverage(rounds)}
             return selected
         except Exception as exc:
-            if self.config.version == "v3" and history_expected:
+            if self.config.version in {"v3","v4"} and history_expected:
                 if isinstance(exc, GraphConstructionError):
                     self.metrics.add(
                         "context_graph_construction_error", role=role, round_id=round_id,
@@ -274,7 +274,7 @@ class HistoricalContextGraph:
             return None if fallback == "original_history" else ""
 
     def role_enabled(self, role):
-        return self.config.enabled and getattr(self.config, role, False) and (self.config.version == 'v3' or self.config.retrieval and (self.config.version == 'v1' or self.config.active_retrieval))
+        return self.config.enabled and getattr(self.config, role, False) and (self.config.version in {'v3','v4'} or self.config.retrieval and (self.config.version == 'v1' or self.config.active_retrieval))
 
     def coverage(self, rounds, *, current_round_id=None):
         state = self.store.snapshot()
