@@ -59,7 +59,7 @@ require_exact_tokens = true
 
 [historical_context.fallback]
 maintenance_failure = "preserve_raw_and_continue"
-retrieval_failure = "original_history"
+retrieval_failure = "mandatory_only"
 
 [historical_context.construction]
 enabled = true
