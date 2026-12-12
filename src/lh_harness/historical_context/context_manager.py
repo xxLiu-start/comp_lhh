@@ -187,6 +187,12 @@ class HistoricalContextGraph:
                     }
                     self.metrics.add("context_graph_retrieval", **self.last_selections[role])
                     return ""
+                maintainer = ContextGraphV3Maintainer(
+                    self.v3_store, self.bind(agent, env, budget), self.config, self.metrics
+                )
+                await maintainer.repair_unready_sources(
+                    before_round=current_round, roles=source_roles
+                )
                 self.v3_store.assert_sources_ready(
                     before_round=current_round,
                     roles=source_roles,
