@@ -1115,6 +1115,15 @@ class ContextGraphV3Maintainer:
             )
             if not chunks:
                 chunks = [{"start_line": 1, "end_line": 1, "text": raw}]
+            root = self.store.get_node(source["root_node_id"]) if source.get("root_node_id") else None
+            if source["status"] == "ready" and (root is None or root["node_type"] != "episode_root"):
+                with self.store._connect() as conn:
+                    conn.execute("""
+                        UPDATE sources SET status='failed',root_node_id=NULL,ready_at=NULL,
+                            error='Episode Root missing during integrity reconciliation',updated_at=?
+                        WHERE source_key=?
+                    """, (_now(), source["source_key"]))
+                source["status"] = "failed"
             if (source["status"] != "ready"
                     or not self.store.source_matches_chunks(source["source_key"], chunks)):
                 await self.ingest(
