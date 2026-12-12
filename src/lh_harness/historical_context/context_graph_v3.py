@@ -81,6 +81,10 @@ def _chunk_lines(text: str, *, max_lines: int, max_chars: int):
     return chunks
 
 
+class GraphRetrievalError(RuntimeError):
+    """Historical graph was expected, but usable graph context was unavailable."""
+
+
 class ContextGraphV3Store:
     """Incremental SQLite graph store; queries never materialize the whole graph."""
 
@@ -358,6 +362,15 @@ class ContextGraphV3Store:
             raise ValueError("selected context node has no readable raw content")
         return value
 
+    def has_prior_sources(self, *, before_round: int) -> bool:
+        """Whether any earlier archived trajectory was submitted for graph indexing."""
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT 1 FROM sources WHERE CAST(SUBSTR(round_id,7) AS INTEGER) < ? LIMIT 1",
+                (before_round,),
+            ).fetchone()
+        return row is not None
+
     def stats(self) -> dict:
         with self._connect() as conn:
             nodes = conn.execute("SELECT COUNT(*) AS n FROM nodes").fetchone()["n"]
@@ -604,6 +617,14 @@ class ContextGraphV3Retriever:
             }
             _metric(self.metrics, "context_graph_retrieval", **self.last_session,
                              elapsed_seconds=time.monotonic() - started)
+            history_expected = bool(original.strip()) or self.store.has_prior_sources(
+                before_round=current_round
+            )
+            if history_expected:
+                raise GraphRetrievalError(
+                    f"{role} has prior trajectory history but graph search returned no nodes "
+                    f"for {round_id}; graph construction/indexing or retrieval is inconsistent"
+                )
             return ""
 
         candidate_map = {n["node_id"]: n for n in candidates}
@@ -614,7 +635,9 @@ class ContextGraphV3Retriever:
                 "{choices:[{node_id,action,reason}]}. action must be SKIP, SUMMARY, EXPAND or EXPLORE. "
                 "SUMMARY means the summary is sufficient. EXPAND means the exact original fragment is needed. "
                 "EXPLORE means inspect only the selected node's immediate graph neighbors before deciding. "
-                "Do not invent node IDs. An empty choices list is valid. Prefer fewer high-value nodes."
+                "Do not invent node IDs. If any candidate is relevant, select it. An empty choices list is "
+                "valid only when every candidate is demonstrably irrelevant to the current task. Prefer fewer "
+                "high-value nodes, but do not silently discard all historical context when it is applicable."
             ),
             "role": role,
             "round_id": round_id,
@@ -683,7 +706,9 @@ class ContextGraphV3Retriever:
             }
             _metric(self.metrics, "context_graph_retrieval", **self.last_session,
                              elapsed_seconds=time.monotonic() - started)
-            return ""
+            raise GraphRetrievalError(
+                f"{role} has graph candidates for {round_id}, but the selector returned no usable nodes"
+            )
 
         renderer = render_prompt or (
             lambda history: mandatory + ("\n\n" + history if history else "")
@@ -712,7 +737,9 @@ class ContextGraphV3Retriever:
             }
             _metric(self.metrics, "context_graph_retrieval", **self.last_session,
                              elapsed_seconds=time.monotonic() - started)
-            return ""
+            raise GraphRetrievalError(
+                f"{role} selected graph nodes for {round_id}, but none fit the role prompt budget"
+            )
 
         rendered = "\n\n".join(history_parts)
         self.last_session = {
