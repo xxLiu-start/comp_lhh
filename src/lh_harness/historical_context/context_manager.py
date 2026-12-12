@@ -21,7 +21,7 @@ from .experience_construction import ExperienceGraphMaintainer
 from .active_retrieval import ActiveGraphRetriever
 from .context_graph_v3 import (
     ContextGraphV3Store, ContextGraphV3Maintainer, ContextGraphV3Retriever,
-    GraphRetrievalError,
+    GraphConstructionError, GraphRetrievalError, ROLE_SOURCE_MAP,
 )
 
 logger = logging.getLogger(__name__)
@@ -128,6 +128,16 @@ class HistoricalContextGraph:
         except Exception as exc:
             if role != "manager" or self.config.version == "v3":
                 self._failed_sources.add(role)
+                if self.config.version == "v3" and extract and role in {"executor", "auditor"}:
+                    self.metrics.add(
+                        "context_graph_construction_error", role=role,
+                        round_id=round_id, error_type=type(exc).__name__, error=str(exc),
+                    )
+                    if isinstance(exc, GraphConstructionError):
+                        raise
+                    raise GraphConstructionError(
+                        f"failed to archive/build {role} historical graph source for {round_id}: {exc}"
+                    ) from exc
                 if self.config.version == 'v2' and self.config.construction and extract:
                     try:
                         key = f'{role}:{round_id}:{digest(text)}'
@@ -163,8 +173,9 @@ class HistoricalContextGraph:
                 return None
             if self.config.version == "v3":
                 current_round = int(round_id.split("_", 1)[1])
-                history_expected = bool(original.strip()) or self.v3_store.has_prior_sources(
-                    before_round=current_round
+                source_roles = ROLE_SOURCE_MAP.get(role, ())
+                history_expected = self.v3_store.has_prior_sources(
+                    before_round=current_round, roles=source_roles
                 )
                 if not history_expected:
                     self.last_selections[role] = {
@@ -172,9 +183,16 @@ class HistoricalContextGraph:
                         "candidate_node_ids": [], "selected_node_ids": [],
                         "expanded_node_ids": [], "injected_node_ids": [],
                         "stop_reason": "first_round_no_historical_experience",
+                        "expected_source_roles": list(source_roles),
                     }
                     self.metrics.add("context_graph_retrieval", **self.last_selections[role])
                     return ""
+                self.v3_store.assert_sources_ready(
+                    before_round=current_round,
+                    roles=source_roles,
+                    embedding_model=self.config.context_embedding_model
+                    if self.config.context_semantic_search else None,
+                )
             if self.config.version == 'v1' and not self.complete(role, rounds):
                 raise ValueError("history graph is incomplete; preserving original history")
             if self.config.version == "v3":
@@ -208,7 +226,7 @@ class HistoricalContextGraph:
             return selected
         except Exception as exc:
             if self.config.version == "v3" and history_expected:
-                if isinstance(exc, GraphRetrievalError):
+                if isinstance(exc, (GraphConstructionError, GraphRetrievalError)):
                     raise
                 self.metrics.add(
                     "context_graph_retrieval_error", role=role, round_id=round_id,
