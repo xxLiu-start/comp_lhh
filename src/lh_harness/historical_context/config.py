@@ -55,6 +55,8 @@ class HistoricalContextConfig:
     context_embedding_model: str | None = None
     context_embedding_api_key_env: str | None = "OPENAI_API_KEY"
     context_embedding_batch_size: int = 32
+    context_max_navigation_hops: int = 2
+    context_max_navigation_nodes: int = 32
 
     def __post_init__(self) -> None:
         for name in ("enabled", "maintenance", "retrieval", "manager", "auditor", "construction", "active_retrieval", "cross_role_retrieval", "utility_auditor", "retrieval_cache", "require_exact_tokens"):
@@ -89,7 +91,7 @@ class HistoricalContextConfig:
         for budget in (self.manager_budget, self.auditor_budget):
             if budget != "auto" and (type(budget) is not int or budget < 0):
                 raise ValueError("history budgets must be nonnegative integers or auto")
-        for name in ("maintenance_timeout_seconds", "retrieval_timeout_seconds", "graph_max_output_tokens", "context_chunk_lines", "context_chunk_chars", "context_chunk_batch_size", "context_candidate_limit", "context_neighbor_limit", "context_embedding_batch_size"):
+        for name in ("maintenance_timeout_seconds", "retrieval_timeout_seconds", "graph_max_output_tokens", "context_chunk_lines", "context_chunk_chars", "context_chunk_batch_size", "context_candidate_limit", "context_neighbor_limit", "context_embedding_batch_size", "context_max_navigation_hops", "context_max_navigation_nodes"):
             if type(getattr(self, name)) is not int or getattr(self, name) < 1:
                 raise ValueError(f"{name} must be a positive integer")
         if type(self.context_construction_retries) is not int or self.context_construction_retries < 0:
@@ -129,7 +131,7 @@ class HistoricalContextConfig:
             "construction": {"enabled", "max_source_retries", "max_operation_repairs"},
             "active_retrieval": {"enabled", "strategy", "cross_role", "max_retrieval_rounds", "max_tool_calls", "max_expansion_depth", "timeout_seconds", "max_output_tokens"},
             "utility_auditor": {"enabled"}, "roles": {"manager", "executor", "auditor"}, "cache": {"enabled"},
-            "context_graph": {"chunk_lines", "chunk_chars", "chunk_batch_size", "candidate_limit", "neighbor_limit", "construction_retries", "semantic_search", "embedding_base_url", "embedding_model", "embedding_api_key_env", "embedding_batch_size"},
+            "context_graph": {"chunk_lines", "chunk_chars", "chunk_batch_size", "candidate_limit", "neighbor_limit", "construction_retries", "semantic_search", "embedding_base_url", "embedding_model", "embedding_api_key_env", "embedding_batch_size", "max_navigation_hops", "max_navigation_nodes"},
         }
         for section, names in keys.items():
             value = h.get(section, {})
@@ -192,4 +194,6 @@ class HistoricalContextConfig:
             context_embedding_base_url=sections['context_graph'].get('embedding_base_url') or None,
             context_embedding_model=sections['context_graph'].get('embedding_model') or None,
             context_embedding_api_key_env=sections['context_graph'].get('embedding_api_key_env','OPENAI_API_KEY'),
-            context_embedding_batch_size=sections['context_graph'].get('embedding_batch_size',32))
+            context_embedding_batch_size=sections['context_graph'].get('embedding_batch_size',32),
+            context_max_navigation_hops=sections['context_graph'].get('max_navigation_hops',2),
+            context_max_navigation_nodes=sections['context_graph'].get('max_navigation_nodes',32))
