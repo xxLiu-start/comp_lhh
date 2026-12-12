@@ -1443,43 +1443,86 @@ class ContextGraphV3Retriever:
             elif choice["action"] == "EXPLORE":
                 explore_roots.append(node)
 
-        if explore_roots:
+        frontier = list({node["node_id"]: node for node in explore_roots}.values())
+        visited_graph_nodes = set(candidate_map)
+        navigation_hops = 0
+        navigation_nodes_visited = 0
+        for hop in range(self.config.context_max_navigation_hops):
+            if not frontier:
+                break
             neighbor_map: dict[str, dict] = {}
-            for root in explore_roots:
+            parents_without_neighbors = []
+            remaining = max(
+                0, self.config.context_max_navigation_nodes - len(visited_graph_nodes)
+            )
+            for parent in frontier:
+                if remaining <= 0:
+                    parents_without_neighbors.append(parent)
+                    continue
                 neighbors = self.store.neighbors(
-                    root["node_id"], before_round=current_round,
-                    limit=self.config.context_neighbor_limit, roles=allowed_roles,
+                    parent["node_id"], before_round=current_round,
+                    limit=min(self.config.context_neighbor_limit, remaining),
+                    roles=allowed_roles,
                 )
-                neighbor_map.update({node["node_id"]: node for node in neighbors})
-                if not neighbors and root["node_id"] not in entry_ids:
-                    if root["node_id"] in expand_root_ids:
-                        # If this source has no child experience nodes and the
-                        # LLM explicitly asked for details, read its exact raw
-                        # source. Otherwise keep the compact Root summary.
-                        raw_text = self.store.read_full(root)
-                        entries.append((root, raw_text, "expanded"))
-                        selected_ids.append(root["node_id"])
-                        expanded_ids.append(root["node_id"])
+                fresh = [
+                    node for node in neighbors
+                    if node["node_id"] not in visited_graph_nodes
+                    and node["node_id"] not in neighbor_map
+                ]
+                if not fresh:
+                    parents_without_neighbors.append(parent)
+                    continue
+                for node in fresh:
+                    if len(neighbor_map) >= remaining:
+                        break
+                    neighbor_map[node["node_id"]] = node
+            if not neighbor_map:
+                for parent in parents_without_neighbors:
+                    if parent["node_id"] in entry_ids:
+                        continue
+                    if parent["node_type"] == "episode_root" and parent["node_id"] in expand_root_ids:
+                        raw_text = self.store.read_full(parent)
+                        entries.append((parent, raw_text, "expanded"))
+                        expanded_ids.append(parent["node_id"])
                     else:
-                        entries.append((root, root["summary"], "summary"))
-                        selected_ids.append(root["node_id"])
-                    entry_ids.add(root["node_id"])
-            if neighbor_map:
-                expanded = await self.llm("select_context_expansion", {
-                    "instructions": (
-                        "Inspect one-hop graph neighbors of the selected Episode Roots or experience nodes. "
-                        "Choose SUMMARY if a neighbor summary is enough, EXPAND only when its exact raw evidence "
-                        "is necessary, or SKIP if irrelevant. Do not expand an Episode Root into a full source. "
-                        "Return {choices:[{node_id,action,reason}]}; do not invent IDs or request another hop."
-                    ),
-                    "role": role, "round_id": round_id,
-                    "exploration_roots": [self._descriptor(node) for node in explore_roots],
-                    "neighbor_nodes": [self._descriptor(node) for node in neighbor_map.values()],
-                })
-                for choice in self._validate_choices(expanded, neighbor_map, allow_explore=False):
-                    node = neighbor_map[choice["node_id"]]
-                    if choice["action"] in {"SUMMARY", "EXPAND"}:
+                        entries.append((parent, parent["summary"], "summary"))
+                    selected_ids.append(parent["node_id"])
+                    entry_ids.add(parent["node_id"])
+                break
+
+            navigation_hops += 1
+            navigation_nodes_visited += len(neighbor_map)
+            can_explore = hop + 1 < self.config.context_max_navigation_hops
+            expanded = await self.llm("select_context_expansion", {
+                "instructions": (
+                    "Inspect the supplied one-hop graph neighbors for the current role and task. "
+                    "Choose SUMMARY if a neighbor summary is enough, EXPAND only when its exact raw "
+                    "evidence is necessary, EXPLORE to traverse one more relation when permitted, or "
+                    "SKIP if irrelevant. Never expand an Episode Root into its full source when it has "
+                    "child evidence nodes. Return {choices:[{node_id,action,reason}]}; do not invent IDs. "
+                    + ("A further EXPLORE hop is permitted." if can_explore else "This is the final navigation hop; do not EXPLORE.")
+                ),
+                "role": role, "round_id": round_id, "navigation_hop": hop + 1,
+                "exploration_roots": [self._descriptor(node) for node in frontier],
+                "neighbor_nodes": [self._descriptor(node) for node in neighbor_map.values()],
+            })
+            choices = self._validate_choices(
+                expanded, neighbor_map, allow_explore=can_explore
+            )
+            next_frontier = []
+            for choice in choices:
+                node = neighbor_map[choice["node_id"]]
+                if choice["action"] in {"SUMMARY", "EXPAND"}:
+                    if node["node_type"] == "episode_root" and choice["action"] == "EXPAND":
+                        expand_root_ids.add(node["node_id"])
+                        next_frontier.append(node)
+                    else:
                         add_choice(node, choice["action"])
+                elif choice["action"] == "EXPLORE":
+                    next_frontier.append(node)
+            visited_graph_nodes.update(neighbor_map)
+            frontier = list({node["node_id"]: node for node in next_frontier}.values())
+
 
         if not entries and explore_roots:
             # The LLM requested navigation from a relevant Root, but found no
@@ -1545,6 +1588,8 @@ class ContextGraphV3Retriever:
             "expanded_node_ids": expanded_ids,
             "injected_node_ids": injected_ids,
             "stop_reason": "context_sufficient_or_budget_reached",
+            "navigation_hops": navigation_hops,
+            "navigation_nodes_visited": navigation_nodes_visited,
             "candidate_count": len(candidates),
             "summary_selected_count": sum(1 for _, _, level in entries if level == "summary"),
             "expanded_count": len(expanded_ids),
