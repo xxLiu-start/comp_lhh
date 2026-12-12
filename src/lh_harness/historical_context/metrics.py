@@ -113,7 +113,7 @@ class Metrics:
         v4_retrieval = [r for r in self.records if r["kind"] == "context_graph_retrieval"]
         v4_research = {
             "sources_ready": len(v4_sources),
-            "source_failures": sum(r["kind"] in {"context_graph_maintenance_failure", "context_graph_construction_error"} for r in self.records),
+            "source_failures": sum(r["kind"] == "context_graph_construction_error" for r in self.records),
             "episode_roots_created": sum(r["kind"] == "context_graph_episode_root_created" for r in self.records),
             "experience_nodes_created": sum(r["kind"] == "context_graph_node_created" for r in self.records),
             "chunks_skipped": sum(r["kind"] == "context_graph_chunk_skipped" for r in self.records),
