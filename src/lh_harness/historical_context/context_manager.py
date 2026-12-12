@@ -188,7 +188,7 @@ class HistoricalContextGraph:
                 # Thus Manager sees prior Auditor rounds (< current), while
                 # Auditor may see the current Executor round (<= current).
                 history_cutoff = current_round + (1 if role == "auditor" else 0)
-                history_expected = self.v3_store.has_prior_sources(
+                history_expected = bool(original.strip()) or self.v3_store.has_prior_sources(
                     before_round=history_cutoff, roles=source_roles
                 )
                 if not history_expected:
