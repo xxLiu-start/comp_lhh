@@ -1004,6 +1004,20 @@ class ContextGraphV3Maintainer:
             _metric(self.metrics, "context_graph_embeddings_indexed",
                     source_key=source_key, model=model, count=len(batch))
 
+    async def repair_unready_sources(self, *, before_round: int, roles: tuple[str, ...]):
+        """Rebuild interrupted/legacy manifests before any role consumes history."""
+        for source in self.store.source_manifests(before_round=before_round, roles=roles):
+            if source["status"] != "ready":
+                await self.ingest(
+                    source["role"], source["round_id"], [source["raw_file"]]
+                )
+            elif self.embedding_client is not None:
+                await self._ensure_embeddings(source["source_key"])
+                self.store.finalize_source(
+                    source["source_key"],
+                    embedding_model=self.config.context_embedding_model,
+                )
+
     async def ingest(self, role: str, round_id: str, raw_files: list[str]):
         if role not in {"executor", "auditor"}:
             raise ValueError("only Executor and Auditor sources are indexed in V3")
