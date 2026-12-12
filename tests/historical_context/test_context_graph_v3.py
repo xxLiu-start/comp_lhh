@@ -278,20 +278,40 @@ async def test_v4_all_chunks_skipped_still_commits_episode_root(tmp_path):
 
 
 @pytest.mark.asyncio
+async def test_v4_root_only_episode_can_expand_raw_when_llm_requests_details(tmp_path):
+    config = make_config(tmp_path)
+    store = ContextGraphV3Store(tmp_path / "run")
+    llm = MockContextLLM(action="EXPAND", skip_chunks=True)
+    raw_text = "Only raw execution trace remains after boilerplate filtering.\\n"
+    raw_file = store.archive.save("round_001", "auditor_report.md", raw_text)
+    await ContextGraphV3Maintainer(store, llm, config, None).ingest(
+        "auditor", "round_001", [raw_file]
+    )
+    selected = await ContextGraphV3Retriever(
+        store, llm, config, Metrics(tmp_path / "metrics.json")
+    ).select(
+        "manager", mandatory="Current task: inspect the previous deployment trace.",
+        original="", round_id="round_002", query_context="previous deployment trace",
+    )
+    assert "Only raw execution trace remains" in selected
+
+
+@pytest.mark.asyncio
 async def test_v4_retries_failed_chunk_extraction_before_graph_ready(tmp_path):
     config = make_config(tmp_path, context_construction_retries=1)
     store = ContextGraphV3Store(tmp_path / "run")
-    llm = MockContextLLM()
-    original = llm.__call__
-    failed = {"once": False}
+    class FlakyContextLLM(MockContextLLM):
+        def __init__(self):
+            super().__init__()
+            self.failed_once = False
 
-    async def flaky(purpose, payload):
-        if purpose == "summarize_context_batch" and not failed["once"]:
-            failed["once"] = True
-            raise RuntimeError("temporary summarizer interruption")
-        return await original(purpose, payload)
+        async def __call__(self, purpose, payload):
+            if purpose == "summarize_context_batch" and not self.failed_once:
+                self.failed_once = True
+                raise RuntimeError("temporary summarizer interruption")
+            return await super().__call__(purpose, payload)
 
-    llm.__call__ = flaky
+    llm = FlakyContextLLM()
     raw_file = store.archive.save(
         "round_001", "executor_output.md",
         "Docker startup failed because APP_ENV was missing.\\n",
@@ -300,7 +320,7 @@ async def test_v4_retries_failed_chunk_extraction_before_graph_ready(tmp_path):
         "executor", "round_001", [raw_file]
     )
     manifest = store.source_manifests(before_round=2, roles=("executor",))[0]
-    assert failed["once"]
+    assert llm.failed_once
     assert manifest["status"] == "ready"
     assert manifest["root_node_id"]
 
