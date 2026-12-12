@@ -27,6 +27,25 @@ bash evaluation/run_historical_context_21.sh --historical-context off --task-con
 bash evaluation/run_historical_context_21.sh --historical-context on --task-concurrency 3 --base-url http://172.17.0.1:8010/v1
 ```
 
+## Hybrid safety and maintenance optimization
+
+The optimized V3 path keeps raw reports and tool traces as the source of truth.
+Only Executor and Auditor outputs/tool traces are indexed as reusable graph
+context; Manager outputs and role input prompts remain archived for provenance
+but are not converted into graph nodes.
+
+When V3 returns no selected context because there are no candidates, the model
+selects no context, or the selected context cannot fit the prompt, the role
+prompt builder preserves the exact baseline prompt (including its original
+history). Retrieval exceptions use the configured fallback policy; the default
+configuration is `original_history`. Set `mandatory_only` explicitly only
+when intentionally preferring to discard optional historical context on failure.
+
+Graph ingestion uses larger chunks and batches to reduce per-chunk LLM calls.
+These are efficiency-oriented defaults, not benchmark-validated optima. The
+original benchmark evaluator, scoring path, role execution budgets and task
+list remain unchanged.
+
 ## V3 图机制
 - Manager、Executor、Auditor 的输出和工具轨迹均独立归档。
 - 原始内容保存在 raw/，图节点只保存摘要、关键词、角色、轮次和原文引用。
