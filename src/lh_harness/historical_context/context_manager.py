@@ -183,8 +183,13 @@ class HistoricalContextGraph:
             if self.config.version == "v3":
                 current_round = int(round_id.split("_", 1)[1])
                 source_roles = ROLE_SOURCE_MAP.get(role, ())
+                # Manager runs before the current round's Executor/Auditor;
+                # Auditor runs after the current Executor has been archived.
+                # Thus Manager sees prior Auditor rounds (< current), while
+                # Auditor may see the current Executor round (<= current).
+                history_cutoff = current_round + (1 if role == "auditor" else 0)
                 history_expected = self.v3_store.has_prior_sources(
-                    before_round=current_round, roles=source_roles
+                    before_round=history_cutoff, roles=source_roles
                 )
                 if not history_expected:
                     self.last_selections[role] = {
@@ -197,11 +202,11 @@ class HistoricalContextGraph:
                     self.metrics.add("context_graph_retrieval", **self.last_selections[role])
                     return ""
                 await self.reconcile_v3_sources(
-                    before_round=current_round, roles=source_roles,
+                    before_round=history_cutoff, roles=source_roles,
                     agent=agent, env=env, budget=budget,
                 )
                 self.v3_store.assert_sources_ready(
-                    before_round=current_round,
+                    before_round=history_cutoff,
                     roles=source_roles,
                     embedding_model=self.config.context_embedding_model
                     if self.config.context_semantic_search else None,
