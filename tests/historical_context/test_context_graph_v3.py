@@ -333,8 +333,8 @@ async def test_v4_resegments_changed_source_and_deactivates_stale_nodes(tmp_path
     llm = MockContextLLM()
     raw_file = store.archive.save(
         "round_001", "executor_output.md",
-        "Step 1: inspect environment.\nStep 2: find missing APP_ENV.\n"
-        "Step 3: repair configuration.\nStep 4: verify deployment.\n",
+        "Inspect the environment.\nFind the missing APP_ENV value.\n"
+        "Repair the configuration.\nVerify the deployment.\n",
     )
     await ContextGraphV3Maintainer(store, llm, config, None).ingest(
         "executor", "round_001", [raw_file]
