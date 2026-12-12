@@ -569,6 +569,12 @@ class ContextGraphV3Store:
                     HAVING COUNT(p.term)=0
                 )
             """, (source_key, source_key)).fetchone()["n"]
+            missing_nodes = conn.execute("""
+                SELECT COUNT(*) AS n FROM source_chunks c
+                LEFT JOIN nodes n ON n.node_id=c.node_id
+                WHERE c.source_key=? AND c.status='done'
+                  AND (n.node_id IS NULL OR n.active=0)
+            """, (source_key,)).fetchone()["n"]
             embedding_count_ok = True
             if embedding_model:
                 expected_embeddings = conn.execute("""
@@ -587,7 +593,7 @@ class ContextGraphV3Store:
                 embedding_count_ok = actual_embeddings == expected_embeddings
             if (chunks["total"] != source["expected_chunks"]
                     or chunks["terminal"] != source["expected_chunks"]
-                    or chunks["failed"] or chunks["missing_hash"] or unindexed
+                    or chunks["failed"] or chunks["missing_hash"] or unindexed or missing_nodes
                     or not root_exists or not embedding_count_ok):
                 conn.execute("""
                     UPDATE sources SET status='failed',error=?,updated_at=? WHERE source_key=?
