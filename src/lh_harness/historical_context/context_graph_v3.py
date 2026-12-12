@@ -80,7 +80,7 @@ def _chunk_lines(text: str, *, max_lines: int, max_chars: int):
 
     for index, line in enumerate(lines, start=1):
         stripped = line.strip()
-        heading = bool(re.match(r"^(#{1,6}\\s|[-*]\\s+|\\d+[.)]\\s+|(?:Step|步骤)\\s*\\d+)", stripped, re.I))
+        heading = bool(re.match(r"^(#{1,6}\s|[-*]\s+|\d+[.)]\s+|(?:Step|步骤)\s*\d+)", stripped, re.I))
         paragraph_boundary = not stripped or heading
         if current and paragraph_boundary and (len(current) >= 3 or current_chars >= max_chars // 3):
             flush(index - 1)
@@ -106,7 +106,7 @@ class GraphRetrievalError(RuntimeError):
 
 def _term_counts(text: str) -> Counter:
     counts = Counter(re.findall(r"[a-z0-9_./-]+", text.lower()))
-    for span in re.findall(r"[\\u4e00-\\u9fff]+", text):
+    for span in re.findall(r"[\u4e00-\u9fff]+", text):
         for index in range(max(1, len(span) - 1)):
             counts[span[index:index + 2]] += 1
     return counts
@@ -1333,7 +1333,7 @@ class ContextGraphV3Retriever:
             )
 
         renderer = render_prompt or (
-            lambda history: mandatory + ("\\n\\n" + history if history else "")
+            lambda history: mandatory + ("\n\n" + history if history else "")
         )
         budget = PromptTokenBudget(
             self.config, role, mandatory, original, render_prompt=renderer,
@@ -1342,10 +1342,10 @@ class ContextGraphV3Retriever:
         injected_ids = []
         for node, text, level in entries:
             block = (
-                f"[Context {node['node_id']} | {node['role']} | {node['round_id']} | {level}]\\n"
+                f"[Context {node['node_id']} | {node['role']} | {node['round_id']} | {level}]\n"
                 f"{text.strip()}"
             )
-            proposed = "\\n\\n".join([*history_parts, block])
+            proposed = "\n\n".join([*history_parts, block])
             if budget.fits(proposed):
                 history_parts.append(block)
                 injected_ids.append(node["node_id"])
@@ -1363,7 +1363,7 @@ class ContextGraphV3Retriever:
                 f"{role} selected graph nodes for {round_id}, but none fit the role prompt budget"
             )
 
-        rendered = "\\n\\n".join(history_parts)
+        rendered = "\n\n".join(history_parts)
         self.last_session = {
             "role": role, "round_id": round_id,
             "graph_revision": self.store.revision,
