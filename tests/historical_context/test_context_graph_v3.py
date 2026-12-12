@@ -11,6 +11,7 @@ from lh_harness.historical_context.context_graph_v3 import (
     ContextGraphV3Maintainer,
     ContextGraphV3Retriever,
     ContextGraphV3Store,
+    GraphRetrievalError,
 )
 
 
@@ -37,6 +38,8 @@ class MockContextLLM:
                     for chunk in payload["chunks"]
                 ]
             }
+        if purpose == "plan_context_graph_search":
+            return {"queries": [payload["current_task_context"][:240]]}
         if purpose == "select_context_nodes":
             return {
                 "choices": [
@@ -141,24 +144,81 @@ async def test_v3_summary_choice_does_not_read_raw_source(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_v3_no_candidates_returns_empty_context_not_original_history(tmp_path):
+async def test_v3_missing_graph_nodes_with_prior_history_raises(tmp_path):
     config = make_config(tmp_path)
     store = ContextGraphV3Store(tmp_path / "run")
     llm = MockContextLLM()
     metrics = Metrics(tmp_path / "metrics.json")
     retriever = ContextGraphV3Retriever(store, llm, config, metrics)
-    original_history = "DO_NOT_INJECT_THIS_ORIGINAL_HISTORY"
-    selected = await retriever.select(
-        "manager",
-        mandatory="Current task: configure an unrelated database.",
-        original=original_history,
-        round_id="round_002",
-        query_context="unrelated database migration",
-    )
-    assert selected == ""
-    assert original_history not in selected
+    original_history = "A prior execution trajectory should have graph nodes."
+    with pytest.raises(GraphRetrievalError, match="graph search returned no nodes"):
+        await retriever.select(
+            "manager",
+            mandatory="Current task: configure an unrelated database.",
+            original=original_history,
+            round_id="round_002",
+            query_context="unrelated database migration",
+        )
     assert retriever.last_session["stop_reason"] == "no_graph_candidates"
     assert retriever.last_session["injected_node_ids"] == []
+
+
+@pytest.mark.asyncio
+async def test_v3_first_round_without_history_is_not_an_error(tmp_path):
+    config = make_config(tmp_path)
+    store = ContextGraphV3Store(tmp_path / "run")
+    llm = MockContextLLM()
+    metrics = Metrics(tmp_path / "metrics.json")
+    graph = HistoricalContextGraph(
+        config=config, benchmark="fixture", task_id="first-round", run_id="trial", llm=llm
+    )
+    selected = await graph.choose(
+        "manager", mandatory="New task", original="", round_id="round_001",
+        rounds=[], agent=None, env=None, budget=None, query_context="New task",
+    )
+    assert selected == ""
+    assert graph.last_selections["manager"]["stop_reason"] == "first_round_no_historical_experience"
+    assert llm.calls == []
+
+
+@pytest.mark.asyncio
+async def test_v3_prior_archived_trajectory_without_nodes_is_graph_error(tmp_path):
+    config = make_config(tmp_path)
+    graph = HistoricalContextGraph(
+        config=config, benchmark="fixture", task_id="missing-nodes", run_id="trial",
+        llm=MockContextLLM(),
+    )
+    graph.v3_store.mark_source(
+        "executor:round_001:raw/round_001/executor_output.md:hash",
+        "raw/round_001/executor_output.md", "executor", "round_001", "partial",
+        "node extraction failed",
+    )
+    with pytest.raises(GraphRetrievalError, match="graph search returned no nodes"):
+        await graph.choose(
+            "manager", mandatory="Current task: configure database.", original="",
+            round_id="round_002", rounds=[], agent=None, env=None, budget=None,
+            query_context="unrelated database migration",
+        )
+
+
+@pytest.mark.asyncio
+async def test_v3_candidates_rejected_by_selector_raise_graph_error(tmp_path):
+    config = make_config(tmp_path)
+    store = ContextGraphV3Store(tmp_path / "run")
+    llm = MockContextLLM(action="SKIP")
+    raw_file = store.archive.save(
+        "round_001", "executor_output.md",
+        "Docker startup failed because APP_ENV was missing.\\n",
+    )
+    await ContextGraphV3Maintainer(store, llm, config, None).ingest(
+        "executor", "round_001", [raw_file]
+    )
+    retriever = ContextGraphV3Retriever(store, llm, config, Metrics(tmp_path / "metrics.json"))
+    with pytest.raises(GraphRetrievalError, match="selector returned no usable nodes"):
+        await retriever.select(
+            "manager", mandatory="Fix Docker APP_ENV", original="prior history exists",
+            round_id="round_002", query_context="Docker APP_ENV missing",
+        )
 
 
 @pytest.mark.asyncio
@@ -239,24 +299,23 @@ async def test_v3_harness_archive_and_role_selection_uses_only_graph_context(tmp
 
 
 @pytest.mark.asyncio
-async def test_v3_context_manager_returns_empty_history_when_graph_has_no_nodes(tmp_path):
+async def test_v3_context_manager_propagates_graph_retrieval_error(tmp_path):
     config = make_config(tmp_path)
     graph = HistoricalContextGraph(
         config=config, benchmark="fixture", task_id="empty", run_id="trial",
         llm=MockContextLLM(),
     )
-    selected = await graph.choose(
-        "manager",
-        mandatory="Current task: unrelated database migration.",
-        original="DO_NOT_INJECT_ORIGINAL_HISTORY",
-        round_id="round_002",
-        rounds=[],
-        agent=None,
-        env=None,
-        budget=None,
-        query_context="unrelated database migration",
-    )
-    assert selected == ""
-    assert graph.last_selections["manager"]["injected_node_ids"] == []
+    with pytest.raises(GraphRetrievalError):
+        await graph.choose(
+            "manager",
+            mandatory="Current task: unrelated database migration.",
+            original="A prior execution trajectory exists.",
+            round_id="round_002",
+            rounds=[],
+            agent=None,
+            env=None,
+            budget=None,
+            query_context="unrelated database migration",
+        )
 
 

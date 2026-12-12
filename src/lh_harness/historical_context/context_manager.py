@@ -19,7 +19,10 @@ from .storage import FileStore, digest, estimate_tokens
 from .timing import GraphExecutionClock, graph_work, graph_bookkeeping
 from .experience_construction import ExperienceGraphMaintainer
 from .active_retrieval import ActiveGraphRetriever
-from .context_graph_v3 import ContextGraphV3Store, ContextGraphV3Maintainer, ContextGraphV3Retriever
+from .context_graph_v3 import (
+    ContextGraphV3Store, ContextGraphV3Maintainer, ContextGraphV3Retriever,
+    GraphRetrievalError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -90,8 +93,12 @@ class HistoricalContextGraph:
             if isinstance(prompt_text, str) and prompt_text.strip():
                 prompt_raw = self.store.archive.save(round_id, f"{role}_input_prompt.md", prompt_text)
             if self.config.version == "v3" and self.config.maintenance and self.config.construction and result.status != "cancelled":
-                raw_files = [prompt_raw] if prompt_raw else []
-                if extract:
+                # Only index evidence that is consumed by a later role:
+                # Executor evidence feeds the Auditor; Auditor evidence feeds
+                # the next Manager. Manager outputs and role input prompts are
+                # archived for provenance but are not reusable experience.
+                raw_files = []
+                if extract and role in {"executor", "auditor"}:
                     raw_files.extend([extraction_raw_file or raw, raw, trace_raw])
                 if raw_files:
                     await ContextGraphV3Maintainer(self.v3_store, self.bind(agent, env, budget), self.config, self.metrics).ingest(
@@ -150,15 +157,35 @@ class HistoricalContextGraph:
     @graph_work("retrieval")
     async def choose(self, role, mandatory, original, round_id, rounds, agent, env, budget, *, query_context=None, render_prompt=None):
         self.last_selections.pop(role,None)
+        history_expected = False
         try:
             if not self.role_enabled(role):
                 return None
+            if self.config.version == "v3":
+                current_round = int(round_id.split("_", 1)[1])
+                history_expected = bool(original.strip()) or self.v3_store.has_prior_sources(
+                    before_round=current_round
+                )
+                if not history_expected:
+                    self.last_selections[role] = {
+                        "role": role, "round_id": round_id,
+                        "candidate_node_ids": [], "selected_node_ids": [],
+                        "expanded_node_ids": [], "injected_node_ids": [],
+                        "stop_reason": "first_round_no_historical_experience",
+                    }
+                    self.metrics.add("context_graph_retrieval", **self.last_selections[role])
+                    return ""
             if self.config.version == 'v1' and not self.complete(role, rounds):
                 raise ValueError("history graph is incomplete; preserving original history")
-            if self.config.version == 'v3':
-                selector = ContextGraphV3Retriever(self.v3_store, self.bind(agent, env, budget), self.config, self.metrics)
-                selected = await selector.select(role, mandatory, original, round_id, query_context=query_context, render_prompt=render_prompt)
-                self.last_selections[role] = selector.last_session
+            if self.config.version == "v3":
+                selector = ContextGraphV3Retriever(
+                    self.v3_store, self.bind(agent, env, budget), self.config, self.metrics
+                )
+                selected = await selector.select(
+                    role, mandatory, original, round_id,
+                    query_context=query_context, render_prompt=render_prompt,
+                )
+                self.last_selections[role] = dict(selector.last_session)
                 return selected
             if self.config.version == 'v2':
                 await self.retry_missing(agent, env, budget)
@@ -180,13 +207,29 @@ class HistoricalContextGraph:
                 **self.coverage(rounds)}
             return selected
         except Exception as exc:
+            if self.config.version == "v3" and history_expected:
+                if isinstance(exc, GraphRetrievalError):
+                    raise
+                self.metrics.add(
+                    "context_graph_retrieval_error", role=role, round_id=round_id,
+                    error_type=type(exc).__name__, error=str(exc),
+                    stop_reason="graph_construction_or_retrieval_failure",
+                )
+                raise GraphRetrievalError(
+                    f"{role} graph retrieval failed for {round_id}; execution stopped because "
+                    "historical trajectories exist but graph context could not be retrieved"
+                ) from exc
             logger.warning("historical context retrieval failed: %s", exc)
+            fallback = self.config.retrieval_failure
             try:
-                self.metrics.add("retrieval_failure", role=role, round_id=round_id, error=str(exc), fallback="empty_history" if self.config.version == 'v3' else self.config.retrieval_failure,
-                    original_history_tokens=estimate_tokens(original), injected_history_tokens=0 if self.config.version == 'v3' or self.config.retrieval_failure == "mandatory_only" else estimate_tokens(original))
+                self.metrics.add("retrieval_failure", role=role, round_id=round_id, error=str(exc),
+                    fallback=fallback, original_history_tokens=estimate_tokens(original),
+                    injected_history_tokens=0 if fallback == "mandatory_only" else estimate_tokens(original))
             except Exception:
                 logger.warning("could not persist retrieval failure metric", exc_info=True)
-            return "" if self.config.version == 'v3' or self.config.retrieval_failure == "mandatory_only" else None
+            # None tells the role prompt builder to retain its exact baseline
+            # prompt, including its original history. Empty history is opt-in.
+            return None if fallback == "original_history" else ""
 
     def role_enabled(self, role):
         return self.config.enabled and getattr(self.config, role, False) and (self.config.version == 'v3' or self.config.retrieval and (self.config.version == 'v1' or self.config.active_retrieval))
