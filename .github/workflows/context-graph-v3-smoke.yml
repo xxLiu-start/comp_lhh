@@ -1,15 +1,15 @@
-name: Context Graph V3 smoke tests
+name: Context Graph V4 smoke tests
 on:
   push:
     branches:
-      - codex/context-graph-v3-on-demand
+      - codex/context-graph-v4-on-demand
   pull_request:
     branches:
       - main
 permissions:
   contents: read
 jobs:
-  context-graph-v3:
+  context-graph-v4:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
