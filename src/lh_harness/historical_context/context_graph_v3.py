@@ -325,6 +325,21 @@ class ContextGraphV3Store:
             # Chunk boundaries are part of the manifest. If the chunker changes,
             # re-index this source rather than reusing stale line references.
             with self._connect() as conn:
+                old_nodes = conn.execute(
+                    "SELECT node_id FROM source_chunks WHERE source_key=? AND node_id IS NOT NULL",
+                    (source_key,),
+                ).fetchall()
+                old_source = conn.execute(
+                    "SELECT root_node_id FROM sources WHERE source_key=?", (source_key,)
+                ).fetchone()
+                stale_ids = [row["node_id"] for row in old_nodes]
+                if old_source and old_source["root_node_id"]:
+                    stale_ids.append(old_source["root_node_id"])
+                if stale_ids:
+                    conn.executemany(
+                        "UPDATE nodes SET active=0 WHERE node_id=?",
+                        [(node_id,) for node_id in stale_ids],
+                    )
                 conn.execute("DELETE FROM source_chunks WHERE source_key=?", (source_key,))
                 conn.execute("""
                     UPDATE sources SET expected_chunks=?,created_nodes=0,
