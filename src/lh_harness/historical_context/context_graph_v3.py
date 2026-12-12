@@ -58,31 +58,41 @@ def _now() -> str:
 
 
 def _chunk_lines(text: str, *, max_lines: int, max_chars: int):
+    """Pack semantic blocks while preserving exact source line boundaries."""
     lines = text.splitlines(keepends=True)
     if not lines and text:
         lines = [text]
     chunks = []
-    start = 0
     current = []
     current_chars = 0
-    for index, line in enumerate(lines):
-        if current and (len(current) >= max_lines or current_chars + len(line) > max_chars):
+    start_line = 1
+
+    def flush(end_line: int):
+        nonlocal current, current_chars, start_line
+        if current:
             chunks.append({
-                "start_line": start + 1,
-                "end_line": index,
+                "start_line": start_line,
+                "end_line": end_line,
                 "text": "".join(current),
             })
             current = []
             current_chars = 0
-            start = index
+
+    for index, line in enumerate(lines, start=1):
+        stripped = line.strip()
+        heading = bool(re.match(r"^(#{1,6}\\s|[-*]\\s+|\\d+[.)]\\s+|(?:Step|步骤)\\s*\\d+)", stripped, re.I))
+        paragraph_boundary = not stripped or heading
+        if current and paragraph_boundary and (len(current) >= 3 or current_chars >= max_chars // 3):
+            flush(index - 1)
+            start_line = index
+        if current and (len(current) >= max_lines or current_chars + len(line) > max_chars):
+            flush(index - 1)
+            start_line = index
+        if not current:
+            start_line = index
         current.append(line)
         current_chars += len(line)
-    if current:
-        chunks.append({
-            "start_line": start + 1,
-            "end_line": len(lines),
-            "text": "".join(current),
-        })
+    flush(len(lines))
     return chunks
 
 
@@ -713,15 +723,6 @@ class ContextGraphV3Store:
         if not value.strip():
             raise ValueError("selected context node has no readable raw content")
         return value
-
-    def has_prior_sources(self, *, before_round: int) -> bool:
-        """Whether any earlier archived trajectory was submitted for graph indexing."""
-        with self._connect() as conn:
-            row = conn.execute(
-                "SELECT 1 FROM sources WHERE CAST(SUBSTR(round_id,7) AS INTEGER) < ? LIMIT 1",
-                (before_round,),
-            ).fetchone()
-        return row is not None
 
     def stats(self) -> dict:
         with self._connect() as conn:
