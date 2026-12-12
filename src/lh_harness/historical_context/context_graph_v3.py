@@ -315,7 +315,6 @@ class ContextGraphV3Store:
         return all(
             row["chunk_index"] == index
             and row["chunk_hash"] == digest(chunk["text"])
-            and row["status"] in {"done", "skipped"}
             for index, (row, chunk) in enumerate(zip(rows, chunks))
         )
 
@@ -917,7 +916,10 @@ class ContextGraphV3Maintainer:
                 reason = value.get("skip_reason")
                 if not isinstance(reason, str) or not reason.strip():
                     raise ValueError(f"chunk {index} skip requires an explicit reason")
-                self.store.mark_chunk(source_key, index, "skipped", error=reason[:500])
+                self.store.mark_chunk(
+                    source_key, index, "skipped", error=reason[:500],
+                    chunk_hash=digest(chunk["text"]),
+                )
                 _metric(self.metrics, "context_graph_chunk_skipped",
                         role=role, round_id=round_id, source_key=source_key,
                         chunk_index=index, reason=reason[:500])
@@ -1128,7 +1130,8 @@ class ContextGraphV3Maintainer:
                             for index, _ in batch:
                                 if self.store.chunk_status(source_key, index) not in {"done", "skipped"}:
                                     self.store.mark_chunk(
-                                        source_key, index, "failed", error=str(exc)[:1000]
+                                        source_key, index, "failed", error=str(exc)[:1000],
+                                        chunk_hash=digest(chunk["text"]),
                                     )
                             _metric(self.metrics, "context_graph_chunk_batch_retry",
                                     role=role, round_id=round_id, source_key=source_key,
