@@ -129,7 +129,15 @@ class Metrics:
             "selected_nodes": sum(len(r.get("selected_node_ids", [])) for r in v4_retrieval),
             "expanded_nodes": sum(len(r.get("expanded_node_ids", [])) for r in v4_retrieval),
             "injected_nodes": sum(len(r.get("injected_node_ids", [])) for r in v4_retrieval),
-            "retrieval_errors": sum(r["kind"] in {"context_graph_retrieval_error", "active_retrieval_failure"} for r in self.records),
+            "retrieval_errors": sum(
+                r["kind"] in {"context_graph_retrieval_error", "active_retrieval_failure"}
+                or (r["kind"] == "context_graph_retrieval"
+                    and r.get("stop_reason") in {
+                        "no_graph_candidates", "model_selected_no_context",
+                        "context_budget_exhausted",
+                    })
+                for r in self.records
+            ),
         }
         research = {'construction':{k:sum(r.get(k,0) for r in construction) for k in ['nodes_created','nodes_validated','nodes_rejected','relations_created','relations_validated']},
             'active_retrieval':{k:sum(r.get(k,0) for r in sessions) for k in ['retrieval_sessions','retrieval_rounds','graph_tool_calls']},
