@@ -17,8 +17,9 @@ from lh_harness.historical_context.context_graph_v3 import (
 
 
 class MockContextLLM:
-    def __init__(self, action="EXPAND"):
+    def __init__(self, action="EXPAND", skip_chunks=False):
         self.action = action
+        self.skip_chunks = skip_chunks
         self.calls = []
 
     async def __call__(self, purpose, payload):
@@ -35,7 +36,8 @@ class MockContextLLM:
                 "nodes": [
                     {
                         "chunk_index": chunk["chunk_index"],
-                        "skip": False,
+                        "skip": self.skip_chunks,
+                        "skip_reason": "Pure repeated diagnostic noise." if self.skip_chunks else "",
                         "title": "Docker startup failure",
                         "summary": "Docker Compose failed because APP_ENV was missing.",
                         "node_type": "observation",
@@ -67,8 +69,8 @@ class MockContextLLM:
         raise AssertionError(f"unexpected graph LLM operation: {purpose}")
 
 
-def make_config(tmp_path):
-    return HistoricalContextConfig(
+def make_config(tmp_path, **overrides):
+    values = dict(
         enabled=True,
         version="v3",
         root=str(tmp_path),
@@ -81,6 +83,13 @@ def make_config(tmp_path):
         context_candidate_limit=10,
         context_neighbor_limit=8,
     )
+    values.update(overrides)
+    return HistoricalContextConfig(**values)
+
+
+class FakeEmbeddingClient:
+    async def embed(self, texts):
+        return [[1.0, 0.0, 0.0] for _ in texts]
 
 
 @pytest.mark.asyncio
@@ -240,6 +249,120 @@ async def test_v3_candidates_rejected_by_selector_raise_graph_error(tmp_path):
             "manager", mandatory="Fix Docker APP_ENV", original="prior history exists",
             round_id="round_002", query_context="Docker APP_ENV missing",
         )
+
+
+@pytest.mark.asyncio
+async def test_v4_all_chunks_skipped_still_commits_episode_root(tmp_path):
+    config = make_config(tmp_path)
+    store = ContextGraphV3Store(tmp_path / "run")
+    llm = MockContextLLM(skip_chunks=True)
+    raw_file = store.archive.save(
+        "round_001", "executor_output.md",
+        "Repeated diagnostic heartbeat.\\nRepeated diagnostic heartbeat.\\n",
+    )
+    await ContextGraphV3Maintainer(store, llm, config, None).ingest(
+        "executor", "round_001", [raw_file]
+    )
+    manifest = store.source_manifests(before_round=2, roles=("executor",))[0]
+    assert manifest["status"] == "ready"
+    assert manifest["created_nodes"] == 1
+    assert manifest["root_node_id"]
+    root = store.get_node(manifest["root_node_id"])
+    assert root["node_type"] == "episode_root"
+    with store._connect() as conn:
+        statuses = [row["status"] for row in conn.execute(
+            "SELECT status FROM source_chunks WHERE source_key=? ORDER BY chunk_index",
+            (manifest["source_key"],),
+        )]
+    assert statuses and set(statuses) == {"skipped"}
+
+
+@pytest.mark.asyncio
+async def test_v4_retries_failed_chunk_extraction_before_graph_ready(tmp_path):
+    config = make_config(tmp_path, context_construction_retries=1)
+    store = ContextGraphV3Store(tmp_path / "run")
+    llm = MockContextLLM()
+    original = llm.__call__
+    failed = {"once": False}
+
+    async def flaky(purpose, payload):
+        if purpose == "summarize_context_batch" and not failed["once"]:
+            failed["once"] = True
+            raise RuntimeError("temporary summarizer interruption")
+        return await original(purpose, payload)
+
+    llm.__call__ = flaky
+    raw_file = store.archive.save(
+        "round_001", "executor_output.md",
+        "Docker startup failed because APP_ENV was missing.\\n",
+    )
+    await ContextGraphV3Maintainer(store, llm, config, None).ingest(
+        "executor", "round_001", [raw_file]
+    )
+    manifest = store.source_manifests(before_round=2, roles=("executor",))[0]
+    assert failed["once"]
+    assert manifest["status"] == "ready"
+    assert manifest["root_node_id"]
+
+
+@pytest.mark.asyncio
+async def test_v4_manager_candidates_are_limited_to_auditor_sources(tmp_path):
+    config = make_config(tmp_path)
+    store = ContextGraphV3Store(tmp_path / "run")
+    llm = MockContextLLM(action="SUMMARY")
+    for role, filename in (
+        ("executor", "executor_output.md"),
+        ("auditor", "auditor_report.md"),
+    ):
+        raw_file = store.archive.save(
+            "round_001", filename,
+            "Docker deployment history contains APP_ENV verification.\\n",
+        )
+        await ContextGraphV3Maintainer(store, llm, config, None).ingest(
+            role, "round_001", [raw_file]
+        )
+    retriever = ContextGraphV3Retriever(store, llm, config, Metrics(tmp_path / "metrics.json"))
+    await retriever.select(
+        "manager", mandatory="Current task: Docker APP_ENV deployment.",
+        original="", round_id="round_002", query_context="Docker APP_ENV deployment",
+    )
+    selection_payload = next(payload for purpose, payload in llm.calls if purpose == "select_context_nodes")
+    assert selection_payload["allowed_source_roles"] == ["auditor"]
+    assert {node["role"] for node in selection_payload["candidate_nodes"]} == {"auditor"}
+
+
+@pytest.mark.asyncio
+async def test_v4_semantic_embeddings_recall_paraphrased_history(tmp_path):
+    config = make_config(
+        tmp_path, context_semantic_search=True,
+        context_embedding_base_url="http://embedding.test/v1",
+        context_embedding_model="fake-embed",
+    )
+    store = ContextGraphV3Store(tmp_path / "run")
+    llm = MockContextLLM(action="SUMMARY")
+    embedder = FakeEmbeddingClient()
+    raw_file = store.archive.save(
+        "round_001", "auditor_report.md",
+        "NCCL multi-node communication timeout was resolved after a configuration repair.\\n",
+    )
+    await ContextGraphV3Maintainer(
+        store, llm, config, None, embedding_client=embedder
+    ).ingest("auditor", "round_001", [raw_file])
+    store.search = lambda *args, **kwargs: []
+    retriever = ContextGraphV3Retriever(
+        store, llm, config, Metrics(tmp_path / "metrics.json"),
+        embedding_client=embedder,
+    )
+    selected = await retriever.select(
+        "manager", mandatory="Current task: distributed GPU hang.",
+        original="", round_id="round_002",
+        query_context="GPU workers are blocked on collective communication",
+    )
+    assert selected
+    assert retriever.last_session["semantic_candidate_count"] > 0
+    store.assert_sources_ready(
+        before_round=2, roles=("auditor",), embedding_model="fake-embed"
+    )
 
 
 @pytest.mark.asyncio
