@@ -223,7 +223,7 @@ async def test_v4_unreadable_prior_source_fails_graph_construction_barrier(tmp_p
         "raw/round_001/auditor_report.md", "auditor", "round_001", "partial",
         "node extraction failed",
     )
-    with pytest.raises(GraphConstructionError, match="cannot read archived source"):
+    with pytest.raises(GraphConstructionError, match="cannot reconcile historical source"):
         await graph.choose(
             "manager", mandatory="Current task: configure database.", original="",
             round_id="round_002", rounds=[], agent=None, env=None, budget=None,
