@@ -1,8 +1,7 @@
-"""V3 context graph: incremental local maintenance and on-demand context expansion.
+"""Graph Context V4: source-complete episodes and LLM-led on-demand retrieval.
 
-The graph stores summaries and source references only. Full reports/tool traces stay in
-RawArchive. SQLite indexes make graph maintenance and lookup local; no operation sends
-the whole graph to the LLM.
+The graph stores Episode/Experience summaries, metadata, indexes and source references.
+Full reports/tool traces stay in RawArchive; no operation sends the whole graph to the LLM.
 """
 from __future__ import annotations
 
@@ -17,7 +16,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from .maintenance import terms
 from .storage import RawArchive, digest, estimate_tokens, read_text, scoped_path
 from .token_budget import PromptTokenBudget
 from .embeddings import OpenAICompatibleEmbeddingClient
