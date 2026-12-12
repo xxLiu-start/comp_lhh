@@ -1060,7 +1060,21 @@ class ContextGraphV3Maintainer:
     async def repair_unready_sources(self, *, before_round: int, roles: tuple[str, ...]):
         """Rebuild interrupted/legacy manifests before any role consumes history."""
         for source in self.store.source_manifests(before_round=before_round, roles=roles):
-            if source["status"] != "ready":
+            raw_path = scoped_path(self.store.root, source["raw_file"])
+            try:
+                raw = read_text(raw_path)
+            except (OSError, ValueError) as exc:
+                raise GraphConstructionError(
+                    f"cannot reconcile historical source {source['raw_file']}: {exc}"
+                ) from exc
+            chunks = _chunk_lines(
+                raw, max_lines=self.config.context_chunk_lines,
+                max_chars=self.config.context_chunk_chars,
+            )
+            if not chunks and raw:
+                chunks = [{"start_line": 1, "end_line": 1, "text": raw}]
+            if (source["status"] != "ready"
+                    or not self.store.source_matches_chunks(source["source_key"], chunks)):
                 await self.ingest(
                     source["role"], source["round_id"], [source["raw_file"]]
                 )
@@ -1085,15 +1099,16 @@ class ContextGraphV3Maintainer:
             if not raw.strip():
                 continue
             source_key = f"{role}:{round_id}:{raw_file}:{digest(raw)}"
-            existing = self.store.get_source(source_key)
-            if existing and existing["status"] == "ready":
-                continue
             chunks = _chunk_lines(
                 raw, max_lines=self.config.context_chunk_lines,
                 max_chars=self.config.context_chunk_chars,
             )
             if not chunks:
                 chunks = [{"start_line": 1, "end_line": 1, "text": raw}]
+            existing = self.store.get_source(source_key)
+            if (existing and existing["status"] == "ready"
+                    and self.store.source_matches_chunks(source_key, chunks)):
+                continue
             self.store.begin_source(source_key, raw_file, role, round_id, chunks, digest(raw))
             try:
                 batch_size = self.config.context_chunk_batch_size
