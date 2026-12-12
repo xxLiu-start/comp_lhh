@@ -606,7 +606,7 @@ class ContextGraphV3Store:
             # Time order is deterministic and does not need an LLM decision.
             previous = conn.execute("""
                 SELECT node_id FROM nodes
-                WHERE role=? AND node_id<>?
+                WHERE role=? AND active=1 AND node_id<>?
                 ORDER BY round_index DESC,rowid DESC LIMIT 1
             """, (role, node_id)).fetchone()
             if previous:
@@ -1457,6 +1457,17 @@ class ContextGraphV3Retriever:
                     node = neighbor_map[choice["node_id"]]
                     if choice["action"] in {"SUMMARY", "EXPAND"}:
                         add_choice(node, choice["action"])
+
+        if not entries and explore_roots:
+            # The LLM requested navigation from a relevant Root, but found no
+            # child worth expanding. Preserve the Root summary as the graph
+            # evidence rather than treating an empty neighbor selection as a
+            # missing graph.
+            for root in explore_roots:
+                if root["node_id"] not in entry_ids:
+                    entries.append((root, root["summary"], "summary"))
+                    selected_ids.append(root["node_id"])
+                    entry_ids.add(root["node_id"])
 
         if not entries:
             self.last_session = {
