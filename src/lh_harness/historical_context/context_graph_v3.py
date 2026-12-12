@@ -1399,6 +1399,7 @@ class ContextGraphV3Retriever:
         choices = self._validate_choices(response, candidate_map, allow_explore=True)
         entries: list[tuple[dict, str, str]] = []
         explore_roots = []
+        expand_root_ids = set()
         selected_ids = []
         expanded_ids = []
         entry_ids = set()
@@ -1413,6 +1414,7 @@ class ContextGraphV3Retriever:
             elif action == "EXPAND":
                 if node["node_type"] == "episode_root":
                     explore_roots.append(node)
+                    expand_root_ids.add(node["node_id"])
                     return
                 text = self.store.read_full(node)
                 entries.append((node, text, "expanded"))
@@ -1436,10 +1438,17 @@ class ContextGraphV3Retriever:
                 )
                 neighbor_map.update({node["node_id"]: node for node in neighbors})
                 if not neighbors and root["node_id"] not in entry_ids:
-                    # A source with only a Root is still a valid, searchable
-                    # episode; its concise summary is safer than injecting raw.
-                    entries.append((root, root["summary"], "summary"))
-                    selected_ids.append(root["node_id"])
+                    if root["node_id"] in expand_root_ids:
+                        # If this source has no child experience nodes and the
+                        # LLM explicitly asked for details, read its exact raw
+                        # source. Otherwise keep the compact Root summary.
+                        raw_text = self.store.read_full(root)
+                        entries.append((root, raw_text, "expanded"))
+                        selected_ids.append(root["node_id"])
+                        expanded_ids.append(root["node_id"])
+                    else:
+                        entries.append((root, root["summary"], "summary"))
+                        selected_ids.append(root["node_id"])
                     entry_ids.add(root["node_id"])
             if neighbor_map:
                 expanded = await self.llm("select_context_expansion", {
