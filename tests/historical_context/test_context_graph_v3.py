@@ -172,7 +172,7 @@ async def test_v3_missing_graph_nodes_with_prior_history_raises(tmp_path):
     metrics = Metrics(tmp_path / "metrics.json")
     retriever = ContextGraphV3Retriever(store, llm, config, metrics)
     original_history = "A prior execution trajectory should have graph nodes."
-    with pytest.raises(GraphRetrievalError, match="graph search returned no nodes"):
+    with pytest.raises(GraphRetrievalError, match="no role-authorized nodes"):
         await retriever.select(
             "manager",
             mandatory="Current task: configure an unrelated database.",
@@ -228,7 +228,7 @@ async def test_v3_candidates_rejected_by_selector_raise_graph_error(tmp_path):
     store = ContextGraphV3Store(tmp_path / "run")
     llm = MockContextLLM(action="SKIP")
     raw_file = store.archive.save(
-        "round_001", "executor_output.md",
+        "round_001", "auditor_report.md",
         "Docker startup failed because APP_ENV was missing.\\n",
     )
     await ContextGraphV3Maintainer(store, llm, config, None).ingest(
@@ -316,21 +316,31 @@ async def test_v3_harness_archive_and_role_selection_uses_only_graph_context(tmp
     )
     assert selected
     assert "DO_NOT_USE_RAW_ROUND_HISTORY" not in selected
-    assert graph.last_selections["manager"]["injected_node_ids"]
+    assert graph.last_selections["auditor"]["injected_node_ids"]
 
 
 @pytest.mark.asyncio
 async def test_v4_context_manager_propagates_graph_retrieval_error(tmp_path):
     config = make_config(tmp_path)
+    llm = MockContextLLM()
     graph = HistoricalContextGraph(
         config=config, benchmark="fixture", task_id="empty", run_id="trial",
-        llm=MockContextLLM(),
+        llm=llm,
     )
-    with pytest.raises(GraphRetrievalError):
+    raw_file = graph.store.archive.save(
+        "round_001", "auditor_report.md",
+        "A prior audit records a Docker deployment verification.\\n",
+    )
+    await ContextGraphV3Maintainer(graph.v3_store, llm, config, graph.metrics).ingest(
+        "auditor", "round_001", [raw_file]
+    )
+    graph.v3_store.search = lambda *args, **kwargs: []
+    graph.v3_store.episode_roots = lambda *args, **kwargs: []
+    with pytest.raises(GraphRetrievalError, match="no role-authorized nodes"):
         await graph.choose(
             "manager",
             mandatory="Current task: unrelated database migration.",
-            original="A prior execution trajectory exists.",
+            original="",
             round_id="round_002",
             rounds=[],
             agent=None,
