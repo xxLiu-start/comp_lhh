@@ -49,6 +49,12 @@ class HistoricalContextConfig:
     context_chunk_batch_size: int = 4
     context_candidate_limit: int = 10
     context_neighbor_limit: int = 8
+    context_construction_retries: int = 2
+    context_semantic_search: bool = False
+    context_embedding_base_url: str | None = None
+    context_embedding_model: str | None = None
+    context_embedding_api_key_env: str | None = "OPENAI_API_KEY"
+    context_embedding_batch_size: int = 32
 
     def __post_init__(self) -> None:
         for name in ("enabled", "maintenance", "retrieval", "manager", "auditor", "construction", "active_retrieval", "cross_role_retrieval", "utility_auditor", "retrieval_cache", "require_exact_tokens"):
@@ -83,9 +89,21 @@ class HistoricalContextConfig:
         for budget in (self.manager_budget, self.auditor_budget):
             if budget != "auto" and (type(budget) is not int or budget < 0):
                 raise ValueError("history budgets must be nonnegative integers or auto")
-        for name in ("maintenance_timeout_seconds", "retrieval_timeout_seconds", "graph_max_output_tokens", "context_chunk_lines", "context_chunk_chars", "context_chunk_batch_size", "context_candidate_limit", "context_neighbor_limit"):
+        for name in ("maintenance_timeout_seconds", "retrieval_timeout_seconds", "graph_max_output_tokens", "context_chunk_lines", "context_chunk_chars", "context_chunk_batch_size", "context_candidate_limit", "context_neighbor_limit", "context_embedding_batch_size"):
             if type(getattr(self, name)) is not int or getattr(self, name) < 1:
                 raise ValueError(f"{name} must be a positive integer")
+        if type(self.context_construction_retries) is not int or self.context_construction_retries < 0:
+            raise ValueError("context_construction_retries must be a nonnegative integer")
+        if type(self.context_semantic_search) is not bool:
+            raise ValueError("context_semantic_search must be boolean")
+        if bool(self.context_embedding_base_url) != bool(self.context_embedding_model):
+            raise ValueError("context embedding base URL and model must be configured together")
+        if self.context_semantic_search and not self.context_embedding_base_url:
+            raise ValueError("semantic search requires an embedding base URL and model")
+        for name in ("context_embedding_base_url", "context_embedding_model", "context_embedding_api_key_env"):
+            value = getattr(self, name)
+            if value is not None and not isinstance(value, str):
+                raise ValueError(f"{name} must be a string or None")
 
     @classmethod
     def load(cls, path: str | Path) -> HistoricalContextConfig:
@@ -111,7 +129,7 @@ class HistoricalContextConfig:
             "construction": {"enabled", "max_source_retries", "max_operation_repairs"},
             "active_retrieval": {"enabled", "strategy", "cross_role", "max_retrieval_rounds", "max_tool_calls", "max_expansion_depth", "timeout_seconds", "max_output_tokens"},
             "utility_auditor": {"enabled"}, "roles": {"manager", "executor", "auditor"}, "cache": {"enabled"},
-            "context_graph": {"chunk_lines", "chunk_chars", "chunk_batch_size", "candidate_limit", "neighbor_limit"},
+            "context_graph": {"chunk_lines", "chunk_chars", "chunk_batch_size", "candidate_limit", "neighbor_limit", "construction_retries", "semantic_search", "embedding_base_url", "embedding_model", "embedding_api_key_env", "embedding_batch_size"},
         }
         for section, names in keys.items():
             value = h.get(section, {})
@@ -168,4 +186,10 @@ class HistoricalContextConfig:
             context_chunk_chars=sections['context_graph'].get('chunk_chars',6000),
             context_chunk_batch_size=sections['context_graph'].get('chunk_batch_size',4),
             context_candidate_limit=sections['context_graph'].get('candidate_limit',10),
-            context_neighbor_limit=sections['context_graph'].get('neighbor_limit',8))
+            context_neighbor_limit=sections['context_graph'].get('neighbor_limit',8),
+            context_construction_retries=sections['context_graph'].get('construction_retries',2),
+            context_semantic_search=sections['context_graph'].get('semantic_search',False),
+            context_embedding_base_url=sections['context_graph'].get('embedding_base_url') or None,
+            context_embedding_model=sections['context_graph'].get('embedding_model') or None,
+            context_embedding_api_key_env=sections['context_graph'].get('embedding_api_key_env','OPENAI_API_KEY'),
+            context_embedding_batch_size=sections['context_graph'].get('embedding_batch_size',32))
