@@ -1262,6 +1262,7 @@ class ContextGraphV3Maintainer:
                                 f"{[index for index, _ in batch]}"
                             )
                 await self._ensure_episode_root(role, round_id, raw_file, raw, source_key)
+                self.store.rebuild_source_index(source_key)
                 await self._ensure_embeddings(source_key)
                 self.store.finalize_source(
                     source_key,
