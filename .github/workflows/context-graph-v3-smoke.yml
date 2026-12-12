@@ -2,7 +2,7 @@ name: Context Graph V4 smoke tests
 on:
   push:
     branches:
-      - codex/context-graph-v4-on-demand
+      - codex/v4-graph-integrity-semantic-retrieval
   pull_request:
     branches:
       - main
