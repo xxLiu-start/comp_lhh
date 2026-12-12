@@ -272,14 +272,134 @@ class ContextGraphV3Store:
             """, (source_key, chunk_index, status, node_id, error))
 
     def mark_source(self, source_key: str, raw_file: str, role: str,
-                    round_id: str, status: str, error: str | None = None):
+                    round_id: str, status: str, error: str | None = None, *,
+                    expected_chunks: int | None = None, source_hash: str | None = None,
+                    root_node_id: str | None = None):
         with self._connect() as conn:
             conn.execute("""
-                INSERT INTO sources(source_key,raw_file,role,round_id,status,error,updated_at)
-                VALUES(?,?,?,?,?,?,?)
+                INSERT INTO sources(source_key,raw_file,role,round_id,status,error,updated_at,
+                    expected_chunks,source_hash,root_node_id)
+                VALUES(?,?,?,?,?,?,?,?,?,?)
                 ON CONFLICT(source_key) DO UPDATE SET
-                    status=excluded.status,error=excluded.error,updated_at=excluded.updated_at
-            """, (source_key, raw_file, role, round_id, status, error, _now()))
+                    status=excluded.status,error=excluded.error,updated_at=excluded.updated_at,
+                    expected_chunks=CASE WHEN excluded.expected_chunks>0 THEN excluded.expected_chunks ELSE sources.expected_chunks END,
+                    source_hash=COALESCE(excluded.source_hash,sources.source_hash),
+                    root_node_id=COALESCE(excluded.root_node_id,sources.root_node_id)
+            """, (source_key, raw_file, role, round_id, status, error, _now(),
+                  expected_chunks or 0, source_hash, root_node_id))
+
+    def begin_source(self, source_key: str, raw_file: str, role: str, round_id: str,
+                     chunks: list[dict], source_hash: str):
+        self.mark_source(source_key, raw_file, role, round_id, "processing",
+                         expected_chunks=len(chunks), source_hash=source_hash)
+        with self._connect() as conn:
+            conn.executemany("""
+                INSERT OR IGNORE INTO source_chunks(source_key,chunk_index,status,node_id,error)
+                VALUES(?,?,'pending',NULL,NULL)
+            """, [(source_key, index) for index in range(len(chunks))])
+
+    def source_manifests(self, *, before_round: int, roles: tuple[str, ...] | list[str]):
+        if not roles:
+            return []
+        placeholders = ",".join("?" for _ in roles)
+        with self._connect() as conn:
+            rows = conn.execute(f"""
+                SELECT * FROM sources
+                WHERE role IN ({placeholders})
+                  AND CAST(SUBSTR(round_id,7) AS INTEGER) < ?
+                ORDER BY round_id,role,raw_file
+            """, (*roles, before_round)).fetchall()
+        return [dict(row) for row in rows]
+
+    def has_prior_sources(self, *, before_round: int, roles: tuple[str, ...] | list[str] | None = None) -> bool:
+        with self._connect() as conn:
+            if roles:
+                placeholders = ",".join("?" for _ in roles)
+                row = conn.execute(f"""
+                    SELECT 1 FROM sources
+                    WHERE role IN ({placeholders})
+                      AND CAST(SUBSTR(round_id,7) AS INTEGER) < ? LIMIT 1
+                """, (*roles, before_round)).fetchone()
+            else:
+                row = conn.execute(
+                    "SELECT 1 FROM sources WHERE CAST(SUBSTR(round_id,7) AS INTEGER) < ? LIMIT 1",
+                    (before_round,),
+                ).fetchone()
+        return row is not None
+
+    def assert_sources_ready(self, *, before_round: int, roles: tuple[str, ...] | list[str]):
+        manifests = self.source_manifests(before_round=before_round, roles=roles)
+        for source in manifests:
+            if source["status"] != "ready" or not source.get("root_node_id"):
+                raise GraphConstructionError(
+                    f"historical source {source['source_key']} is {source['status']} "
+                    "or has no Episode Root; graph construction is incomplete"
+                )
+            root = self.get_node(source["root_node_id"], before_round=before_round)
+            if root is None or root["node_type"] != "episode_root":
+                raise GraphConstructionError(
+                    f"historical source {source['source_key']} references a missing Episode Root"
+                )
+            with self._connect() as conn:
+                counts = conn.execute("""
+                    SELECT COUNT(*) AS total,
+                           SUM(CASE WHEN status IN ('done','skipped') THEN 1 ELSE 0 END) AS terminal,
+                           SUM(CASE WHEN status='failed' THEN 1 ELSE 0 END) AS failed
+                    FROM source_chunks WHERE source_key=?
+                """, (source["source_key"],)).fetchone()
+                indexed = conn.execute(
+                    "SELECT COUNT(*) AS n FROM postings WHERE node_id=?",
+                    (source["root_node_id"],),
+                ).fetchone()["n"]
+            if (counts["total"] != source["expected_chunks"]
+                    or counts["terminal"] != source["expected_chunks"]
+                    or counts["failed"] or not indexed):
+                raise GraphConstructionError(
+                    f"historical source {source['source_key']} failed manifest/index integrity checks"
+                )
+        return manifests
+
+    def source_nodes(self, source_key: str) -> list[dict]:
+        with self._connect() as conn:
+            rows = conn.execute("""
+                SELECT n.* FROM nodes n
+                JOIN source_chunks c ON c.node_id=n.node_id
+                WHERE c.source_key=? AND c.status='done'
+                ORDER BY c.chunk_index
+            """, (source_key,)).fetchall()
+        return [self._row_node(row) for row in rows]
+
+    def finalize_source(self, source_key: str):
+        with self._connect() as conn:
+            source = conn.execute(
+                "SELECT * FROM sources WHERE source_key=?", (source_key,)
+            ).fetchone()
+            if source is None:
+                raise GraphConstructionError("source manifest disappeared before finalization")
+            chunks = conn.execute("""
+                SELECT COUNT(*) AS total,
+                       SUM(CASE WHEN status IN ('done','skipped') THEN 1 ELSE 0 END) AS terminal,
+                       SUM(CASE WHEN status='failed' THEN 1 ELSE 0 END) AS failed
+                FROM source_chunks WHERE source_key=?
+            """, (source_key,)).fetchone()
+            root = source["root_node_id"]
+            root_exists = conn.execute(
+                "SELECT 1 FROM nodes WHERE node_id=? AND node_type='episode_root'",
+                (root,),
+            ).fetchone() if root else None
+            if (chunks["total"] != source["expected_chunks"]
+                    or chunks["terminal"] != source["expected_chunks"]
+                    or chunks["failed"] or not root_exists):
+                conn.execute("""
+                    UPDATE sources SET status='failed',error=?,updated_at=? WHERE source_key=?
+                """, ("source chunks or Episode Root failed integrity validation", _now(), source_key))
+                raise GraphConstructionError(
+                    f"source {source_key} did not pass Graph Ready validation"
+                )
+            conn.execute("""
+                UPDATE sources SET status='ready',error=NULL,ready_at=?,updated_at=?
+                WHERE source_key=?
+            """, (_now(), _now(), source_key))
 
     def commit_node(self, node: dict[str, Any], proposed_edges: list[dict[str, Any]],
                     candidate_ids: set[str], source_key: str, chunk_index: int):
