@@ -103,14 +103,14 @@ runtime/historical_context/{benchmark}/{task_id}/{trial_id}/
 先用单题检查真实模型、图构建、图检索、原文展开、Prompt 注入和评分链路：
 
 ```bash
-bash evaluation/run_context_graph_v3_single_task.sh \
+bash evaluation/run_context_graph_v4_single_task.sh \
   --task-concurrency 1 \
   --base-url http://172.17.0.1:8010/v1 \
   --history-maintenance-timeout 900 \
   --history-retrieval-timeout 900
 ```
 
-默认测试 `portfolio-optimization`。可通过 `LHH_V3_SMOKE_TASK=code-from-image` 更换题目，通过 `LHH_V3_SMOKE_OUTPUT=/absolute/path` 指定输出目录。该脚本只运行图版单题；原始版对照仍由 `run_historical_context_comparison_21.sh` 执行。
+默认测试 `portfolio-optimization`。可通过 `LHH_V4_SMOKE_TASK=code-from-image` 更换题目，通过 `LHH_V4_SMOKE_OUTPUT=/absolute/path` 指定输出目录。该脚本只运行图版单题；原始版对照仍由 `run_historical_context_comparison_21.sh` 执行。
 
 单题结束后，先检查 trial 的 `graph_time.json`、图根目录的 `metrics.json` 和 `context_graph_v3/context_graph.sqlite3`。至少确认 Manager、Executor、Auditor 的输入/输出归档、节点创建、节点选择、原文展开和实际注入记录。若图候选为空或原文校验失败，历史注入必须为 0；不得用原始历史轨迹兜底。
 
