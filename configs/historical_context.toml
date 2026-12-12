@@ -59,7 +59,7 @@ require_exact_tokens = true
 
 [historical_context.fallback]
 maintenance_failure = "preserve_raw_and_continue"
-retrieval_failure = "mandatory_only"
+retrieval_failure = "original_history"
 
 [historical_context.construction]
 enabled = true
@@ -87,8 +87,8 @@ auditor = true
 enabled = false
 
 [historical_context.context_graph]
-chunk_lines = 80
-chunk_chars = 6000
-chunk_batch_size = 4
+chunk_lines = 120
+chunk_chars = 10000
+chunk_batch_size = 8
 candidate_limit = 10
 neighbor_limit = 8
