@@ -119,6 +119,7 @@ class Metrics:
             "chunks_skipped": sum(r["kind"] == "context_graph_chunk_skipped" for r in self.records),
             "chunk_batch_retries": sum(r["kind"] == "context_graph_chunk_batch_retry" for r in self.records),
             "embedding_nodes_indexed": sum(r.get("count", 0) for r in self.records if r["kind"] == "context_graph_embeddings_indexed"),
+            "embedding_input_tokens": sum(r.get("input_tokens", 0) for r in self.records if r["kind"] in {"context_graph_embeddings_indexed", "context_graph_query_embeddings"}),
             "retrieval_sessions": len(v4_retrieval),
             "bm25_candidates": sum(r.get("bm25_candidate_count", 0) for r in v4_retrieval),
             "semantic_candidates": sum(r.get("semantic_candidate_count", 0) for r in v4_retrieval),
