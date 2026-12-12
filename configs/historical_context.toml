@@ -92,3 +92,12 @@ chunk_chars = 10000
 chunk_batch_size = 8
 candidate_limit = 10
 neighbor_limit = 8
+construction_retries = 2
+
+# Optional OpenAI-compatible embedding endpoint. Semantic retrieval is enabled
+# only when a real embedding endpoint and model are explicitly configured.
+semantic_search = false
+embedding_base_url = ""
+embedding_model = ""
+embedding_api_key_env = "OPENAI_API_KEY"
+embedding_batch_size = 32
