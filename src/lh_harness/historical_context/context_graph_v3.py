@@ -502,7 +502,8 @@ class ContextGraphV3Store:
             chunks = conn.execute("""
                 SELECT COUNT(*) AS total,
                        SUM(CASE WHEN status IN ('done','skipped') THEN 1 ELSE 0 END) AS terminal,
-                       SUM(CASE WHEN status='failed' THEN 1 ELSE 0 END) AS failed
+                       SUM(CASE WHEN status='failed' THEN 1 ELSE 0 END) AS failed,
+                       SUM(CASE WHEN chunk_hash IS NULL THEN 1 ELSE 0 END) AS missing_hash
                 FROM source_chunks WHERE source_key=?
             """, (source_key,)).fetchone()
             root = source["root_node_id"]
