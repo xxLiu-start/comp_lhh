@@ -390,7 +390,8 @@ class ContextGraphV3Store:
                 counts = conn.execute("""
                     SELECT COUNT(*) AS total,
                            SUM(CASE WHEN status IN ('done','skipped') THEN 1 ELSE 0 END) AS terminal,
-                           SUM(CASE WHEN status='failed' THEN 1 ELSE 0 END) AS failed
+                           SUM(CASE WHEN status='failed' THEN 1 ELSE 0 END) AS failed,
+                           SUM(CASE WHEN chunk_hash IS NULL THEN 1 ELSE 0 END) AS missing_hash
                     FROM source_chunks WHERE source_key=?
                 """, (source["source_key"],)).fetchone()
                 unindexed = conn.execute("""
@@ -408,14 +409,23 @@ class ContextGraphV3Store:
                 """, (source["source_key"], source["source_key"])).fetchone()["n"]
             if (counts["total"] != source["expected_chunks"]
                     or counts["terminal"] != source["expected_chunks"]
-                    or counts["failed"] or unindexed):
+                    or counts["failed"] or counts["missing_hash"] or unindexed):
                 raise GraphConstructionError(
                     f"historical source {source['source_key']} failed manifest/index integrity checks"
                 )
             try:
                 raw_cache = {}
-                for node in [root, *self.source_nodes(source["source_key"])]:
+                child_nodes = self.source_nodes(source["source_key"])
+                with self._connect() as conn:
+                    chunk_rows = conn.execute("""
+                        SELECT node_id,chunk_hash FROM source_chunks
+                        WHERE source_key=? AND status='done'
+                    """, (source["source_key"],)).fetchall()
+                chunk_hashes = {row["node_id"]: row["chunk_hash"] for row in chunk_rows}
+                for node in [root, *child_nodes]:
                     for ref in node["raw_refs"]:
+                        if node["node_type"] != "episode_root" and chunk_hashes.get(node["node_id"]) != ref["content_hash"]:
+                            raise ValueError(f"chunk manifest hash mismatch for node {node['node_id']}")
                         raw_text = raw_cache.get(ref["raw_file"])
                         if raw_text is None:
                             raw_text = read_text(scoped_path(self.root, ref["raw_file"]))
