@@ -372,16 +372,32 @@ class ContextGraphV3Store:
                            SUM(CASE WHEN status='failed' THEN 1 ELSE 0 END) AS failed
                     FROM source_chunks WHERE source_key=?
                 """, (source["source_key"],)).fetchone()
-                indexed = conn.execute(
-                    "SELECT COUNT(*) AS n FROM postings WHERE node_id=?",
-                    (source["root_node_id"],),
-                ).fetchone()["n"]
+                unindexed = conn.execute("""
+                    SELECT COUNT(*) AS n FROM (
+                        SELECT required.node_id
+                        FROM (
+                            SELECT node_id FROM source_chunks
+                            WHERE source_key=? AND status='done'
+                            UNION SELECT root_node_id FROM sources WHERE source_key=?
+                        ) AS required
+                        LEFT JOIN postings p ON p.node_id=required.node_id
+                        GROUP BY required.node_id
+                        HAVING COUNT(p.term)=0
+                    )
+                """, (source["source_key"], source["source_key"])).fetchone()["n"]
             if (counts["total"] != source["expected_chunks"]
                     or counts["terminal"] != source["expected_chunks"]
-                    or counts["failed"] or not indexed):
+                    or counts["failed"] or unindexed):
                 raise GraphConstructionError(
                     f"historical source {source['source_key']} failed manifest/index integrity checks"
                 )
+            try:
+                for node in [root, *self.source_nodes(source["source_key"])]:
+                    self.read_full(node)
+            except Exception as exc:
+                raise GraphConstructionError(
+                    f"historical source {source['source_key']} has an invalid raw evidence reference: {exc}"
+                ) from exc
             if embedding_model:
                 with self._connect() as conn:
                     expected_embeddings = conn.execute("""
