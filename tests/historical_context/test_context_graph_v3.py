@@ -327,6 +327,36 @@ async def test_v4_retries_failed_chunk_extraction_before_graph_ready(tmp_path):
 
 
 @pytest.mark.asyncio
+async def test_v4_resegments_changed_source_and_deactivates_stale_nodes(tmp_path):
+    config = make_config(tmp_path, context_chunk_lines=20)
+    store = ContextGraphV3Store(tmp_path / "run")
+    llm = MockContextLLM()
+    raw_file = store.archive.save(
+        "round_001", "executor_output.md",
+        "Step 1: inspect environment.\\nStep 2: find missing APP_ENV.\\n"
+        "Step 3: repair configuration.\\nStep 4: verify deployment.\\n",
+    )
+    await ContextGraphV3Maintainer(store, llm, config, None).ingest(
+        "executor", "round_001", [raw_file]
+    )
+    first_manifest = store.source_manifests(before_round=2, roles=("executor",))[0]
+    old_root_id = first_manifest["root_node_id"]
+    old_nodes = store.source_nodes(first_manifest["source_key"])
+    assert len(old_nodes) == 1
+
+    resegmented_config = make_config(tmp_path, context_chunk_lines=1)
+    await ContextGraphV3Maintainer(store, llm, resegmented_config, None).ingest(
+        "executor", "round_001", [raw_file]
+    )
+    new_manifest = store.source_manifests(before_round=2, roles=("executor",))[0]
+    assert new_manifest["status"] == "ready"
+    assert new_manifest["expected_chunks"] == 4
+    assert new_manifest["root_node_id"] != old_root_id
+    assert len(store.source_nodes(new_manifest["source_key"])) == 4
+    assert store.get_node(old_root_id) is None
+
+
+@pytest.mark.asyncio
 async def test_v4_manager_candidates_are_limited_to_auditor_sources(tmp_path):
     config = make_config(tmp_path)
     store = ContextGraphV3Store(tmp_path / "run")
