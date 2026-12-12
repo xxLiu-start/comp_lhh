@@ -101,3 +101,5 @@ embedding_base_url = ""
 embedding_model = ""
 embedding_api_key_env = "OPENAI_API_KEY"
 embedding_batch_size = 32
+max_navigation_hops = 2
+max_navigation_nodes = 32
