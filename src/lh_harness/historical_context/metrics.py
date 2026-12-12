@@ -124,6 +124,8 @@ class Metrics:
             "bm25_candidates": sum(r.get("bm25_candidate_count", 0) for r in v4_retrieval),
             "semantic_candidates": sum(r.get("semantic_candidate_count", 0) for r in v4_retrieval),
             "episode_root_candidates": sum(r.get("episode_root_candidate_count", 0) for r in v4_retrieval),
+            "navigation_hops": sum(r.get("navigation_hops", 0) for r in v4_retrieval),
+            "navigation_nodes_visited": sum(r.get("navigation_nodes_visited", 0) for r in v4_retrieval),
             "selected_nodes": sum(len(r.get("selected_node_ids", [])) for r in v4_retrieval),
             "expanded_nodes": sum(len(r.get("expanded_node_ids", [])) for r in v4_retrieval),
             "injected_nodes": sum(len(r.get("injected_node_ids", [])) for r in v4_retrieval),
