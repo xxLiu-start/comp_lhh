@@ -232,7 +232,13 @@ class HistoricalContextGraph:
             return selected
         except Exception as exc:
             if self.config.version == "v3" and history_expected:
-                if isinstance(exc, (GraphConstructionError, GraphRetrievalError)):
+                if isinstance(exc, GraphConstructionError):
+                    self.metrics.add(
+                        "context_graph_construction_error", role=role, round_id=round_id,
+                        error_type=type(exc).__name__, error=str(exc),
+                    )
+                    raise
+                if isinstance(exc, GraphRetrievalError):
                     raise
                 self.metrics.add(
                     "context_graph_retrieval_error", role=role, round_id=round_id,
