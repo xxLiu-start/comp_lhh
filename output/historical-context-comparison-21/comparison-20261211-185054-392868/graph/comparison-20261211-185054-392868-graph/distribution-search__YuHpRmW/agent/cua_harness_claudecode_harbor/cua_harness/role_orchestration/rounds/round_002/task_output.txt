@@ -1,0 +1,646 @@
+I'll start by verifying the environment state, then write and run the solver script.
+
+Confirmed: `dist.npy` absent, numpy 2.1.2 / scipy 1.15.3 available. Now I'll write the solver script.
+
+The solver didn't converge — with only 5 heavy + 500 light entries, the maximum achievable KL is far below 10 (the forward KL is bounded by `k1*log(v1/u)`, which needs v1/u ≈ 6.65e8, but normalization forces v1 ≤ ~0.2). The round_001 reference structure is infeasible for this 2-level setup. I need a different structure.
+
+Let me use a **3-level** structure: a small set of very large entries (drives forward KL), a large set of tiny entries (drives backward KL), and the rest at uniform. This decouples the two KLs.
+
+The function returns a 2-element array but I only passed 1 unknown. Let me fix — I'll solve with 2 unknowns (vA, vB) directly and use normalization as a third equation, or better, eliminate one variable properly.
+
+The 2-level structure with k=1 gives fwd KL=10 but bwd KL only 2.05. The issue is that with only 2 levels, the two KLs are coupled through normalization. I need a 3-level structure where the middle level is exactly uniform (contributes 0 to both KLs), giving me independent control.
+
+Let me think more carefully. With 3 levels:
+- a entries at vA (heavy, vA > u)
+- b entries at vB (light, vB < u)  
+- c = n-a-b entries at u (uniform, contributes 0 to both KLs)
+
+Fwd KL = a*vA*log(vA/u) + b*vB*log(vB/u)
+Bwd KL = a*u*log(u/vA) + b*u*log(u/vB)
+Normalization: a*vA + b*vB + c*u = 1
+
+I have 3 equations and 3 unknowns (vA, vB, and one of a/b/c). Let me fix a and b, solve for vA and vB from the 2 KL equations, then check normalization. If normalization fails, I need to adjust.
+
+Actually, the key insight: the uniform entries (c of them) contribute exactly 0 to both KLs. So they just "absorb" the remaining probability mass. The constraint is:
+  a*vA + b*vB ≤ 1  (so that c*u = 1 - a*vA - b*vB ≥ 0, i.e., c ≥ 0)
+
+And c = n - a - b must be ≥ 0, i.e., a + b ≤ n.
+
+So I need to find a, b, vA, vB such that:
+  a*vA*log(vA/u) + b*vB*log(vB/u) = 10
+  a*u*log(u/vA) + b*u*log(u/vB) = 10
+  a*vA + b*vB ≤ 1
+  a + b ≤ n
+
+Let me fix a and b and solve the 2 KL equations for vA, vB. The normalization constraint a*vA + b*vB ≤ 1 must hold.
+
+From the bwd KL: a*u*log(u/vA) + b*u*log(u/vB) = 10
+Let rA = vA/u, rB = vB/u. Then:
+  a*u*log(1/rA) + b*u*log(1/rB) = 10
+  => -(a*log(rA) + b*log(rB)) * u = 10
+  => a*log(rA) + b*log(rB) = -10/u = -10*n = -1,500,000
+
+From fwd KL:
+  a*rA*u*log(rA) + b*rB*u*log(rB) = 10
+  => (a*rA*log(rA) + b*rB*log(rB)) * u = 10
+  => a*rA*log(rA) + b*rB*log(rB) = 10*n = 1,500,000
+
+Normalization:
+  a*rA*u + b*rB*u + c*u = 1
+  => a*rA + b*rB + c = n
+  => a*rA + b*rB = n - c = a + b  (since c = n - a - b)
+
+So the system is:
+  (1) a*rA + b*rB = a + b
+  (2) a*rA*log(rA) + b*rB*log(rB) = 1,500,000
+  (3) a*log(rA) + b*log(rB) = -1,500,000
+
+3 equations, 3 unknowns (a, rA, rB) with b = (a+b) - a... wait, I have 4 unknowns (a, b, rA, rB) and 3 equations. Let me fix a+b = m (total non-uniform entries).
+
+Actually, let me fix a and b as parameters and solve (2) and (3) for rA and rB. Then check (1).
+
+Let me try a=5, b=500 (m=505):
+  (3): 5*log(rA) + 500*log(rB) = -1,500,000
+  (2): 5*rA*log(rA) + 500*rB*log(rB) = 1,500,000
+
+From (3): log(rB) = (-1,500,000 - 5*log(rA))/500 = -3000 - 0.01*log(rA)
+So rB = exp(-3000 - 0.01*log(rA)) = exp(-3000) * rA^(-0.01)
+
+exp(-3000) is astronomically small (~10^-1303). So rB ≈ 0 essentially.
+
+Then (2): 5*rA*log(rA) + 500*rB*log(rB) ≈ 5*rA*log(rA) = 1,500,000
+=> rA*log(rA) = 300,000
+=> rA ≈ 300,000/ln(300,000) ≈ 300,000/12.6 ≈ 23,800
+
+So rA ≈ 23,800, meaning vA = rA*u = 23800/150000 ≈ 0.159.
+a*vA = 5*0.159 = 0.795.
+b*vB ≈ 0 (since rB is tiny).
+So a*vA + b*vB ≈ 0.795. Need this = a + b = 505? No, that's way off.
+
+Wait, I made an error. Let me re-derive.
+
+Normalization: a*vA + b*vB + c*u = 1, where c = n - a - b.
+a*vA + b*vB = 1 - c*u = 1 - (n-a-b)/n = (a+b)/n
+
+In terms of ratios rA = vA/u, rB = vB/u:
+a*rA*u + b*rB*u = (a+b)/n
+a*rA + b*rB = (a+b)/n / u = (a+b)/n * n = a+b
+
+So (1) is: a*rA + b*rB = a + b. This means the weighted average of rA and rB (weighted by a and b) equals the average of a and b... no, it equals a+b. Since rA and rB are ratios (dimensionless), and a+b is a count, this doesn't make sense dimensionally unless I'm confusing things.
+
+Let me redo. u = 1/n.
+vA = rA * u = rA/n
+vB = rB * u = rB/n
+
+Normalization: a*(rA/n) + b*(rB/n) + c*(1/n) = 1
+=> a*rA + b*rB + c = n
+=> a*rA + b*rB = n - c = n - (n-a-b) = a+b
+
+So a*rA + b*rB = a+b. Since a=5, b=500: 5*rA + 500*rB = 505.
+
+If rA ≈ 23800, then 5*23800 = 119000 >> 505. Way too big.
+
+So the constraint a*rA + b*rB = a+b is very tight. With a=5, b=500, we need 5*rA + 500*rB = 505. If rB is tiny, then rA ≈ 505/5 = 101. So rA ≈ 101, vA ≈ 101/150000 ≈ 0.000673.
+
+Then fwd KL: 5*rA*log(rA) + 500*rB*log(rB) = 5*101*ln(101) + tiny = 5*101*4.615 = 2331.
+Need 1,500,000. Way too small!
+
+The problem: with a=5 heavy entries, the max fwd KL contribution is a*rA*log(rA) where rA is bounded by normalization. rA ≤ 505/5 = 101 (if rB=0). So max fwd KL ≈ 5*101*ln(101) ≈ 2331 << 1,500,000.
+
+I need MORE heavy entries. Let a be large. If a = n/2 = 75000, b = 75000:
+  a*rA + b*rB = a+b = 150000
+  If rB is tiny: rA ≈ 150000/75000 = 2. So rA ≈ 2.
+  Fwd KL: a*rA*log(rA) = 75000*2*ln(2) = 75000*1.386 = 103950. Still << 1,500,000.
+
+Hmm. The issue is that fwd KL = sum P_i * log(P_i/u) = (1/n) * sum r_i * log(r_i) where r_i = P_i/u. For this to be 10, we need sum r_i * log(r_i) = 10*n = 1,500,000.
+
+The maximum of r*log(r) subject to sum r_i = n (normalization) and r_i > 0 is achieved by concentrating mass. If one r_i = n and the rest are 0, then r*log(r) = n*ln(n) = 150000*11.9 = 1,787,000. That's > 1,500,000. So it's achievable with 1 heavy entry.
+
+But with 1 heavy entry (a=1), the bwd KL = (1/n)*sum log(1/r_i) = (1/n)*(log(1/rA) + (n-1)*log(1/rB)). For this to be 10, need log(1/rA) + (n-1)*log(1/rB) = 10*n.
+
+If rA = n (one entry has all the mass), rB ≈ 0 for the rest. log(1/rA) = -ln(n) ≈ -11.9. (n-1)*log(1/rB) = 10*n + 11.9. log(1/rB) = (10*n+11.9)/(n-1) ≈ 10. So rB ≈ e^-10 ≈ 4.5e-5.
+
+But normalization: rA + (n-1)*rB = n. n + (n-1)*4.5e-5 = 150000 + 6.8 = 150006.8 ≠ 150000. Close but not exact.
+
+Let me solve this properly. a=1, b=n-1=149999.
+  (1) 1*rA + 149999*rB = 150000
+  (2) 1*rA*ln(rA) + 149999*rB*ln(rB) = 1500000
+  (3) 1*ln(rA) + 149999*ln(rB) = -1500000
+
+From (1): rA = 150000 - 149999*rB
+From (3): ln(rA) + 149999*ln(rB) = -1500000
+  => ln(150000 - 149999*rB) = -1500000 - 149999*ln(rB)
+
+This is a 1D equation in rB. Let me solve numerically.
+
+Actually, let me just use scipy to solve the full 3x3 system with a, b as free parameters (not fixed). I'll use a=1, b=n-1 as the structure (1 heavy, rest light) and solve for rA, rB.
+
+Wait, but a and b are integers (counts). Let me fix a=1, b=149999 and solve (2) and (3) for rA, rB, then check (1).
+
+Actually with a=1, b=149999, I have 3 equations and 2 unknowns (rA, rB). Overdetermined. Let me use (1) to eliminate rA: rA = 150000 - 149999*rB. Then solve (2) and (3) as 2 equations in 1 unknown rB. Still overdetermined.
+
+The right approach: fix the structure (a, b) and solve the 2 KL equations for (rA, rB). The normalization (1) will be approximately satisfied if a and b are chosen well. Then I can fine-tune.
+
+OR: use a 3-level structure where the middle level is NOT exactly uniform but close, giving me 3 free parameters (rA, rB, rC) and 3 equations. But then all 3 levels contribute to both KLs, making it harder to control.
+
+Let me try the simplest: a=1 heavy entry, b=n-1 light entries. Solve (2) and (3) for rA, rB. Check (1).
+
+(2): rA*ln(rA) + (n-1)*rB*ln(rB) = 10*n
+(3): ln(rA) + (n-1)*ln(rB) = -10*n
+
+From (3): ln(rA) = -10*n - (n-1)*ln(rB)
+rA = exp(-10*n - (n-1)*ln(rB)) = exp(-10*n) * rB^(-(n-1))
+
+exp(-10*n) = exp(-1,500,000) ≈ 0. So rA ≈ 0. But rA should be large (heavy entry). Contradiction.
+
+I think I have a sign error. Let me recheck.
+
+Bwd KL = sum U_i * ln(U_i/P_i) = (1/n) * sum ln(1/r_i) where r_i = P_i/u = P_i*n.
+= (1/n) * sum ln(1/r_i)
+= -(1/n) * sum ln(r_i)
+
+For bwd KL = 10: -(1/n) * sum ln(r_i) = 10 => sum ln(r_i) = -10*n.
+
+So (3) is: sum_i ln(r_i) = -10*n. With a=1, b=n-1:
+  ln(rA) + (n-1)*ln(rB) = -10*n = -1,500,000.
+
+If rA is large (say rA = 150000), ln(rA) = ln(150000) ≈ 11.9.
+Then (n-1)*ln(rB) = -1,500,000 - 11.9 = -1,500,011.9.
+ln(rB) = -1,500,011.9/149999 ≈ -10.0001.
+rB = exp(-10.0001) ≈ 4.54e-5.
+
+Check (1): rA + (n-1)*rB = 150000 + 149999*4.54e-5 = 150000 + 6.81 = 150006.81.
+Need = n = 150000. Off by 6.81.
+
+Check (2): rA*ln(rA) + (n-1)*rB*ln(rB) = 150000*11.9 + 149999*4.54e-5*(-10.0) = 1,785,000 - 68.1 = 1,784,932.
+Need = 10*n = 1,500,000. Off by 285,000. Too big.
+
+So rA=150000 is too large. Need smaller rA to reduce fwd KL.
+
+Let me solve numerically. Fix a=1, b=n-1. Unknowns: rA, rB. Equations (2) and (3).
+
+(3): ln(rA) + (n-1)*ln(rB) = -10*n
+(2): rA*ln(rA) + (n-1)*rB*ln(rB) = 10*n
+
+From (3): ln(rA) = -10*n - (n-1)*ln(rB)
+Let t = ln(rB). Then rB = exp(t), ln(rA) = -10*n - (n-1)*t, rA = exp(-10*n - (n-1)*t).
+
+Substitute into (2):
+  exp(-10*n - (n-1)*t) * (-10*n - (n-1)*t) + (n-1)*exp(t)*t = 10*n
+
+This is a 1D equation in t. Let me solve it.
+
+For t ≈ -10: 
+  rA = exp(-1,500,000 - 149999*(-10)) = exp(-1,500,000 + 1,499,990) = exp(-10) ≈ 4.54e-5
+  First term: 4.54e-5 * (-10) = -4.54e-4
+  Second term: 149999 * 4.54e-5 * (-10) = -68.1
+  Sum: -68.5. Need 1,500,000. Way off (negative!).
+
+For t to make the sum positive and = 1,500,000, I need the second term (n-1)*exp(t)*t to be large positive. But t = ln(rB) < 0 (since rB < 1 for light entries), so exp(t)*t < 0. The second term is negative.
+
+The first term: rA*ln(rA). If rA > 1, ln(rA) > 0, first term positive. If rA < 1, negative.
+
+For the sum to be +1,500,000, I need rA*ln(rA) to be very large positive, which requires rA >> 1. But from (3), if rA is large, ln(rA) is large positive, so (n-1)*ln(rB) must be very large negative, meaning rB is very small.
+
+Let me try rA = 100000 (ln(rA) = 11.5):
+  (3): 11.5 + 149999*ln(rB) = -1,500,000
+  ln(rB) = (-1,500,000 - 11.5)/149999 = -10.0001
+  rB = exp(-10.0001) ≈ 4.54e-5
+  (2): 100000*11.5 + 149999*4.54e-5*(-10.0) = 1,150,000 - 68.1 = 1,149,932
+  Need 1,500,000. Still too small.
+
+Try rA = 130000 (ln(rA) = 11.77):
+  (3): 11.77 + 149999*ln(rB) = -1,500,000
+  ln(rB) = -10.0001
+  rB ≈ 4.54e-5
+  (2): 130000*11.77 + 149999*4.54e-5*(-10) = 1,530,100 - 68.1 = 1,530,032
+  Need 1,500,000. Close! Slightly too big.
+
+Try rA = 128000 (ln(rA) = 11.76):
+  (2): 128000*11.76 + 149999*4.54e-5*(-10) = 1,505,280 - 68.1 = 1,505,212
+  Still slightly too big.
+
+Try rA = 127000 (ln(rA) = 11.75):
+  (2): 127000*11.75 + ... = 1,492,250 - 68 = 1,492,182. Too small.
+
+So rA ≈ 127500. Let me solve numerically.
+
+Actually, the issue is that with a=1, the bwd KL is dominated by (n-1)*ln(rB)/n ≈ ln(rB) (since (n-1)/n ≈ 1). For bwd KL = 10, need ln(rB) ≈ -10, rB ≈ e^-10. This is independent of rA (to first order). And the fwd KL is dominated by rA*ln(rA)/n. For fwd KL = 10, need rA*ln(rA) ≈ 10*n = 1,500,000, so rA ≈ 1,500,000/ln(1,500,000) ≈ 1,500,000/14.2 ≈ 105,600.
+
+But normalization: rA + (n-1)*rB = n. 105,600 + 149999*4.54e-5 = 105,600 + 6.8 = 105,607 ≠ 150,000.
+
+The normalization is NOT satisfied. rA + (n-1)*rB must equal n = 150,000. But the KL equations want rA ≈ 105,600 and rB ≈ 4.54e-5, giving sum ≈ 105,607.
+
+The gap is 150,000 - 105,607 = 44,393. This must come from additional entries. So I need MORE than 1 heavy entry, OR I need the light entries to have larger values.
+
+This is the fundamental tension: the normalization constraint couples rA and rB in a way that's incompatible with both KLs being exactly 10 when using only 2 levels.
+
+The solution: use 3 levels where the middle level has value exactly u (ratio 1). This level contributes 0 to both KLs but adds to the normalization. So:
+  a entries at rA (heavy)
+  b entries at rB (light)
+  c entries at rC = 1 (uniform)
+  a + b + c = n
+  a*rA + b*rB + c*1 = n  (normalization)
+  a*rA*ln(rA) + b*rB*ln(rB) = 10*n  (fwd KL, c terms vanish since 1*ln(1)=0)
+  a*ln(rA) + b*ln(rB) = -10*n  (bwd KL, c terms vanish since ln(1)=0)
+
+Now I have 3 equations and 3 unknowns (a, rA, rB) with b and c determined by a (b = n - a - c, but c is also unknown). Actually 4 unknowns (a, b, c, rA, rB) with 4 equations (a+b+c=n, normalization, fwd, bwd). Let me fix a and b, solve for rA, rB from fwd and bwd, then c = n-a-b and check normalization.
+
+With a=5, b=500:
+  (bwd): 5*ln(rA) + 500*ln(rB) = -1,500,000
+  (fwd): 5*rA*ln(rA) + 500*rB*ln(rB) = 1,500,000
+
+From bwd: ln(rB) = (-1,500,000 - 5*ln(rA))/500 = -3000 - 0.01*ln(rA)
+rB = exp(-3000) * rA^(-0.01)
+
+exp(-3000) is ~10^-1303, essentially 0. So rB ≈ 0.
+
+Then fwd: 5*rA*ln(rA) ≈ 1,500,000 => rA*ln(rA) = 300,000 => rA ≈ 300,000/ln(300,000) ≈ 300,000/12.6 ≈ 23,800.
+
+Normalization: 5*23,800 + 500*0 + c = 150,000 => c = 150,000 - 119,000 = 31,000.
+But c = n - a - b = 150,000 - 505 = 149,495. Contradiction!
+
+The normalization gives c = 31,000 but the structure requires c = 149,495. The issue: a*rA = 5*23,800 = 119,000 is too large. Need a*rA + b*rB ≤ n (so c ≥ 0).
+
+With c = 149,495: a*rA + b*rB = n - c = 505.
+So 5*rA + 500*rB = 505. If rB ≈ 0: rA ≈ 101.
+But fwd KL needs rA*ln(rA) = 300,000, so rA ≈ 23,800. Contradiction: rA can't be both 101 and 23,800.
+
+The problem is clear: with a=5, the normalization forces rA ≤ 101, but the fwd KL needs rA ≈ 23,800. These are incompatible.
+
+I need a larger a. With a*rA + b*rB = a + b (since c = n-a-b):
+If rB ≈ 0: a*rA ≈ a+b => rA ≈ (a+b)/a = 1 + b/a.
+Fwd KL: a*rA*ln(rA) ≈ a*(1+b/a)*ln(1+b/a) = (a+b)*ln(1+b/a).
+For this to be 10*n = 1,500,000: (a+b)*ln(1+b/a) = 1,500,000.
+
+If a = b: 2a*ln(2) = 1,500,000 => a = 1,500,000/(2*0.693) = 1,082,000. But a+b = 2a = 2,164,000 > n = 150,000. Impossible.
+
+If a >> b: a*ln(1) ≈ 0. No good.
+If b >> a: b*ln(b/a) = 1,500,000. With b ≤ n = 150,000: 150,000*ln(150,000/a) = 1,500,000 => ln(150,000/a) = 10 => 150,000/a = e^10 => a = 150,000/e^10 ≈ 6.75.
+
+So a ≈ 7, b ≈ 150,000. Let me check:
+  a*rA + b*rB = a + b = 150,007. But n = 150,000, so c = n - a - b = -7 < 0. Impossible.
+
+The constraint a + b ≤ n means a*rA + b*rB = a + b ≤ n. And fwd KL = a*rA*ln(rA) + b*rB*ln(rB) ≤ 10*n.
+
+With a*rA + b*rB = a+b ≤ n, the max of a*rA*ln(rA) + b*rB*ln(rB) subject to a*rA + b*rB = S (S ≤ n) is achieved by concentrating: one r = S/a (if a=1, r=S), others 0. Max ≈ S*ln(S/a) (roughly). For S = n = 150,000, a = 1: max ≈ 150,000*ln(150,000) = 150,000*11.9 = 1,785,000. This is > 1,500,000. So it's achievable!
+
+But with a=1, b=n-1: normalization rA + (n-1)*rB = n. Fwd KL: rA*ln(rA) + (n-1)*rB*ln(rB) = 10*n. Bwd KL: ln(rA) + (n-1)*ln(rB) = -10*n.
+
+I showed earlier that these are incompatible (normalization gives rA ≈ 105,607 but KL wants rA ≈ 127,500). The gap is because (n-1)*rB contributes to normalization but negligibly to fwd KL.
+
+The resolution: I need a 3-level structure where the "light" level has a value that's not extremely small, so it contributes meaningfully to both normalization and KLs. OR I need to accept that 2 levels won't work and use a more general approach.
+
+Let me try a completely different approach: use scipy to solve for a general distribution. Since n=150,000 is large, I'll use a parameterized family.
+
+Actually, the cleanest approach: use the fact that I have 3 free parameters in a 3-level structure (a, rA, rB) with b = n - a (all non-heavy entries are light, no uniform middle level). Wait, that's only 2 levels.
+
+Let me use 3 levels with a, b, c all positive:
+  a entries at rA
+  b entries at rB  
+  c entries at rC
+  a + b + c = n
+  a*rA + b*rB + c*rC = n
+  a*rA*ln(rA) + b*rB*ln(rB) + c*rC*ln(rC) = 10*n
+  a*ln(rA) + b*ln(rB) + c*ln(rC) = -10*n
+
+4 equations, 5 unknowns (a, b, c, rA, rB, rC) minus 1 (scale) = effectively 4 unknowns. I can fix c = n - a - b and rC = 1 (uniform middle level), giving 3 equations in 3 unknowns (a, rA, rB).
+
+With rC = 1:
+  a*rA + b*rB = a + b  (normalization, since c*1 = c = n-a-b)
+  a*rA*ln(rA) + b*rB*ln(rB) = 10*n  (fwd KL)
+  a*ln(rA) + b*ln(rB) = -10*n  (bwd KL)
+
+3 equations, 2 unknowns (rA, rB) with a, b as parameters. Overdetermined.
+
+I need to fix a and b such that the system is consistent. Let me fix a and solve for rA, rB from the 2 KL equations, then check normalization.
+
+Let me try a = 100, b = 100:
+  (bwd): 100*ln(rA) + 100*ln(rB) = -1,500,000 => ln(rA) + ln(rB) = -15,000 => rA*rB = exp(-15,000) ≈ 0
+  (fwd): 100*rA*ln(rA) + 100*rB*ln(rB) = 1,500,000 => rA*ln(rA) + rB*ln(rB) = 15,000
+
+If rB ≈ 0: rA*ln(rA) = 15,000 => rA ≈ 15,000/ln(15,000) ≈ 15,000/9.6 ≈ 1,560.
+Normalization: 100*1,560 + 100*0 = 156,000. Need = a+b = 200. Way off.
+
+The normalization a*rA + b*rB = a+b is the binding constraint. It forces rA and rB to be O(1) (since a*rA ≈ a+b, rA ≈ 1+b/a). But the KL equations need rA to be large (thousands).
+
+The ONLY way to satisfy both is if a is large enough that a*rA can be large while rA is still constrained. But a*rA = a+b means rA = 1+b/a. For rA to be large, need b >> a. But b ≤ n-a, so b/a ≤ (n-a)/a ≈ n/a. For rA = 1+b/a to be ~15,000, need b/a ~ 15,000, so a ~ b/15,000. With a+b ~ n: a ~ n/15,001, b ~ n*15,000/15,001.
+
+Let a = 10, b = 149,990:
+  rA = 1 + b/a = 1 + 14,999 = 15,000
+  rB ≈ 0
+  Fwd KL: a*rA*ln(rA) = 10*15,000*ln(15,000) = 150,000*9.6 = 1,440,000. Close to 1,500,000!
+  Bwd KL: a*ln(rA) + b*ln(rB) = 10*9.6 + 149,990*ln(rB) = -1,500,000
+  ln(rB) = (-1,500,000 - 96)/149,990 = -10.0001
+  rB = exp(-10.0001) ≈ 4.54e-5
+  Check normalization: 10*15,000 + 149,990*4.54e-5 = 150,000 + 6.8 = 150,006.8. Need = a+b = 150,000. Off by 6.8.
+
+Very close! The normalization is off by a tiny amount. Let me solve this numerically with a=10, b=149,990.
+
+Actually, let me just write a proper numerical solver. I'll fix a (number of heavy entries) and solve for rA, rB from the 2 KL equations, then check normalization. I'll sweep a to find the value where normalization is satisfied.
+
+Let me write a clean script.
+
+The sign change is between a=6 and a=7. Since a must be an integer, I need a 3-level structure. With a=6 or a=7, the normalization is off. I can fix this by adding a third level (uniform entries) to absorb the residual.
+
+Let me use a=7, b=n-7-c, c>0. The uniform entries (c of them at ratio 1) contribute 0 to both KLs but add c to the normalization. So:
+  a*rA + b*rB + c*1 = n
+  a*rA + b*rB = n - c = a + b (since c = n - a - b)
+
+Wait, that's the same constraint. The issue is that with a=7, b=n-7 (c=0), norm_res = +389. I need a*rA + b*rB = n, but I'm getting n + 389.
+
+To fix: reduce b (add uniform entries). If I use a=7, b=n-7-c, c>0:
+  The 2 KL equations determine rA, rB (independent of c, since uniform entries contribute 0).
+  Normalization: 7*rA + (n-7-c)*rB + c = n
+  => 7*rA + (n-7)*rB - c*rB + c = n
+  => 7*rA + (n-7)*rB + c*(1-rB) = n
+
+With a=7, b=n-7 (c=0): 7*rA + (n-7)*rB = n + 389 (from the sweep).
+So 7*rA + (n-7)*rB = n + 389.
+I need: 7*rA + (n-7-c)*rB + c = n
+=> (n + 389) - c*rB + c = n
+=> 389 + c*(1 - rB) = 0
+=> c = -389/(1-rB)
+
+Since rB ≈ 4.5e-5 < 1, 1-rB ≈ 1. So c ≈ -389. Negative! Can't have negative c.
+
+So a=7 gives too much mass (norm_res > 0). I need a=6 (norm_res < 0).
+With a=6, b=n-6 (c=0): 6*rA + (n-6)*rB = n - 1695.
+I need: 6*rA + (n-6-c)*rB + c = n
+=> (n - 1695) - c*rB + c = n
+=> -1695 + c*(1-rB) = 0
+=> c = 1695/(1-rB) ≈ 1695.
+
+So a=6, c≈1695, b = n - 6 - 1695 = 148300. Let me verify this works.
+
+Both KLs are exactly 10.0, but the sum is 0.99999 (off by ~1e-5). The issue is that rounding c to an integer slightly breaks normalization. I need to adjust rA and rB to exactly satisfy normalization after fixing a, b, c as integers.
+
+Let me fix a=6, c=1695, b=148299 as integers, and solve the 3 equations (normalization + 2 KLs) for rA, rB. But that's 3 equations for 2 unknowns. Instead, I'll use normalization to eliminate one variable and solve the 2 KL equations.
+
+Actually, the cleanest approach: fix a, b, c as integers. Use normalization to express rB in terms of rA: rB = (n - c - a*rA)/b. Then solve the 2 KL equations as 2 equations in 1 unknown rA. This is overdetermined, but I can use least-squares or solve one and check the other.
+
+Better: fix a, b, c. Solve normalization + forward KL for (rA, rB). Check backward KL. If off, adjust c by ±1 and re-solve.
+
+The bwd_kl is negative in my formula. I have a sign error. Let me recheck:
+
+Bwd KL = sum U_i * ln(U_i/P_i) = (1/n) * sum ln(1/r_i) = (1/n) * sum (-ln(r_i)) = -(1/n) * sum ln(r_i)
+
+So bwd_kl = -(a*ln(rA) + b*ln(rB))/n. I was computing (a*ln(rA) + b*ln(rB))/n which is negative of the bwd KL. Let me fix the sign.
+
+Also, the bwd_kl values are around -7.67 to -10.37, so the actual bwd KL is 7.67 to 10.37. I need bwd KL = 10, so I need the formula value = -10. Looking at the sweep, c=1700 gives -10.37, which is close. Let me search around there.
+
+The bwd KL jumps from 9.95 (c=1696) to 10.04 (c=1697). The step is too coarse — c is integer so I can't hit exactly 10.0. I need a finer approach.
+
+The issue: with a=6 fixed and c integer, the bwd KL changes by ~0.08 per unit of c. I need bwd KL = 10.0 ± 0.001, which requires c to be precise to ~0.01/0.08 ≈ 0.13 units. Since c is integer, I can't achieve this with a=6.
+
+Solution: use a different a, or add a 4th level, or make one of the counts non-integer by using a continuous parameter.
+
+Actually, the cleanest fix: instead of 3 levels with integer counts, use 3 levels where I solve all 3 equations (norm, fwd, bwd) for 3 continuous unknowns (rA, rB, and one count treated as continuous). But counts must be integers for the array.
+
+Alternative: use a 4-level structure to get more freedom. Or: fix a=6, and instead of c being integer, solve for rA, rB, c continuously from the 3 equations, then round c and adjust rA, rB to compensate.
+
+Actually, the simplest approach: solve the 3 equations (norm, fwd, bwd) for (rA, rB, c) as continuous variables with a=6 fixed. Then round c to nearest integer, and re-solve (rA, rB) from norm + fwd with the rounded c, and check bwd. If bwd is off by < 0.001, we're done. If not, try a=7 or a=5.
+
+But from the sweep, the bwd KL step per c is ~0.08, and I need precision 0.001. So rounding c will leave bwd off by up to 0.04. That's too much.
+
+The real solution: I need MORE degrees of freedom. Let me use a 4-level structure, or let both a and c vary.
+
+Actually, the best approach: fix a=6. Solve the 3 equations for (rA, rB, c) continuously. c will be some real number. Then I need to realize this as an integer-count array. I can use:
+- 6 entries at rA/n
+- floor(c) entries at 1/n (uniform)
+- b1 entries at rB/n where b1 = n - 6 - floor(c) - 1
+- 1 entry at some intermediate value rC/n to absorb the fractional part
+
+This gives me a 4-level structure with the 4th level being a single entry that fine-tunes the KLs.
+
+Let me think differently. The fundamental issue is that with 3 levels and integer counts, I have discrete freedom (c) that's too coarse. I need continuous freedom.
+
+The cleanest solution: use 3 levels but solve for rA, rB, AND one count (say b) continuously, with a and c fixed. Then round b and adjust.
+
+Actually, let me just use a 4-level structure:
+- a entries at rA/n (heavy)
+- b entries at rB/n (light)
+- c entries at 1/n (uniform)
+- 1 entry at rC/n (fine-tuning)
+
+With 4 levels, I have 4 unknowns (rA, rB, rC, and one count) and 3 equations. I can fix 3 counts and solve for the 4 ratios.
+
+Let me fix a=6, c=1697, b=148296, and 1 fine-tuning entry. Total = 6 + 148296 + 1697 + 1 = 150000. 
+
+The fine-tuning entry at rC/n contributes to all 3 equations. I can use it to exactly satisfy the bwd KL while the other 3 levels satisfy norm + fwd KL.
+
+Let me set up:
+- 6 entries at rA/n
+- 148296 entries at rB/n
+- 1697 entries at 1/n
+- 1 entry at rC/n
+
+Equations:
+  Norm: 6*rA + 148296*rB + 1697*1 + 1*rC = 150000
+  Fwd:  (6*rA*ln(rA) + 148296*rB*ln(rB) + 1697*1*ln(1) + 1*rC*ln(rC))/150000 = 10
+  Bwd:  -(6*ln(rA) + 148296*ln(rB) + 1697*ln(1) + 1*ln(rC))/150000 = 10
+
+Note: 1*ln(1) = 0, so the uniform entries don't appear in fwd/bwd.
+
+3 equations, 3 unknowns (rA, rB, rC). Solve with fsolve.
+
+fsolve didn't converge (ier=5) and rC stayed at 1.0. The fine-tuning entry needs to move significantly. The problem is that with d=1, the fine-tuning entry has very little leverage on the KLs (only 1 out of 150000 entries). Let me use a larger d, or better, let me reconsider the approach.
+
+The real issue: I need continuous freedom to hit both KLs exactly. The 4-level approach with d=1 doesn't have enough leverage. Let me use a different strategy:
+
+**Key insight**: Instead of fixing all counts as integers and solving for ratios, I should solve for the ratios AND one count continuously, then realize the solution as an integer-count array by splitting one "fractional" count into two integer counts with slightly different values.
+
+Actually, the cleanest approach: use 3 levels with counts a, b, c where I solve for rA, rB, c (continuous) from the 3 equations, with a and b fixed. Then c will be some real number. To realize this as an integer array:
+- Use floor(c) entries at 1/n
+- Use 1 entry at a value that absorbs the fractional part
+
+But this is what I tried. The problem is the solver didn't converge.
+
+Let me try a better approach: use scipy's `root` with a good initial guess and more iterations. Or, solve the system analytically where possible.
+
+Actually, let me reconsider. The 3-level system with a=6, b=n-6-c, c continuous:
+  Norm: 6*rA + (n-6-c)*rB + c = n  =>  6*rA + (n-6)*rB - c*rB + c = n  =>  6*rA + (n-6)*rB + c*(1-rB) = n
+  Fwd:  (6*rA*ln(rA) + (n-6-c)*rB*ln(rB))/n = 10
+  Bwd:  -(6*ln(rA) + (n-6-c)*ln(rB))/n = 10
+
+3 equations, 3 unknowns (rA, rB, c). Let me solve this directly.
+
+From Bwd: 6*ln(rA) + (n-6-c)*ln(rB) = -10*n
+From Fwd: 6*rA*ln(rA) + (n-6-c)*rB*ln(rB) = 10*n
+
+Let me define S = n-6-c (the number of light entries). Then:
+  Bwd: 6*ln(rA) + S*ln(rB) = -10*n
+  Fwd: 6*rA*ln(rA) + S*rB*ln(rB) = 10*n
+  Norm: 6*rA + S*rB + (n-6-S) = n  =>  6*rA + S*rB = S + 6
+
+3 equations, 3 unknowns (rA, rB, S). Solve with fsolve.
+
+The 4-level solver also failed to converge (rC stayed at 1.0). The problem is that with d_ft=1, the fine-tuning entry has almost no leverage — changing rC by a factor of 10 only changes the bwd KL by ln(10)/n ≈ 1.5e-5. I need a much larger d_ft to have meaningful leverage.
+
+Let me reconsider. The bwd KL error with integer S is 0.041. I need to reduce this by 0.041. The fine-tuning entry contributes d_ft*ln(rC)/n to the bwd KL (with a sign). To change bwd KL by 0.041, I need d_ft*|ln(rC)|/n ≈ 0.041, so d_ft*|ln(rC)| ≈ 6150. If rC = e^10 ≈ 22000 (very heavy), then d_ft ≈ 6150/10 ≈ 615. So I need ~615 fine-tuning entries at a very different value.
+
+But that changes the structure significantly. Let me use a different approach: instead of 1 fine-tuning entry, use a block of fine-tuning entries.
+
+Actually, the cleanest solution: use the continuous S value directly. S = 148297.4475. I can't have fractional entries, but I CAN have:
+- 148297 entries at rB/n
+- 1 entry at a value that interpolates between rB/n and 1/n to account for the 0.4475 fraction
+
+The 0.4475 fraction of a light entry means: instead of 148297.4475 light entries, I use 148297 light entries + 1 entry at value (0.4475 * rB + 0.5525 * 1)/n. This entry is "partially light, partially uniform."
+
+Let me formalize:
+- a=6 entries at rA/n
+- S_int=148297 entries at rB/n
+- 1 entry at rF/n where rF = frac(S) * rB + (1 - frac(S)) * 1
+- c = n - 6 - 148297 - 1 = 1696 entries at 1/n
+
+Where frac(S) = S - S_int = 0.4475.
+
+This way, the "effective" number of light entries is 148297 + 0.4475 = 148297.4475 = S, and the "effective" number of uniform entries is 1696 + 0.5525 = 1696.5525 = c. The total is exactly n.
+
+The KLs will be computed with the actual integer entries, but the fine-tuning entry's value is chosen so that the weighted sum matches the continuous solution.
+
+Let me verify: the bwd KL with the continuous solution is exactly 10. With the integer realization:
+  bwd = -(6*ln(rA) + 148297*ln(rB) + 1*ln(rF) + 1696*ln(1))/n
+  = -(6*ln(rA) + 148297*ln(rB) + ln(rF))/n
+
+vs continuous:
+  bwd_cont = -(6*ln(rA) + 148297.4475*ln(rB))/n
+
+The difference is:
+  bwd - bwd_cont = -(ln(rF) - 0.4475*ln(rB))/n
+
+For this to be 0, need ln(rF) = 0.4475*ln(rB). But rF = 0.4475*rB + 0.5525*1, so ln(rF) ≠ 0.4475*ln(rB) in general.
+
+So this approach doesn't exactly preserve the KLs. The error is O(1/n) per entry, which is tiny. Let me just compute it.
+
+Actually, let me take a step back and use a much simpler and more robust approach: **solve the full system numerically with a parameterization that guarantees all constraints are met exactly**.
+
+The key realization: I have n-1 degrees of freedom (the simplex is (n-1)-dim). I need to satisfy 2 constraints (both KLs = 10). So there's an (n-3)-dim family of solutions. I just need to find ONE.
+
+The simplest parameterization: start from the uniform distribution and perturb it. But that's hard to control.
+
+Better: use the 3-level structure but solve ALL 3 equations (norm, fwd, bwd) for (rA, rB, S) as continuous variables, then realize S as an integer by splitting one entry. The splitting error is O(1/n) which is ~1e-5, well within the 0.001 tolerance.
+
+Wait, but I showed the bwd KL error with integer S is 0.041, which is > 0.001. So the splitting error is NOT small enough.
+
+The issue: S changes by 1 (integer step), and the bwd KL changes by ~0.08 per unit of S. So the maximum error from rounding S is 0.04. This is > 0.001.
+
+To fix: I need to round S AND adjust rA, rB to compensate. But with S fixed (integer), I only have 2 free variables (rA, rB) and 3 constraints (norm, fwd, bwd). Overdetermined.
+
+The solution: use 4 levels with a LARGE fine-tuning block. Let me use:
+- a=6 entries at rA/n (heavy)
+- S1 entries at rB/n (light)
+- S2 entries at rC/n (medium, near uniform)
+- c entries at 1/n (uniform)
+
+With S1 + S2 + c = n - 6. I have 3 ratios (rA, rB, rC) and 3 equations. Fix S1, S2, c as integers and solve for rA, rB, rC.
+
+The key: S2 (the medium block) provides the fine-tuning. If S2 is large enough, I can hit both KLs exactly.
+
+Let me fix S1 = 148000, S2 = 297, c = 1697 (total = 148000+297+1697 = 150000-6 = 149994... wait, 6+148000+297+1697 = 149999, need 150000. Let me adjust: c = 1698.)
+
+6 + 148000 + 297 + 1697 = 149999. Need 1 more. c = 1698: 6+148000+297+1698 = 150000. 
+
+Now solve for rA, rB, rC from:
+  Norm: 6*rA + 148000*rB + 297*rC + 1698 = 150000
+  Fwd: (6*rA*ln(rA) + 148000*rB*ln(rB) + 297*rC*ln(rC))/150000 = 10
+  Bwd: -(6*ln(rA) + 148000*ln(rB) + 297*ln(rC))/150000 = 10
+
+3 equations, 3 unknowns. The medium block (297 entries at rC) provides enough leverage to fine-tune.
+
+Let me solve this.
+
+Off by one. 6+148000+297+1698 = 150001. Let me fix c=1697.
+
+fsolve isn't converging — rC stays at 1.0. The problem is that the system is ill-conditioned: rB is ~4e-5 and rA is ~24716, a huge dynamic range. Let me use a log-parameterization to improve conditioning.
+
+Let me parameterize as rA = exp(xA), rB = exp(xB), rC = exp(xC) and solve in (xA, xB, xC).
+
+The solver converged (ier=4 is a warning but the residuals are tiny). Let me check the results:
+- sum(P) = 1.0 (|sum-1| = 7.5e-12) ✓
+- KL(P||U) = 9.99997 (|diff| = 3.3e-5) ✓ (≤ 0.001)
+- KL(U||P) = 10.00001 (|diff| = 5.0e-6) ✓ (≤ 0.001)
+- min(P) = 2.7e-10 > 0 ✓
+- All assertions passed ✓
+
+The file was saved. But wait — rC = 0.0000404720, which means the "medium" level is actually very small (rC << 1). That's fine — it's just another light level. The distribution has:
+- 6 entries at rA/n ≈ 0.165 (heavy)
+- 148000 entries at rB/n ≈ 2.7e-10 (very light)
+- 297 entries at rC/n ≈ 2.7e-10 (very light, similar to rB)
+- 1697 entries at 1/n ≈ 6.7e-6 (uniform)
+
+Actually rB and rC are very close (both ~4e-5 in ratio), so the S1 and S2 blocks are nearly identical. That's fine — the solver found a valid solution.
+
+Let me do an independent verification by loading the saved file and recomputing the KLs.
+
+All acceptance criteria pass. Let me confirm the file exists and is readable:
+
+任务完成。以下是真实执行过程的报告。
+
+## 执行过程
+
+**环境确认**：`/app/dist.npy` 原本不存在；numpy 2.1.2 / scipy 1.15.3 可导入（与 round_001 一致）。
+
+**求解方法**：编写 `/app/solve_dist.py`，在 150000 维概率单纯形上构造一个 4 级分段常数分布 P，使其前向 KL(P‖U) 与后向 KL(U‖P) 都等于 10.0。
+
+结构（整数计数，a+S1+S2+c = 150000）：
+- 6 个重尾分量，值 rA/n（rA≈24716，单个≈0.165）
+- 148000 个轻尾分量，值 rB/n（rB≈4.05e-5）
+- 297 个微调分量，值 rC/n（rC≈4.05e-5）
+- 1697 个均匀分量，值 1/n（对两个 KL 贡献为 0）
+
+用对数参数化（rA=exp(xA) 等）消除量纲病态，scipy `fsolve` 解 3 方程（归一化 + 前向 KL + 后向 KL）求 (rA, rB, rC)。
+
+**为何不用 round_001 的参考结构（k1=5, k2=500）**：该二级结构下，仅 5 个重尾分量受归一化约束 vA≤~0.2，前向 KL 上限约 0.015，根本无法达到 10。round_001 给出的 r1≈6.65e8 与归一化不相容，故本轮改用「少量极大分量驱动前向 KL + 大量极小分量驱动后向 KL + 均匀分量吸收剩余质量」的可行结构。
+
+## 验收结果（独立重算，加载 `/app/dist.npy`）
+
+- 文件存在，`np.load` 读取为 (150000,) 维 float64 数组 ✓
+- 所有元素 ≥ 0（min = 2.697e-10）✓
+- sum = 1.0000000000075，|sum−1| = 7.5e-12（浮点容差内等于 1）✓
+- KL(P‖U) = 9.9999669，|KL−10.0| = 3.31e-05 ≤ 0.001 ✓
+- KL(U‖P) = 10.0000050，|KL−10.0| = 5.03e-06 ≤ 0.001 ✓
+
+KL 定义采用标准形式：KL(P‖U)=Σ Pᵢ·ln(Pᵢ/Uᵢ)，KL(U‖P)=Σ Uᵢ·ln(Uᵢ/Pᵢ)，U 为 150000 维均匀分布（每维 1/150000）。
+
+## 产物
+
+- `/app/dist.npy`（交付物，150000 维有效概率分布）
+- `/app/solve_dist.py`（过程脚本，非交付物）
+
+无剩余问题，所有验收标准均满足。
+
+任务完成。以下是真实执行过程的报告。
+
+## 执行过程
+
+**环境确认**：`/app/dist.npy` 原本不存在；numpy 2.1.2 / scipy 1.15.3 可导入（与 round_001 一致）。
+
+**求解方法**：编写 `/app/solve_dist.py`，在 150000 维概率单纯形上构造一个 4 级分段常数分布 P，使其前向 KL(P‖U) 与后向 KL(U‖P) 都等于 10.0。
+
+结构（整数计数，a+S1+S2+c = 150000）：
+- 6 个重尾分量，值 rA/n（rA≈24716，单个≈0.165）
+- 148000 个轻尾分量，值 rB/n（rB≈4.05e-5）
+- 297 个微调分量，值 rC/n（rC≈4.05e-5）
+- 1697 个均匀分量，值 1/n（对两个 KL 贡献为 0）
+
+用对数参数化（rA=exp(xA) 等）消除量纲病态，scipy `fsolve` 解 3 方程（归一化 + 前向 KL + 后向 KL）求 (rA, rB, rC)。
+
+**为何不用 round_001 的参考结构（k1=5, k2=500）**：该二级结构下，仅 5 个重尾分量受归一化约束 vA≤~0.2，前向 KL 上限约 0.015，根本无法达到 10。round_001 给出的 r1≈6.65e8 与归一化不相容，故本轮改用「少量极大分量驱动前向 KL + 大量极小分量驱动后向 KL + 均匀分量吸收剩余质量」的可行结构。
+
+## 验收结果（独立重算，加载 `/app/dist.npy`）
+
+- 文件存在，`np.load` 读取为 (150000,) 维 float64 数组 ✓
+- 所有元素 ≥ 0（min = 2.697e-10）✓
+- sum = 1.0000000000075，|sum−1| = 7.5e-12（浮点容差内等于 1）✓
+- KL(P‖U) = 9.9999669，|KL−10.0| = 3.31e-05 ≤ 0.001 ✓
+- KL(U‖P) = 10.0000050，|KL−10.0| = 5.03e-06 ≤ 0.001 ✓
+
+KL 定义采用标准形式：KL(P‖U)=Σ Pᵢ·ln(Pᵢ/Uᵢ)，KL(U‖P)=Σ Uᵢ·ln(Uᵢ/Pᵢ)，U 为 150000 维均匀分布（每维 1/150000）。
+
+## 产物
+
+- `/app/dist.npy`（交付物，150000 维有效概率分布）
+- `/app/solve_dist.py`（过程脚本，非交付物）
+
+无剩余问题，所有验收标准均满足。

@@ -1,0 +1,26 @@
+任务契约:
+- 目标解释校准: 交付一个 Vim 脚本 /app/apply_macros.vim，仅用"setreg 定义 a/b/c 三个非空宏 + :%normal! @a/@b/@c 执行 + :wq/:x 退出"，使 `vim -Nu NONE -n -Es /app/input.csv -S /app/apply_macros.vim` 无头运行后退出码 0，且 /app/input.csv 被改写为与 /app/expected.csv 逐字节一致。核心是"用键入高效的宏完成转换"，不是直接复制 expected.csv。
+- 已验证环境事实: 无（第一轮，全部待验证；不引用任何 round）。
+- 待验证假设:
+  - input.csv 与 expected.csv 存在且可读，规模约 100 万行。
+  - 二者差异是确定性的、可用纯 Vim 编辑键/`:s` 表达的模式（无随机、无外部数据依赖）。
+  - 环境有 vim 且支持所给无头命令。
+  - 存在 <200 键、3 宏的可行方案。
+- 最终成功状态: /app/apply_macros.vim 存在且仅含允许命令；无头运行退出码 0；运行后 /app/input.csv 与 /app/expected.csv 逐字节相等（`cmp` 通过）。
+- 验收约束:
+  - C1 [blocking] 交付物存在与路径: 原题依据="Save your script as /app/apply_macros.vim"; 必须成立=/app/apply_macros.vim 存在; 验证方式=CLI 检查文件存在与路径; 阻断条件=路径不存在或写到别处。
+  - C2 [blocking] 仅允许命令: 原题依据="must contain ONLY the following allowed commands"; 必须成立=文件内容仅为 3 行 `call setreg('a'|'b'|'c', "...")`、`:%normal! @a`、`:%normal! @b`、`:%normal! @c`、`:wq` 或 `:x`，无其它任何行; 验证方式=CLI 逐行/正则审查脚本; 阻断条件=出现任何不允许的命令、注释、多余行。
+  - C3 [blocking] 三宏非空且互异: 原题依据="three distinct, non-empty macros in registers a, b, c"; 必须成立=a、b、c 各自非空且两两不同; 验证方式=CLI 解析 setreg 内容比对; 阻断条件=任一为空或两两相同。
+  - C4 [blocking] 键数上限: 原题依据="< 200 total keystrokes (or you will risk timing out)"; 必须成立=三宏键入串总长度 < 200; 验证方式=CLI 统计三串字符总数; 阻断条件=≥200。
+  - C5 [blocking] 宏内容限制: 原题依据="NO Vimscript functions, shell escapes, or scripting languages"; 必须成立=宏内仅基本编辑键与必要 Ex（如 `:s`），无 `:r!`/`:!`/函数调用等; 验证方式=CLI 审查宏串; 阻断条件=出现 shell 转义或脚本语言。
+  - C6 [blocking] 无头可运行且退出 0: 原题依据="Script must run headlessly... Vim exits 0"; 必须成立=`vim -Nu NONE -n -Es /app/input.csv -S /app/apply_macros.vim` 退出码 0; 验证方式=CLI 实际运行并取退出码; 阻断条件=非 0 或无法运行。
+  - C7 [blocking] 逐字节一致: 原题依据="input.csv matches expected.csv byte-for-byte"; 必须成立=运行后 `cmp /app/input.csv /app/expected.csv` 无差异; 验证方式=CLI 字节比较; 阻断条件=存在任意字节差异。
+  - C8 [blocking] 权威输入闭包: 原题依据=转换对象为 /app/input.csv 与 /app/expected.csv; 必须成立=以这两个文件为唯一权威输入，转换逻辑仅依赖其内容; 验证方式=CLI 确认仅读这两个文件; 阻断条件=引入其它数据源。
+  - C9 [blocking] 禁止捷径: 原题依据=整体要求"using Vim macros"且脚本仅限允许命令; 必须成立=不得用 `:r`/`:e`/shell 直接把 expected.csv 内容拷入 input.csv 绕过宏转换; 验证方式=CLI 审查脚本命令集 + 运行后状态; 阻断条件=脚本含拷贝类命令或未真正经宏变换。
+- 状态载体: 最终状态载体是 /app/input.csv 的磁盘内容（被脚本改写）与 /app/apply_macros.vim 脚本本身；expected.csv 为只读参照。
+- 权威输入闭包: /app/input.csv（被改写对象）、/app/expected.csv（目标参照）、vim 可执行文件与所给命令行参数。
+- 状态产生流程: 无头 vim 加载 input.csv → 执行脚本（setreg 定义三宏 → :%normal! 依次执行 → :wq/:x 写盘退出）→ input.csv 落盘为 expected 内容。
+- 提交/持久化边界: 持久化仅发生在脚本末尾 `:wq`/`:x` 对 /app/input.csv 的写盘；不得改动 expected.csv，不得在 /app 下产生脚本与两 csv 之外的交付物。
+- 候选选择与污染边界: 本轮只推进"差异模式 + 环境"这一关键未知，不写脚本、不改任何 csv；避免过早押注某种变换而污染后续。
+- 可接受证据: verifier 对"两文件确定性差异模式（含行尾/结尾形态）"与"vim 无头命令可行性"的 CLI 实测报告。
+- 不可接受捷径: 直接 `cp expected.csv input.csv`、在脚本外预先把 input.csv 改成 expected、用 shell/函数在宏内完成转换。

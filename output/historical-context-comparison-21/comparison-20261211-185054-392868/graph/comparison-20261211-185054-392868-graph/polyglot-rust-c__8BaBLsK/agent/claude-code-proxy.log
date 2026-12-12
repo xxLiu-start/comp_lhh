@@ -1,0 +1,110 @@
+[claude-code-proxy] listening on 127.0.0.1:43529, upstream=http://172.17.0.1:8010, dashscope_wait_timeout=90
+[claude-code-proxy] "HEAD / HTTP/1.1" 200 -
+[claude-code-proxy] forwarding POST /v1/messages?beta=true
+[claude-code-proxy] rewrote request body for /v1/messages?beta=true
+[claude-code-proxy] "POST /v1/messages?beta=true HTTP/1.1" 200 -
+[claude-code-proxy] listening on 127.0.0.1:44007, upstream=http://172.17.0.1:8010, dashscope_wait_timeout=90
+[claude-code-proxy] "HEAD / HTTP/1.1" 200 -
+[claude-code-proxy] forwarding POST /v1/messages?beta=true
+[claude-code-proxy] rewrote request body for /v1/messages?beta=true
+[claude-code-proxy] "POST /v1/messages?beta=true HTTP/1.1" 200 -
+[claude-code-proxy] listening on 127.0.0.1:40973, upstream=http://172.17.0.1:8010, dashscope_wait_timeout=90
+[claude-code-proxy] "HEAD / HTTP/1.1" 200 -
+[claude-code-proxy] forwarding POST /v1/messages?beta=true
+[claude-code-proxy] rewrote request body for /v1/messages?beta=true
+[claude-code-proxy] "POST /v1/messages?beta=true HTTP/1.1" 200 -
+[claude-code-proxy] listening on 127.0.0.1:42567, upstream=http://172.17.0.1:8010, dashscope_wait_timeout=90
+[claude-code-proxy] "HEAD / HTTP/1.1" 200 -
+[claude-code-proxy] forwarding POST /v1/messages?beta=true
+[claude-code-proxy] rewrote request body for /v1/messages?beta=true
+[claude-code-proxy] "POST /v1/messages?beta=true HTTP/1.1" 200 -
+[claude-code-proxy] listening on 127.0.0.1:34541, upstream=http://172.17.0.1:8010, dashscope_wait_timeout=90
+[claude-code-proxy] "HEAD / HTTP/1.1" 200 -
+[claude-code-proxy] forwarding POST /v1/messages?beta=true
+[claude-code-proxy] rewrote request body for /v1/messages?beta=true
+[claude-code-proxy] "POST /v1/messages?beta=true HTTP/1.1" 200 -
+[claude-code-proxy] forwarding POST /v1/messages?beta=true
+[claude-code-proxy] rewrote request body for /v1/messages?beta=true
+[claude-code-proxy] "POST /v1/messages?beta=true HTTP/1.1" 200 -
+[claude-code-proxy] forwarding POST /v1/messages?beta=true
+[claude-code-proxy] rewrote request body for /v1/messages?beta=true
+[claude-code-proxy] "POST /v1/messages?beta=true HTTP/1.1" 200 -
+[claude-code-proxy] listening on 127.0.0.1:39511, upstream=http://172.17.0.1:8010, dashscope_wait_timeout=90
+[claude-code-proxy] "HEAD / HTTP/1.1" 200 -
+[claude-code-proxy] forwarding POST /v1/messages?beta=true
+[claude-code-proxy] rewrote request body for /v1/messages?beta=true
+[claude-code-proxy] "POST /v1/messages?beta=true HTTP/1.1" 200 -
+[claude-code-proxy] listening on 127.0.0.1:39165, upstream=http://172.17.0.1:8010, dashscope_wait_timeout=90
+[claude-code-proxy] "HEAD / HTTP/1.1" 200 -
+[claude-code-proxy] forwarding POST /v1/messages?beta=true
+[claude-code-proxy] rewrote request body for /v1/messages?beta=true
+[claude-code-proxy] "POST /v1/messages?beta=true HTTP/1.1" 200 -
+[claude-code-proxy] listening on 127.0.0.1:41507, upstream=http://172.17.0.1:8010, dashscope_wait_timeout=90
+[claude-code-proxy] "HEAD / HTTP/1.1" 200 -
+[claude-code-proxy] forwarding POST /v1/messages?beta=true
+[claude-code-proxy] rewrote request body for /v1/messages?beta=true
+[claude-code-proxy] "POST /v1/messages?beta=true HTTP/1.1" 200 -
+[claude-code-proxy] listening on 127.0.0.1:39953, upstream=http://172.17.0.1:8010, dashscope_wait_timeout=90
+[claude-code-proxy] "HEAD / HTTP/1.1" 200 -
+[claude-code-proxy] forwarding POST /v1/messages?beta=true
+[claude-code-proxy] rewrote request body for /v1/messages?beta=true
+[claude-code-proxy] "POST /v1/messages?beta=true HTTP/1.1" 200 -
+[claude-code-proxy] forwarding POST /v1/messages?beta=true
+[claude-code-proxy] rewrote request body for /v1/messages?beta=true
+[claude-code-proxy] "POST /v1/messages?beta=true HTTP/1.1" 200 -
+[claude-code-proxy] forwarding POST /v1/messages?beta=true
+[claude-code-proxy] rewrote request body for /v1/messages?beta=true
+[claude-code-proxy] "POST /v1/messages?beta=true HTTP/1.1" 200 -
+[claude-code-proxy] forwarding POST /v1/messages?beta=true
+[claude-code-proxy] rewrote request body for /v1/messages?beta=true
+[claude-code-proxy] "POST /v1/messages?beta=true HTTP/1.1" 200 -
+[claude-code-proxy] listening on 127.0.0.1:35845, upstream=http://172.17.0.1:8010, dashscope_wait_timeout=90
+[claude-code-proxy] "HEAD / HTTP/1.1" 200 -
+[claude-code-proxy] forwarding POST /v1/messages?beta=true
+[claude-code-proxy] rewrote request body for /v1/messages?beta=true
+[claude-code-proxy] "POST /v1/messages?beta=true HTTP/1.1" 200 -
+[claude-code-proxy] listening on 127.0.0.1:34419, upstream=http://172.17.0.1:8010, dashscope_wait_timeout=90
+[claude-code-proxy] "HEAD / HTTP/1.1" 200 -
+[claude-code-proxy] forwarding POST /v1/messages?beta=true
+[claude-code-proxy] rewrote request body for /v1/messages?beta=true
+[claude-code-proxy] "POST /v1/messages?beta=true HTTP/1.1" 200 -
+[claude-code-proxy] listening on 127.0.0.1:33569, upstream=http://172.17.0.1:8010, dashscope_wait_timeout=90
+[claude-code-proxy] "HEAD / HTTP/1.1" 200 -
+[claude-code-proxy] forwarding POST /v1/messages?beta=true
+[claude-code-proxy] rewrote request body for /v1/messages?beta=true
+[claude-code-proxy] "POST /v1/messages?beta=true HTTP/1.1" 200 -
+[claude-code-proxy] listening on 127.0.0.1:33047, upstream=http://172.17.0.1:8010, dashscope_wait_timeout=90
+[claude-code-proxy] "HEAD / HTTP/1.1" 200 -
+[claude-code-proxy] forwarding POST /v1/messages?beta=true
+[claude-code-proxy] rewrote request body for /v1/messages?beta=true
+[claude-code-proxy] "POST /v1/messages?beta=true HTTP/1.1" 200 -
+[claude-code-proxy] listening on 127.0.0.1:36707, upstream=http://172.17.0.1:8010, dashscope_wait_timeout=90
+[claude-code-proxy] "HEAD / HTTP/1.1" 200 -
+[claude-code-proxy] forwarding POST /v1/messages?beta=true
+[claude-code-proxy] rewrote request body for /v1/messages?beta=true
+[claude-code-proxy] "POST /v1/messages?beta=true HTTP/1.1" 200 -
+[claude-code-proxy] listening on 127.0.0.1:38405, upstream=http://172.17.0.1:8010, dashscope_wait_timeout=90
+[claude-code-proxy] "HEAD / HTTP/1.1" 200 -
+[claude-code-proxy] forwarding POST /v1/messages?beta=true
+[claude-code-proxy] rewrote request body for /v1/messages?beta=true
+[claude-code-proxy] "POST /v1/messages?beta=true HTTP/1.1" 200 -
+[claude-code-proxy] listening on 127.0.0.1:39285, upstream=http://172.17.0.1:8010, dashscope_wait_timeout=90
+[claude-code-proxy] "HEAD / HTTP/1.1" 200 -
+[claude-code-proxy] forwarding POST /v1/messages?beta=true
+[claude-code-proxy] rewrote request body for /v1/messages?beta=true
+[claude-code-proxy] "POST /v1/messages?beta=true HTTP/1.1" 200 -
+[claude-code-proxy] listening on 127.0.0.1:33151, upstream=http://172.17.0.1:8010, dashscope_wait_timeout=90
+[claude-code-proxy] "HEAD / HTTP/1.1" 200 -
+[claude-code-proxy] forwarding POST /v1/messages?beta=true
+[claude-code-proxy] rewrote request body for /v1/messages?beta=true
+[claude-code-proxy] "POST /v1/messages?beta=true HTTP/1.1" 200 -
+[claude-code-proxy] listening on 127.0.0.1:42603, upstream=http://172.17.0.1:8010, dashscope_wait_timeout=90
+[claude-code-proxy] "HEAD / HTTP/1.1" 200 -
+[claude-code-proxy] forwarding POST /v1/messages?beta=true
+[claude-code-proxy] rewrote request body for /v1/messages?beta=true
+[claude-code-proxy] "POST /v1/messages?beta=true HTTP/1.1" 200 -
+[claude-code-proxy] listening on 127.0.0.1:43095, upstream=http://172.17.0.1:8010, dashscope_wait_timeout=90
+[claude-code-proxy] "HEAD / HTTP/1.1" 200 -
+[claude-code-proxy] forwarding POST /v1/messages?beta=true
+[claude-code-proxy] rewrote request body for /v1/messages?beta=true
+[claude-code-proxy] "POST /v1/messages?beta=true HTTP/1.1" 200 -

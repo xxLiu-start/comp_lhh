@@ -1,5 +1,0 @@
-当前任务状态:
-- 已完成: 无。
-- 未完成: 全部原始要求均待验证——(1) 阅读并理解 `portfolio_baseline.py` 的算法与数值口径；(2) 填充 `portfolio_optimized.c` 与 `portfolio_optimized.py` 的 TODO；(3) `python3 setup.py build_ext --inplace` 构建 C 扩展；(4) `python3 benchmark.py` 验证结果与基线一致（1e-10 容差）、≥1.2 倍加速、支持至 8000 资产。
-- 阻塞/风险: 无已知阻塞；但环境事实（文件是否存在、骨架内容、依赖、构建工具链）尚无任何 verifier 证据，属待验证。
-- 不可信/不可复用: 无（尚无任何 task agent 自述）。

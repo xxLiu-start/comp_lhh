@@ -1,0 +1,21 @@
+当前任务状态:
+- 已完成: 无（尚无 verifier 审计证据）。
+- 未完成（全部待验证）:
+  - Nginx 是否已安装 —— 待验证
+  - 端口 8080 监听、/var/www/html 静态服务 —— 待验证
+  - 自定义 access log 格式（$time_local、$request_method、$status、双引号包裹的 $http_user_agent）写入 /var/log/nginx/benchmark-access.log —— 待验证
+  - error log 写入 /var/log/nginx/benchmark-error.log —— 待验证
+  - rate limiting：nginx.conf 中 limit_req_zone（10MB zone、10r/s）+ server 块中 limit_req（burst 10）—— 待验证
+  - 自定义 404 页面（/404.html）—— 待验证
+  - 站点配置位于 /etc/nginx/conf.d/benchmark-site.conf —— 待验证
+  - /etc/nginx/sites-enabled/default 已移除 —— 待验证
+  - /var/www/html 目录存在 —— 待验证
+  - index.html 内容为 "Welcome to the benchmark webserver" —— 待验证
+  - 404.html 内容为 "Page not found - Please check your URL" —— 待验证
+  - nginx.conf 自定义 log_format 存在 —— 待验证
+  - nginx -t 语法测试通过 —— 待验证
+  - Nginx 运行中且 localhost:8080 可访问 —— 待验证
+- 阻塞/风险:
+  - 当前环境为容器（/app，Linux），Nginx 安装方式（apt/yum/dnf/apk）、是否存在 sites-enabled 目录结构、8080 端口是否被占用均未知 —— 待验证
+  - 若 Nginx 未安装且无网络/无包源，安装步骤可能受阻 —— 待验证
+- 不可信/不可复用: 无（尚无 task agent 自述）。

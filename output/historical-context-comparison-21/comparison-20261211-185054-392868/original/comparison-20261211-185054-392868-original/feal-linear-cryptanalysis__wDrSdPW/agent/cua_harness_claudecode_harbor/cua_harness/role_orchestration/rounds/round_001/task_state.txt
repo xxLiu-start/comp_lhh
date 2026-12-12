@@ -1,0 +1,5 @@
+当前任务状态:
+- 已完成: 无（尚无任何 verifier 审计证据）。
+- 未完成: 全部原始要求均待推进——理解 /app/feal.c 加密结构、/app/decrypt.c 解密结构、/app/pairs.txt 的 32 组明文-密文对、/app/ciphertexts.txt 待解密密文集合；实现已知明文攻击恢复密钥；用恢复的密钥解密全部密文并写出 /app/plaintexts.txt。以上全部待验证。
+- 阻塞/风险: 无已知阻塞；风险在于 20 位种子派生 4 个轮密钥的具体派生方式、轮函数结构与 pairs.txt / ciphertexts.txt 的确切格式尚未确认，攻击可行性与正确性依赖这些事实。
+- 不可信/不可复用: 无（尚无 task agent 自述）。

@@ -1,0 +1,35 @@
+状态: incomplete
+完整性: clean
+契约审计: needs_revision
+
+## 验收约束反查:
+
+**原题约束清单（从原始任务独立重建）:**
+- 最终状态载体/交付物: 文件路径精确为 `/app/parallel_linear.py`，可导入的 Python 模块。
+- 权威输入: 传入的完整 `master_weight` 张量、`in_features`/`out_features`/`bias` 标志、`torch.distributed` 提供的 world_size 与 rank、测试侧输入张量与参考完整线性层行为。
+- 候选选择: 两个类 `ColumnParallelLinear` / `RowParallelLinear`，均继承 `torch.nn.Module`，`__init__(self, in_features, out_features, bias, master_weight)`。
+- 字段/行为值: Column 按列(out 维)切分、输出沿最后一维拼接(all_gather 语义)、bias 与输出维同方式分片；Row 按行(in 维)切分、部分输出求和(all_reduce 语义)、bias 每 rank 保持完整；bias=True 时零初始化。
+- 获取方式: world_size/rank 必须经 `torch.distributed.get_world_size()` / `get_rank()`。
+- 持久化边界: 仅 `/app/parallel_linear.py` 文件内容；不引入额外交付物、不改无关文件。
+- 覆盖范围: world_size 1、2、4 均须正确（含单进程退化）。
+- 禁止捷径: 随机初始化权重而不用 master_weight、硬编码 world_size/rank、只验单进程、用 mock 张量替代真实进程组、修改/绕过既有测试、把分片写成与 all_gather/all_reduce 语义不符的近似。
+
+**契约覆盖检查:**
+契约 C1–C12 对"最终实现"覆盖完整且无互相矛盾，与原始任务一致。但契约存在一处**范围缺口**：它把 `torch` / `torch.distributed` 可用性列为"待验证假设"，却未把"环境具备可运行 torch 分布式的前提（torch 已安装、可安装、可多进程 init）"纳入任何 blocking 验收约束或前置条件。本轮探查证实该前提**当前不成立**（torch 完全未安装、无 pip、无 ensurepip），而 C10/C11 的验证方式（多进程反向传播、分别以 1/2/4 运行测试）在 torch 缺席时根本无法执行。契约未显式建模这一依赖，属于被弱化/遗漏的前置约束，需在修订中补入。
+
+**逐项反查（本轮为基线探查子任务，仅能就"环境事实"给出独立证据；实现类约束本轮不适用/未触及）:**
+- C1 交付物文件: 原题依据="Create the file /app/parallel_linear.py"；blocking；独立证据=`test -f` 报 MISSING、`find /app -type f` 无该文件；结论=**unknown**（文件尚不存在，待实现轮）。
+- C2 类与签名: blocking；独立证据=无文件可读源码；结论=**unknown**。
+- C3 Column 分片: blocking；独立证据=无实现、无 torch 无法运行；结论=**unknown**。
+- C4 Column 输出/bias 分片: blocking；独立证据=同上；结论=**unknown**。
+- C5 Row 分片: blocking；独立证据=同上；结论=**unknown**。
+- C6 Row 输出/bias 完整: blocking；独立证据=同上；结论=**unknown**。
+- C7 master_weight 权威切分: blocking；独立证据=同上；结论=**unknown**。
+- C8 bias 零初始化: blocking；独立
+
+...[verifier report truncated 4159 chars; kept head and tail]...
+
+torch 可导入且可多进程 init）当前 `violated`；C1–C9 全部 `unknown`。在 torch 装好前，任何实现都无法通过 world_size 1/2/4 的初始化/分片/前向/梯度测试。
+3. **不可信产物**：无。
+4. **契约需修订**：建议补入一条 blocking 前置约束——"运行环境须先安装 torch（CPU 版，含 gloo 后端）并验证 `torch.distributed` 可在 world_size 1/2/4 下进程组 init"，并明确区分"torch 已安装"与"torch.distributed 可多进程 init"两级事实。当前契约把 torch 可用性仅列为"待验证假设"，未承接本轮证实的阻断，属被弱化的前置。
+5. **下一步建议**：先派一个 CLI 子任务安装 torch（`apt-get update && apt-get install -y python3-pip`，再 `pip install torch`，装后 `python3 -c "import torch, torch.distributed; print(torch.__version__)"` 并做一次 world_size=2 的 gloo init 冒烟以确认 `/dev/shm` 64M 不阻断），**确认 torch.distributed 多进程可用后再进入实现轮**；实现轮以 C1–C12 为锚点交付 `/app/parallel_linear.py`，并以真实 gloo 进程组跑 world_size 1/2/4 的初始化/分片/前向/梯度比对。本轮探查不应直接进入实现，否则会在 torch 缺席下产出无法验证的产物。

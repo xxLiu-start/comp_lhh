@@ -1,0 +1,5 @@
+当前任务状态:
+- 已完成: 无（尚无任何 verifier 审计证据）。
+- 未完成: `/app/parallel_linear.py` 尚未确认存在；`ColumnParallelLinear` 与 `RowParallelLinear` 两个类的实现、按 rank 切分权重、bias 处理、前向输出（all_gather 语义 / all_reduce 语义）、梯度行为均待验证。
+- 阻塞/风险: 无已知阻塞；风险在于分布式测试环境（torch.distributed 是否可用、world_size 1/2/4 的启动方式）尚未探明，可能影响后续验证方式。
+- 不可信/不可复用: 无（无历史 task agent 自述可引用）。

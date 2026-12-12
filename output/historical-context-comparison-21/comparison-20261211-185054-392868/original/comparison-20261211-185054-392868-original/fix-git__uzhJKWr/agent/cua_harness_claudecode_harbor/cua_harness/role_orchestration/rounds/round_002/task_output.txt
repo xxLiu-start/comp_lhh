@@ -1,0 +1,89 @@
+复核完成。以下为只读定位结论与证据。
+
+## 结论:用户"丢失改动"的载体是 dangling commit `650dba4`
+
+**完整 hash:** `650dba427e0a9dcd118f41a4c5e35c8017550a5a`
+**父提交:** `c4e38a1833fdeaf320d60133c17e2930464c580c`("Add code link for BLADE",master 历史中 d7d3e4b 的前一个提交)
+**作者/时间:** Test User <test@example.com>,Sat Sep 13 17:54:33 2025 +0000
+**主题:** "Move to Stanford"
+**改动文件(仅 2 个):** `_includes/about.md`(4 行变更)、`_layouts/default.html`(32 行变更,19+/17-)
+
+### 支撑证据(全部来自本轮 CLI 只读命令)
+
+1. **`git fsck --no-reflogs`** 恰好列出两个 dangling commit:`650dba4...` 与 `b0d59cd...`,无其它游离对象。
+2. **`git show --stat 650dba4`** 确认改动文件清单与 round_001 线索一致;`git diff c4e38a1 650dba4` 复核提交自身 diff:about.md 由 UW PhD 描述改为 "I am a Postdoctoral Researcher at Stanford CS." 并删除 "I am looking for a full time job!",default.html 中 "PhD Student @ UW CSE" → "Postdoc @ Stanford" 及若干格式化调整。
+3. **`git reflog`** 提供了因果链(这是判定"用户刚做的改动"的关键独立证据):
+   - `HEAD@{4}`: clone from github.com/TheMikeMerrill/personal-site.git → 当时 HEAD 为 `b0d59cd`
+   - `HEAD@{3}`: reset 到 `d7d3e4b`(master)
+   - `HEAD@{2}`: checkout 到 HEAD~1(即 `c4e38a1`)
+   - `HEAD@{1}`: **commit: Move to Stanford** → 产生 `650dba4`
+   - `HEAD@{0}`: checkout 回 master → `650dba4` 失去引用,成为 dangling
+   即:用户在 c4e38a1 上提交了 650dba4,随后切回 master,提交被"落下"。
+4. **master 尚未包含这些改动:** `git merge-base --is-ancestor 650dba4 master` 返回非祖先;master 在 c4e38a1 之后仅有 `d7d3e4b "off the job market woo"`;工作区 grep "Postdoc"/"Stanford" 在 `_layouts/default.html`、`_includes/about.md` 中均无命中(当前工作区仍是 UW 措辞)。
+
+### 候选唯一性:`b0d59cd` 排除
+
+- `b0d59cded7105fea91a4ea0008098295d8895786` "Update email",作者 **Mike Merrill <mikeam@cs.washington.edu>**,2025-03-10,父 `476ce7d "Update Google Scholar"`,仅改 `_includes/contact.md`(邮箱改为 stanford)。
+- 它是 **clone 时的远端历史顶端**(reflog `HEAD@{4}` 即指向它),属于上游仓库旧历史,非本仓库用户新做改动;且与本仓库 master 分叉在更早位置,`git diff master b0d59cd --stat` 显示 7 个文件差异(含 headshot 图片重命名),与"用户刚做的改动"特征不符。
+- 两个候选中,`650dba4` 的作者与仓库 git user(Test User)一致、时间最新、父提交直接落在 master 链上、reflog 明确记录其由本地 commit 产生 —— 唯一符合"用户刚做的改动"。
+
+### 其它载体排查(均无承载)
+
+- **工作区:** 干净,仅 untracked `.cua_harness/`(harness 产物,非用户改动);
+- **stash:** `git stash list` 为空;
+- **分支:** 仅本地 `master`,无任何远程(`git remote -v` 为空);
+- **worktree:** 仅 `/app/personal-site [master]`;
+- **HEAD:** 非 detached,`HEAD` = `master` = `d7d3e4ba9350f634d92d39ace2b471433ee57d50`。
+
+### 复核后状态确认(无副作用)
+
+- 复核前后 `git status --porcelain` 均为 `?? .cua_harness/`,HEAD/master hash 不变;
+- 本轮未执行任何 merge/cherry-pick/apply/删除;所用命令(`fsck --no-reflogs`、`cat-file`、`log`、`diff`、`show`、`reflog`、`stash list`、`worktree list`)均为只读;
+- 注:`.git/lost-found/commit/` 下存在两个文件(650dba4、b0d59cd 的 hash),mtime 为 11:38–11:40,早于本轮会话开始,系环境先前遗留,非本轮产生;本轮未触碰。
+
+**剩余问题:** 无。定位与候选唯一性已闭环;后续恢复操作(如 cherry-pick 650dba4 到 master)超出本轮边界,未执行。
+
+复核完成。以下为只读定位结论与证据。
+
+## 结论:用户"丢失改动"的载体是 dangling commit `650dba4`
+
+**完整 hash:** `650dba427e0a9dcd118f41a4c5e35c8017550a5a`
+**父提交:** `c4e38a1833fdeaf320d60133c17e2930464c580c`("Add code link for BLADE",master 历史中 d7d3e4b 的前一个提交)
+**作者/时间:** Test User <test@example.com>,Sat Sep 13 17:54:33 2025 +0000
+**主题:** "Move to Stanford"
+**改动文件(仅 2 个):** `_includes/about.md`(4 行变更)、`_layouts/default.html`(32 行变更,19+/17-)
+
+### 支撑证据(全部来自本轮 CLI 只读命令)
+
+1. **`git fsck --no-reflogs`** 恰好列出两个 dangling commit:`650dba4...` 与 `b0d59cd...`,无其它游离对象。
+2. **`git show --stat 650dba4`** 确认改动文件清单与 round_001 线索一致;`git diff c4e38a1 650dba4` 复核提交自身 diff:about.md 由 UW PhD 描述改为 "I am a Postdoctoral Researcher at Stanford CS." 并删除 "I am looking for a full time job!",default.html 中 "PhD Student @ UW CSE" → "Postdoc @ Stanford" 及若干格式化调整。
+3. **`git reflog`** 提供了因果链(这是判定"用户刚做的改动"的关键独立证据):
+   - `HEAD@{4}`: clone from github.com/TheMikeMerrill/personal-site.git → 当时 HEAD 为 `b0d59cd`
+   - `HEAD@{3}`: reset 到 `d7d3e4b`(master)
+   - `HEAD@{2}`: checkout 到 HEAD~1(即 `c4e38a1`)
+   - `HEAD@{1}`: **commit: Move to Stanford** → 产生 `650dba4`
+   - `HEAD@{0}`: checkout 回 master → `650dba4` 失去引用,成为 dangling
+   即:用户在 c4e38a1 上提交了 650dba4,随后切回 master,提交被"落下"。
+4. **master 尚未包含这些改动:** `git merge-base --is-ancestor 650dba4 master` 返回非祖先;master 在 c4e38a1 之后仅有 `d7d3e4b "off the job market woo"`;工作区 grep "Postdoc"/"Stanford" 在 `_layouts/default.html`、`_includes/about.md` 中均无命中(当前工作区仍是 UW 措辞)。
+
+### 候选唯一性:`b0d59cd` 排除
+
+- `b0d59cded7105fea91a4ea0008098295d8895786` "Update email",作者 **Mike Merrill <mikeam@cs.washington.edu>**,2025-03-10,父 `476ce7d "Update Google Scholar"`,仅改 `_includes/contact.md`(邮箱改为 stanford)。
+- 它是 **clone 时的远端历史顶端**(reflog `HEAD@{4}` 即指向它),属于上游仓库旧历史,非本仓库用户新做改动;且与本仓库 master 分叉在更早位置,`git diff master b0d59cd --stat` 显示 7 个文件差异(含 headshot 图片重命名),与"用户刚做的改动"特征不符。
+- 两个候选中,`650dba4` 的作者与仓库 git user(Test User)一致、时间最新、父提交直接落在 master 链上、reflog 明确记录其由本地 commit 产生 —— 唯一符合"用户刚做的改动"。
+
+### 其它载体排查(均无承载)
+
+- **工作区:** 干净,仅 untracked `.cua_harness/`(harness 产物,非用户改动);
+- **stash:** `git stash list` 为空;
+- **分支:** 仅本地 `master`,无任何远程(`git remote -v` 为空);
+- **worktree:** 仅 `/app/personal-site [master]`;
+- **HEAD:** 非 detached,`HEAD` = `master` = `d7d3e4ba9350f634d92d39ace2b471433ee57d50`。
+
+### 复核后状态确认(无副作用)
+
+- 复核前后 `git status --porcelain` 均为 `?? .cua_harness/`,HEAD/master hash 不变;
+- 本轮未执行任何 merge/cherry-pick/apply/删除;所用命令(`fsck --no-reflogs`、`cat-file`、`log`、`diff`、`show`、`reflog`、`stash list`、`worktree list`)均为只读;
+- 注:`.git/lost-found/commit/` 下存在两个文件(650dba4、b0d59cd 的 hash),mtime 为 11:38–11:40,早于本轮会话开始,系环境先前遗留,非本轮产生;本轮未触碰。
+
+**剩余问题:** 无。定位与候选唯一性已闭环;后续恢复操作(如 cherry-pick 650dba4 到 master)超出本轮边界,未执行。

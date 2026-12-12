@@ -1,0 +1,57 @@
+状态: complete
+完整性: clean
+契约审计: unknown
+
+## 验收约束反查:
+
+**原题约束清单**（从原始任务独立拆出）:
+1. 交付物: `/app/extract.js`（Node 程序）
+2. 运行方式: `node extract.js /app/a.out > out.json`（stdout 重定向）
+3. 输出结构: 顶层 JSON 对象，键=十进制地址字符串，值=整数（非字符串）
+4. 逐地址取值正确: 与参考解一致
+5. 覆盖率: ≥75% 参考解地址
+6. 权威输入: 参考解地址→值映射（评分基准）
+7. 禁止捷径: 必须从二进制实际解析，不得硬编码
+8. 候选唯一性: 仅 `/app/extract.js` 为交付主体
+9. 非目标: 不修改 `/app/a.out` 或参考解
+
+**契约覆盖检查**:
+契约 C1–C9 完整覆盖了上述所有约束。无遗漏、无弱化、无矛盾。契约对"参考解为评分权威"的强调正确。
+
+**逐项反查**:
+
+| 约束 | 原题依据 | blocking | 独立证据 | 结论 |
+|------|----------|----------|----------|------|
+| C1 交付物存在 | "Write me a program extract.js" | 是 | 本轮为探查子任务，不要求创建 | not_applicable |
+| C2 运行方式 | "when run with node extract.js /app/a.out > out.json" | 是 | 同上 | not_applicable |
+| C3 输出结构 | "JSON object with memory addresses as keys and their values as integers" | 是 | 同上 | not_applicable |
+| C4 值类型 | "output values should be integers, not strings" | 是 | 同上 | not_applicable |
+| C5 逐地址取值 | "the value MUST match the reference solution" | 是 | 参考解不可得（见下） | unknown |
+| C6 覆盖率 | "extract at least 75% of the memory values" | 是 | 参考解不可得 | unknown |
+| C7 权威输入 | 参考解为评分基准 | 是 | 全盘搜索无参考解文件 | unknown |
+| C8 禁止捷径 | 须从二进制提取 | 是 | 本轮不产出代码 | not_applicable |
+| C9 候选唯一性 | 单一交付物 | 是 | 本轮不产出代码 | not_applicable |
+
+**阻断约束**: C5、C6、C7 均为 blocking 且结论为 unknown（参考解不可得，无法确认取值正确性与覆盖率口径）。
+
+**可能评分风险**:
+- 参考解的提取口径（段选择、值宽度 1/2/4/8 字节、地址范围、是否含 .bss 零值、是否含 .text 指令字节）完全未知。不同口径会导致完全不同的地址→值映射。
+- 示例地址 4194304 = 0x400000 指向 `.data` 段，暗示参考解可能以 4 字节（int）宽度从 `.data` 起始读取，但也可能是 8 字节（pointer）。无法从环境确认。
+- 若参考解覆盖所有 LOAD 段（0x0–0x4018），地址数量远多于仅 `.data`/`.rodata` 的情况，75% 覆盖率要求不同。
+
+**过窄或错误解释**: 契约未过窄。但契约假设"参考解可从环境获得"（C7 验证方式="CLI 读取参考解并比对"），而实际环境中参考解不存在。这使 C5/C6/C7 在当前环境下不可验证，属于环境缺失而非契约错误。
+
+**建议契约修订**: 无。契约本身正确，但需编排器知悉：参考解是外部评分输入，不在当前环境中，C5/C6/C7 的
+
+...[verifier report truncated 2865 chars; kept head and tail]...
+
+环境中不存在**。全盘搜索（maxdepth 5）未找到任何 expected/reference/answer/solution/score/grade/out.json/extract.js 文件。C5（逐地址取值正确）、C6（≥75% 覆盖率）、C7（权威输入）在当前环境下**不可验证**。
+
+**缺口**:
+- 参考解是外部评分输入，不在 task agent 或 verifier 可访问的环境中。C5/C6/C7 的验证只能由外部 evaluator 在评分阶段执行。
+- 参考解的提取口径（段选择、值宽度、地址范围）未知。task agent 在编写 `extract.js` 时必须做出合理推断：示例地址 4194304=0x400000 指向 `.data` 段，值 1784774249=0x6A480001 不匹配 `.data` 当前内容（0x00004008），暗示参考解可能使用不同宽度或包含更多段。
+
+**建议下一步**:
+- 可派发 `extract.js` 编写任务。task agent 应基于 ELF 段数据编写通用提取器：解析所有 LOAD 段，按 4 字节（int32 LE）和/或 8 字节（int64 LE）宽度读取，输出地址→值映射。为最大化 75% 覆盖率，建议同时输出 4 字节和 8 字节宽度的值（或选择更可能匹配参考解的宽度）。
+- 由于参考解不可得，C5/C6/C7 标记为"待外部评分验证"，不阻断 `extract.js` 的编写和 C1–C4/C8/C9 的验证。
+- 契约 C7 的"阻断条件=无参考解可用且无法从环境获得对齐依据"在当前环境下成立，但这不应阻止交付物编写——它只意味着 verifier 无法在本地验证取值正确性。

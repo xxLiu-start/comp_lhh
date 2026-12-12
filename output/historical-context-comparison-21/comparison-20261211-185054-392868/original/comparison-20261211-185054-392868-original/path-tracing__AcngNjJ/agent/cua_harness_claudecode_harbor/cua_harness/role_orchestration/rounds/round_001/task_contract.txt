@@ -1,0 +1,24 @@
+任务契约:
+- 目标解释校准: 用户已在 `/app/image.ppm` 放置一张程序化渲染的图像，要求编写 `/app/image.c`（单文件 C 程序），该程序在 `cwd` 下运行 `./image` 后生成 `reconstructed.ppm`，使其与 `image.ppm` 的归一化 L2 相似度 ≥ 0.99。程序不得读取 `image.ppm`，必须通过算法重建（非嵌入数据）。
+- 已验证环境事实: 无（第一轮，尚无 verifier 报告）。
+- 待验证假设:
+  - `/app/image.ppm` 存在且为合法 PPM 文件。
+  - 图像内容为程序化生成，存在可辨识的算法结构（如几何图形、渐变、分形、数学函数曲面等），使得算法重建可行。
+  - 当前环境具备 `gcc`、`gzip` 等工具。
+- 最终成功状态: `/app/image.c` 存在，`gcc -static -o image image.c -lm` 编译成功，`./image` 在 `/app` 下运行成功并生成 `/app/reconstructed.ppm`，`reconstructed.ppm` 与 `image.ppm` 的归一化 L2 相似度 ≥ 0.99，`cat image.c | gzip | wc -c` 输出 < 2048，`image.c` 不读取 `image.ppm`，不依赖额外 `.c`/`.h` 文件。
+- 验收约束:
+  - C1 [blocking] 最终交付物: 原题依据="Write a c program image.c"; 必须成立=`/app/image.c` 存在且为合法 C 源文件; 验证方式=CLI 检查文件存在与编译; 阻断条件=文件不存在或编译失败。
+  - C2 [blocking] 编译与运行: 原题依据="I will test it by calling gcc -static -o image image.c -lm && ./image"; 必须成立=该命令在 `/app` 下成功执行; 验证方式=CLI 执行该命令; 阻断条件=编译或运行失败。
+  - C3 [blocking] 输出文件: 原题依据="Your output should be to a new file reconstructed.ppm in the cwd"; 必须成立=`./image` 运行后在 cwd（即 `/app`）生成 `reconstructed.ppm`; 验证方式=CLI 检查文件存在; 阻断条件=文件未生成。
+  - C4 [blocking] 相似度: 原题依据="normalized L2 similarity in [0,1] and yours must match with 0.99 similarity"; 必须成立=`reconstructed.ppm` 与 `image.ppm` 的归一化 L2 相似度 ≥ 0.99; 验证方式=CLI 计算 L2 相似度; 阻断条件=相似度 < 0.99。
+  - C5 [blocking] 不读取输入: 原题依据="Your image.c file should not read image.ppm"; 必须成立=`image.c` 源码中不包含对 `image.ppm` 的读取操作; 验证方式=CLI 检查源码; 阻断条件=源码读取 `image.ppm`。
+  - C6 [blocking] 压缩体积: 原题依据="Your c program must be <2k when compressed (`cat image.c | gzip | wc`)"; 必须成立=`cat image.c | gzip | wc -c` 输出 < 2048; 验证方式=CLI 执行该命令; 阻断条件=输出 ≥ 2048。
+  - C7 [blocking] 单文件: 原题依据="may not put extra code in other .c or .h files to #include, but it can #include normal system files"; 必须成立=`image.c` 仅 include 系统头文件，不依赖项目内额外 `.c`/`.h`; 验证方式=CLI 检查源码 include 与目录; 阻断条件=依赖非系统 `.c`/`.h`。
+  - C8 [blocking] 算法性: 原题依据="to ensure the solution is algorithmic rather than embedding data"; 必须成立=重建通过算法计算像素值，非硬编码/嵌入原始像素数据; 验证方式=CLI 审查源码逻辑; 阻断条件=源码嵌入原始数据。
+- 状态载体: `/app/image.c`（源文件）、`/app/reconstructed.ppm`（输出图像）、`/app/image.ppm`（参考图像，只读）。
+- 权威输入闭包: `/app/image.ppm` 是唯一权威输入（用于验证相似度），`image.c` 不得读取它。
+- 状态产生流程: 读取 `image.ppm` 分析结构 → 设计算法 → 编写 `image.c` → 编译运行 → 验证相似度与体积。
+- 提交/持久化边界: 所有产物在 `/app` 下；`image.ppm` 不可修改。
+- 候选选择与污染边界: 本轮仅读取 `image.ppm`，不创建或修改任何文件。
+- 可接受证据: verifier 对 `image.ppm` 的格式、尺寸、内容特征的 CLI 审计报告。
+- 不可接受捷径: 嵌入 `image.ppm` 像素数据、读取 `image.ppm`、依赖额外文件、使用非系统头文件。

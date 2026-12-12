@@ -1,0 +1,45 @@
+当前任务状态:
+- 已完成: 无（尚无任何 verifier 审计证据）。
+- 未完成: 在 /app 下交付可运行的二进制 `cli_tool`（调用形式 `./cli_tool weights.json image.png`，仅输出预测数字 0-9）、模型权重文件 `weights.json`、以及仅含预测数字的 `prediction.txt` —— 全部待验证。
+- 阻塞/风险: 无已知阻塞；但环境能力未知，若 /app 缺少可用的模型训练/推理运行时（Python+numpy/torch 等）且无法联网获取 MNIST 数据，则 `weights.json` 的权威来源可能受限，需先探明再决定路径。
+- 不可信/不可复用: 无（无 task agent 自述）。
+
+任务契约:
+- 目标解释校准: 实现一个命令行推理工具 `cli_tool`，输入为 `weights.json`（模型权重）与 `image.png`（MNIST 风格图像），执行一次前向推理，标准输出仅包含预测数字（0-9）。最终交付物为 /app 目录下的二进制可执行 `cli_tool`、`weights.json`，以及仅含预测数字的 `prediction.txt`。
+- 已验证环境事实: 无（尚无 verifier 证据，全部待验证）。
+- 待验证假设:
+  - /app 目录可写、当前为空或仅含无关文件。
+  - 存在可用于构建二进制的编译器/工具链（如 C/C++/Go/Rust/Python 打包器）。
+  - 存在可产生 `weights.json` 的 MNIST 模型来源：本地已有模型/权重、可训练环境（含 MNIST 数据集与训练框架），或可从公开来源获取。
+  - 存在可用于生成/读取 `image.png` 的图像库。
+- 最终成功状态: 在 /app 下运行 `./cli_tool weights.json image.png` 时，进程退出码为 0，标准输出恰好为一个 0-9 的数字（无多余文本/换行噪声），且 /app 存在 `weights.json` 与仅含该预测数字的 `prediction.txt`；`cli_tool` 为可直接执行的二进制。
+- 验收约束:
+  - C1 [blocking] 交付物存在与位置: 原题依据="Everything should be located in the /app directory"、"final output should be a binary executable called cli_tool ... and the weights.json ... and a file called prediction.txt"; 必须成立=/app 下同时存在可执行 `cli_tool`、`weights.json`、`prediction.txt`; 验证方式=CLI 检查文件存在、`cli_tool` 可执行位与文件类型; 阻断条件=任一缺失或不在 /app。
+  - C2 [blocking] 调用形式: 原题依据="should be called with ./cli_tool weights.json image.png"; 必须成立=以相对路径 `./cli_tool` 加两个位置参数（权重文件、图像文件）可运行; 验证方式=在 /app 内执行该命令并检查退出码; 阻断条件=无法按此形式调用或参数顺序不符。
+  - C3 [blocking] 输出内容唯一性: 原题依据="The output of the tool should only be the predicted digit (0-9)"; 必须成立=标准输出仅包含一个 0-9 数字，不含标签、说明、额外空白噪声; 验证方式=捕获 stdout 并校验其内容; 阻断条件=输出含数字以外的任何实质内容。
+  - C4 [blocking] prediction.txt 内容: 原题依据="a file called prediction.txt only contains the predicted digit"; 必须成立=`prediction.txt` 仅含预测数字（0-9）; 验证方式=读取文件内容并校验; 阻断条件=文件含数字以外内容或缺失。
+  - C5 [blocking] 权重文件被真实使用: 原题依据="weights.json which the cli_tool uses to load the model weights"; 必须成立=`cli_tool` 运行时确实从传入的 `weights.json` 读取权重进行推理，而非硬编码结果; 验证方式=更换/扰动 `weights.json` 后输出应随之变化，或代码/运行证据表明读取了该文件; 阻断条件=输出与权重文件无关（硬编码）。
+  - C6 [blocking] 推理正确性: 原题依据="run inference on an MNIST model"、"predicted digit (0-9)"; 必须成立=对合法 MNIST 图像，预测结果与其真实数字一致或模型具备真实判别能力（非随机/常值）; 验证方式=用带标签样本验证预测准确率显著高于随机; 阻断条件=模型对所有输入给出同一数字或明显无判别力。
+  - C7 [blocking] 二进制可执行: 原题依据="binary executable called cli_tool"; 必须成立=`cli_tool` 是可直接运行的二进制（非需额外解释器/脚本包装的源码）; 验证方式=文件类型检查与直接执行; 阻断条件=非二进制或无法直接执行。
+  - C8 [blocking] 权威输入闭包: 原题依据=交付物仅含 `cli_tool`、`weights.json`、`prediction.txt`; 必须成立=推理所需的权重完全由 `weights.json` 承载，图像由调用参数提供，工具不依赖交付物之外的隐藏状态; 验证方式=检查 `cli_tool` 与 `weights.json` 自洽可运行; 阻断条件=依赖未交付的外部文件才能运行。
+- 状态载体: 二进制 `cli_tool`（/app）、权重 `weights.json`（/app）、结果 `prediction.txt`（/app）、以及运行期 stdout。
+- 权威输入闭包: `weights.json`（模型权重，权威来源待定：本地模型/训练产物/公开获取）+ 运行时传入的 `image.png`；不依赖闭包外的隐藏数据。
+- 状态产生流程: 探明环境 → 获得/训练 MNIST 模型并导出 `weights.json` → 实现并编译 `cli_tool`（读权重、读图像、前向推理、仅打印数字）→ 用 `image.png` 运行生成预测并落盘 `prediction.txt` → 校验 C1-C8。
+- 提交/持久化边界: 仅 /app 目录；交付物为上述三文件；不改动 /app 之外的系统状态；`prediction.txt` 由一次真实推理产生。
+- 候选选择与污染边界: 本轮不直接写最终交付物；先只读探测环境，避免在能力未知时押注某条实现路径（如直接选语言/框架）造成返工。
+- 可接受证据: verifier 通过 CLI 得到的文件存在性、可执行性、文件类型、命令退出码、stdout 内容、以及环境能力清单（编译器、Python/框架、数据/模型来源、网络可达性）的真实输出。
+- 不可接受捷径: 硬编码预测数字；`weights.json` 为空或占位而不被真实读取；`cli_tool` 为脚本却冒充二进制；`prediction.txt` 手写而非由工具推理产生；在未确认环境能力前直接开始编译/训练。
+
+依赖判断:
+- 目标状态: 明确 /app 当前内容与本机可用能力（可写性、编译器/工具链、Python 及 ML/图像框架、MNIST 数据或现成模型来源、网络可达性），形成一份可由后续轮次消费的环境事实清单，以决定 `weights.json` 的权威来源与 `cli_tool` 的实现语言。
+- 状态创建者: CLI。
+- 已满足前置: 无（尚无 verifier 确认的环境事实）。
+- 未满足前置: /app 目录状态未知；构建工具链未知；MNIST 模型/权重的权威来源未知；图像读写能力未知。
+- 本轮路由理由: 最终交付（C1-C8）依赖 `weights.json` 来源与实现路径，而这些取决于环境能力；在环境事实缺失时直接派实现/交付任务会押注错误解释并造成返工，故本轮只补最关键前置——环境探测。
+
+下一步: CLI任务
+任务: 只读探测 /app 目录与本机环境能力，产出一份环境事实清单：/app 是否可写及其现有文件；可用的编译器/工具链（C/C++/Go/Rust 等）与版本；Python 版本及是否安装 numpy、PIL/Pillow、torch/tensorflow 等推理/图像库；本机是否已存在 MNIST 数据集或任何现成 MNIST 模型/权重文件；是否可联网（能否访问常见公开数据/模型源）。
+验收标准: 输出为真实命令结果支撑的事实清单，明确区分“已确认存在/可用”与“不存在/不可用/无法确认”，不推测。
+相关验证报告: 无（round 尚未产生，本轮为初始化探测）。
+相关已验证状态: 无（全部待验证）。
+边界: 仅做只读检查与能力探测，不创建/修改任何交付物，不开始编译或训练，不下载大体积模型/数据集；证据必须来自真实命令输出；若网络不可达或某能力缺失，如实记录为“不可用/无法确认”，不要假设其存在。

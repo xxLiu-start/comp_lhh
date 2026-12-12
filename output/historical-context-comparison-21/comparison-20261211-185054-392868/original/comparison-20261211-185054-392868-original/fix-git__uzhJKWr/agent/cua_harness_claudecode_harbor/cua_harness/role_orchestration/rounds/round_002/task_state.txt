@@ -1,0 +1,11 @@
+当前任务状态:
+- 已完成: (无 — round_001 控制头为 `状态: blocked / 完整性: violation / 契约审计: unknown`,verifier 窗口在检查期间改动了工作区文件,验证被判无效,故 round_001 不产生任何可信已完成事实)。
+- 未完成:
+  - C1 定位真实来源:待验证。round_001 嵌入的原始报告(仅供诊断)声称来源为 dangling commit `650dba4`("Move to Stanford",父提交 `c4e38a1`,改动 `_includes/about.md` 与 `_layouts/default.html`),但因完整性 violation,该结论尚不可作为已验证事实。
+  - C2 合并进 master:待验证,尚未执行。
+  - C3 内容逐字一致 / C4 不夹带无关改动 / C6 从真实来源恢复:待验证,尚未执行。
+- 阻塞/风险:
+  - round_001 完整性 violation:verifier 改动了 `.git/lost-found/commit/650dba4...` 与 `.git/lost-found/commit/b0d59cd...` 两个路径;harness 未确认已还原。任何基于 verifier 创建/修改文件的结论均无效,需重新以只读方式独立复核来源。
+  - 来源候选唯一性(round_001 诊断报告称 `b0d59cd` 为旧 clone 历史、应排除)尚未经可信 verifier 确认,存在误合并风险。
+- 不可信/不可复用:
+  - round_001 的 C1 定位结论(含 `650dba4` 为来源、`b0d59cd` 排除、文件清单与 diff 范围)因完整性 violation 标记为不可信,不可直接用于合并;须以新的只读复核替代。

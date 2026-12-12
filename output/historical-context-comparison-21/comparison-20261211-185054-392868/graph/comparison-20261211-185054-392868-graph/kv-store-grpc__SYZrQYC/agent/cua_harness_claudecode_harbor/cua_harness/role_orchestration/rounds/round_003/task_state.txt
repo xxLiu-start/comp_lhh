@@ -1,0 +1,11 @@
+当前任务状态:
+- 已完成:
+  - 系统级安装 grpcio 1.73.0 与 grpcio-tools 1.73.0（含 protoc/libprotoc 31.0 可执行，protobuf 6.33.6、setuptools 84.2.1 作为常规依赖持久化；系统 Python 3.13.7、pip 25.2、无 venv、无 user site）——由 round_001 verifier 确认，round_002 复核，支撑验收约束 C1。
+  - /app/kv-store.proto 已创建（367 字节，root 所有，mtime 13:53），且 /app 当时仅含 .cua_harness 与该 proto，无 server.py、无 pb2——由 round_002 verifier 确认，支撑 C2。
+  - proto 内容满足 C3：service KVStore，方法 GetVal/SetVal；GetValRequest.key:string、GetValResponse.val:int32、SetValRequest.key:string+value:int32、SetValResponse.val:int32；package kvstore；方法路径 /kvstore.KVStore/GetVal|SetVal；含 KVStoreServicer 与 add_KVStoreServicer_to_server 桩；int32 被接受为 proto3 对 "int" 的等价——由 round_002 通过 grpc_tools.protoc（libprotoc 31.0，exit 0）重新生成到 /tmp 并反射检查确认。
+- 未完成:
+  - 由该 proto 生成 {class name}_pb2.py 与 {class name}_pb2_grpc.py 并置于 /app（C4）——待验证，尚未开始（round_002 明确列为 gap）。
+  - 创建 /app/server.py（类名 Server、Python dict 存储、端口 5328）（C5）——待验证，尚未开始（round_002 列为 gap）。
+  - 后台运行 server.py 并保持存活（C6）——待验证，尚未开始（round_002 列为 gap）。
+- 阻塞/风险: 无已知阻塞。round_002 确认端口 5328 空闲、无残留进程、临时校验 pb2 已删除，环境可支撑本轮在 /app 生成 pb2。
+- 不可信/不可复用: 无（除 round_001、round_002 已审计事实外，无其他 task agent 自述可复用）。

@@ -1,0 +1,5 @@
+当前任务状态:
+- 已完成: 无（尚无任何 verifier 审计证据）。
+- 未完成: 全部原始要求均待推进——安装 grpcio/grpcio-tools、创建 /app/kv-store.proto、生成 pb2 文件、创建 /app/server.py、后台运行 server（待验证）。
+- 阻塞/风险: 无已知阻塞（待验证环境是否具备 Python 与 pip、网络是否可安装依赖）。
+- 不可信/不可复用: 无（无历史自述可复用）。

@@ -1,0 +1,29 @@
+任务契约:
+- 目标解释校准: 在既有 Python 基线 `portfolio_baseline.py` 之上，补全 `portfolio_optimized.c` 与 `portfolio_optimized.py` 两个骨架文件中的 TODO，产出一个可构建、可被 `benchmark.py` 调用的 C 扩展，计算组合风险 `sqrt(x^T S x)` 与收益 `x^T r`；最终状态以 `benchmark.py` 的通过（数值一致 + 加速达标 + 规模达标）为权威判定，而非 task agent 自述。
+- 已验证环境事实（round_002）:
+  - 五文件存在且形态符合描述：`portfolio_baseline.py`（2331B）、`portfolio_optimized.c`（1843B）、`portfolio_optimized.py`（994B）、`setup.py`（350B）、`benchmark.py`（4266B），mtime 均 2025-10-24。
+  - C 骨架：`portfolio_risk_c`（行 16–27，占位返回行 26）、`portfolio_return_c`（行 29–39，占位返回行 38），签名 `static PyObject*(PyObject*, PyObject*)`，`PyArg_ParseTuple` 已预置解析 `PyArray_Type` 双参数；模块名 `portfolio_optimized_c`、`PyInit_portfolio_optimized_c`、`import_array()` 齐备；TODO 共 5 处（行 4/24/26/36/38）。
+  - Py 骨架：`portfolio_risk_c(weights, cov_matrix)`（行 6–18，`NotImplementedError` 行 18）、`portfolio_return_c(weights, expected_returns)`（行 20–32，`NotImplementedError` 行 32）；`__all__` 行 34 导出两函数；TODO 共 4 处（行 16/18/30/32）。
+  - benchmark 判据：一致性 1e-10 严格 `<`（行 45–47）；加速 `speedup = python_time/c_time`、`>=1.2`（行 88–93，仅对 risk 计时）；规模 `test_sizes` 覆盖 5000 与 8000（行 62）。
+  - 基线语义：`random.seed(42)`、对称 cov（对角 0.01–0.05 / 非对角 0–0.001）、returns 0.05–0.15、weights 归一化、全 Python float；risk 先 `temp=S@x` 再 `x@temp` 再 sqrt；return 为 `x@r`。
+  - 环境：Python 3.13.7、GCC 12.2.0、numpy 2.3.2，构建前提齐备。
+  - `/app/__pycache__` 已清除，工作区干净。
+- 待验证假设:
+  - 补全后的 C/Py 代码能通过 `python3 setup.py build_ext --inplace` 构建（编译器/头文件齐备已由 round_002 确认，但实际构建退出码待验证）。
+  - 补全后的 C 结果与基线在 1e-10 内一致、在 ≥5000 资产上 ≥1.2× 加速、可处理 8000 资产（须以真实 `benchmark.py` 输出为准）。
+  - C 侧 risk 计算路径满足 C7（真实 C 计算，非回退 Python/硬编码）——round_002 未裁定，待实现后由 verifier 代码审查。
+- 最终成功状态: `portfolio_optimized.c` 与 `portfolio_optimized.py` 的 TODO 全部补全；`python3 setup.py build_ext --inplace` 成功生成 `portfolio_optimized_c` 扩展（`.so`）；`python3 benchmark.py` 运行通过——C 结果与 `portfolio_baseline.py` 在 1e-10 内一致（risk 与 return 双校验）、在 ≥5000 资产组合上 ≥1.2× 加速、可处理至 8000 资产；且未改动 `portfolio_baseline.py`/`setup.py`/`benchmark.py`。
+- 验收约束:
+  - C1 [blocking] 数值精确匹配: 原题依据="results must exactly match the Python baseline (within a 1e-10 tolerance)"; 必须成立=C 扩展输出的风险与收益与 `portfolio_baseline.py` 对应值差 <1e-10（benchmark 用严格 `<`，risk 与 return 双校验）; 验证方式=`benchmark.py` 一致性断言（行 45–47）; 阻断条件=任一资产规模下 risk 或 return 偏差 ≥1e-10。
+  - C2 [blocking] 加速达标: 原题依据="at least 1.2 times faster than the baseline on portfolios with 5000 or more assets"; 必须成立=在 ≥5000 资产组合上 `python_time/c_time >= 1.2`（benchmark 仅对 risk 计时）; 验证方式=`benchmark.py` 计时与比值断言（行 88–93）; 阻断条件=比值 <1.2 或测量口径被改动。
+  - C3 [blocking] 规模上限: 原题依据="should be able to handle portfolios containing up to 8000 assets"; 必须成立=C 扩展在 8000 资产输入下正确运行并满足 C1; 验证方式=`benchmark.py` `test_sizes`（行 62）覆盖 8000; 阻断条件=8000 资产下崩溃、越界或数值不符。
+  - C4 [blocking] 交付物完整性: 原题依据="Complete the provided skeleton files (portfolio_optimized.c and portfolio_optimized.py)"; 必须成立=两个骨架文件的所有 TODO（C 侧行 4/24/26/36/38、Py 侧行 16/18/30/32）均被正确补全，且 `python3 setup.py build_ext --inplace` 退出码 0; 验证方式=构建命令退出码 + benchmark 可导入 `portfolio_optimized_c`; 阻断条件=存在未填 TODO、构建失败或扩展不可导入。
+  - C5 [blocking] 非目标保持: 原题依据="You have a Python baseline in portfolio_baseline.py"（基线为权威参照，未要求修改）; 必须成立=`portfolio_baseline.py`、`setup.py`、`benchmark.py` 的判定逻辑保持不变，仅补全两个骨架文件的 TODO; 验证方式=diff/mtime 检查非骨架文件未被改动（round_002 记录原始 mtime 2025-10-24 可作对照）; 阻断条件=为通过 benchmark 而篡改基线、setup 或 benchmark 的判据/计时/阈值。
+  - C6 [blocking] 权威输入闭包: 原题依据=任务给出的数学定义与文件清单; 必须成立=实现严格基于 `portfolio_baseline.py` 的语义与给定公式（风险 `sqrt(x^T S x)`、收益 `x^T r`），不引入额外假设改变数值口径; 验证方式=与基线逐值对照（C1）; 阻断条件=改变求和顺序/布局导致系统性偏差或擅自修改公式。
+  - C7 [blocking] 禁止捷径: 原题依据=要求"faster C implementation"; 必须成立=加速来自真实 C 计算路径，而非在 C 中回退调用 Python、预计算/硬编码结果或削弱 benchmark; 验证方式=审查 C 代码路径 + benchmark 输出; 阻断条件=C 侧绕过真实计算或 benchmark 被弱化。
+- 状态载体: `portfolio_optimized.c` 与 `portfolio_optimized.py`（补全后的源码）、`setup.py build_ext --inplace` 生成的 `portfolio_optimized_c` `.so` 扩展、`benchmark.py` 的运行输出（数值一致性、加速比、规模覆盖）。
+- 权威输入闭包: `portfolio_baseline.py`（数值权威参照）、`benchmark.py`（判定权威）、`setup.py`（构建入口）、原始任务中的数学公式与 1e-10 / 1.2× / 5000 / 8000 阈值。
+- 状态产生流程: 读取并理解基线与骨架 TODO 边界（round_002 已完成）→ 补全 C 与 Python 骨架 → `python3 setup.py build_ext --inplace` 构建 → `python3 benchmark.py` 验证数值/加速/规模 → 由 verifier 审计确认。
+- 提交/持久化边界: 持久化仅限补全 `portfolio_optimized.c`、`portfolio_optimized.py` 及构建产物（`.so`、`build/`）；不得持久化对 `portfolio_baseline.py`、`setup.py`、`benchmark.py` 判据的改动；构建产物以 `--inplace` 落在源目录。
+- 可接受证据: `benchmark.py` 完整通过输出（risk 与 return 均 <1e-10、加速 ≥1.2×、覆盖 5000 与 8000）、构建命令退出码 0、非骨架文件未改动的 diff/mtime 对照、C 代码真实计算路径审查、verifier 三行控制头（状态 complete / 完整性 clean / 契约审计 aligned）。
+- 不可接受捷径: 篡改基线或 benchmark 阈值/计时；C 侧回退调用 Python 或硬编码/预计算结果；只补一个骨架文件；以 task agent 自述代替 benchmark 与 verifier 审计；复用 round_001 被作废的探索结论或 round_002 标注"未重新核实"的 einsum/diff/speedup 数字作为完成证据。

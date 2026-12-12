@@ -1,0 +1,16 @@
+当前任务状态:
+- 已完成（verifier 确认）:
+  - 环境事实：`/app/model_ref.xml` 存在且为合法 MJCF，且通过 `<extension><plugin plugin="mujoco.elasticity.cable"/></extension>` 依赖 MuJoCo 自带 cable 插件（独立加载 `nplugin=1` 已验证）（round_001）。
+  - `/app/eval.py` 的计时口径与正确性测试语义已确认：`test_correctness` 要求 model.xml 与 ref 最终状态 atol=1e-5 一致（round_001）。
+  - 原始基线可信：独立复现 seed=1234 的 FULLPHYSICS 状态（276 维）与 task agent 保存的 `/tmp/baseline_final_state_seed1234.npy` 逐位一致（max diff=0.0），无 NaN/Inf；ref 基线计时均值 ≈0.5288 s（round_001）。
+  - `/app/model_ref.xml` 与 `/app/eval.py` 本轮未被改动（round_001 完整性 clean）。
+- 未完成:
+  - `/app/model.xml` 未产出（round_001 独立 `ls /app` 确认当前不存在）→ C1 待验证。
+  - C2 性能 ≤60%：model.xml 未产出，无法判定（round_001 结论 unknown）；ref 阈值 ≈0.317–0.326 s，计时方差大。
+  - C3 状态一致 atol=1e-5 无 NaN/Inf：ref 基线已可信，但 model.xml 侧未验证（round_001 结论 unknown）。
+  - C4 正确性测试通过：model.xml 侧未验证（round_001 结论 unknown）。
+  - C6 不改变被校验物理状态语义：待 model.xml 产出后 diff 复核（round_001 结论 unknown）。
+- 阻塞/风险:
+  - 计时方差风险：两次独立 20-run 均值 0.5427 vs 0.5288，eval 单次比对对均值敏感，达标需多次重复计时并留 margin（round_001 建议 pctg≤0.55）。
+  - 契约 C7 与真实环境矛盾、C6 过窄（round_001 验收约束反查）——本轮已修订，见下。
+- 不可信/不可复用: 无（task agent 自述的 ref 均值 0.542680 s 与 verifier 独立复现 0.528835 s 同量级但存在方差，采用 verifier 独立复现值作为基线锚点，task 自述仅作旁证）。

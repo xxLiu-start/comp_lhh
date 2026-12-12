@@ -1,0 +1,42 @@
+当前任务状态:
+- 已完成: 无最终交付项完成。round_001 已确认基线环境事实（非交付物）：系统 Python 3.13.7 + pip 25.2 可用且 sys.prefix 指向系统级、无 venv；/app 存在、可写、当前无任何交付物文件（仅 .cua_harness 编排元数据）；5328 端口空闲、无 server 进程；ss/netstat/lsof 不可用，端口检查须走 /proc/net/tcp(hex 14E0)+socket 探测。
+- 未完成（全部待推进，round_001 已核实为基线“未开始”）: grpcio/grpcio-tools 1.73.0 系统级安装（C1）；/app/kv-store.proto 创建（C2/C3/C4）；pb2 代码生成（C5）；/app/server.py 实现（C6）；服务器后台运行（C7）；SetVal→GetVal 读写闭环（C8）。
+- 阻塞/风险: 无已知阻塞。风险点：pb2 文件名（kv_store_pb2*.py 下划线）依赖 proto 的 package 声明，编写 proto 时须明确 package 以锁定命名；安装须避免 --user 以落入系统级。
+- 不可信/不可复用: 无（round_001 为 verifier 独立复核的只读基线，可复用为环境事实）。
+
+任务契约:
+- 目标解释校准: 构建一个基于 gRPC 的 KV 存储服务器，用 Python dict 作为存储，客户端通过 RPC 调用 GetVal/SetVal 读写字符串键对应的整数值。交付物为系统级安装的 grpcio 1.73.0 与 grpcio-tools 1.73.0、精确的 /app/kv-store.proto（连字符）、由该 proto 生成的 /app/kv_store_pb2.py 与 /app/kv_store_pb2_grpc.py（下划线）、实现 Server 类并监听 5328 端口的 /app/server.py，以及一个保持后台运行、读写闭环正确的服务器进程。
+- 已验证环境事实（round_001）: 系统 Python 3.13.7 与 pip 25.2 可用，sys.prefix 为系统级且无 venv（后续 pip install 即落入系统级，须避免 --user）；grpcio 与 grpcio-tools 当前均未安装（import 均 ModuleNotFoundError，pip 查询 PackageNotFoundError）；/app 存在、可写、当前无任何交付物文件（仅 .cua_harness 编排元数据，非交付物、勿改动）；5328 端口空闲、无 server.py 进程；ss/netstat/lsof 不可用，端口检查须走 /proc/net/tcp（hex 14E0）+ socket 探测。
+- 待验证假设: 安装 grpcio/grpcio-tools==1.73.0 后能成功 import 且版本恰为 1.73.0；/app/kv-store.proto 编写后其 package 声明能锁定 kv_store 下划线命名；由 grpc_tools.protoc 生成的两个 pb2 文件可成功 import 且含 KVStore 符号；server.py 实现后能监听 5328 并正确读写。以上在对应写操作 round 完成前均为待验证。
+- 最终成功状态: (1) grpcio 1.73.0 与 grpcio-tools 1.73.0 已安装到系统 Python 环境；(2) /app/kv-store.proto 存在且定义 KVStore 服务及 GetVal/SetVal 两个 RPC 与对应消息字段，package 声明锁定 kv_store 命名；(3) /app 下存在由该 proto 经 grpc_tools 实际生成的 kv_store_pb2.py 与 kv_store_pb2_grpc.py，可 import 且含 KVStore 符号；(4) /app/server.py 存在，含名为 Server 的类实现 KVStore 服务（GetVal/SetVal），使用 Python dict 存储，监听端口 5328；(5) server.py 已在后台运行且进程存活、5328 端口监听，SetVal 写入后 GetVal 能读回同一 key 的正确 int 值。
+- 验收约束:
+  - C1 [blocking] 依赖安装: 原题依据="Install grpcio (1.73.0) and grpcio-tools (1.73.0) python packages system-wide"; 必须成立=两个包均安装到系统级 Python 环境且版本恰为 1.73.0; 验证方式=在系统 Python 下查询包版本（pip show / import 版本属性），并确认落入系统 site-packages 而非 --user/venv; 阻断条件=版本不符、未安装、或仅安装到虚拟环境/用户目录。
+  - C2 [blocking] proto 文件: 原题依据="Create a file /app/kv-store.proto containing a service called KVStore"; 必须成立=文件路径精确为 /app/kv-store.proto（连字符），service 名为 KVStore; 验证方式=读取文件内容核对路径与 service 名; 阻断条件=路径或 service 名不符。
+  - C3 [blocking] GetVal RPC 定义: 原题依据="GetVal takes GetValRequest that includes a key (string) and returns GetValResponse with a val (int) field"; 必须成立=RPC 名 GetVal，请求消息 GetValRequest 含 string key，响应消息 GetValResponse 含 int val; 验证方式=读取 proto 核对消息名与字段名/类型; 阻断条件=消息名、字段名或类型不符。
+  - C4 [blocking] SetVal RPC 定义: 原题依据="SetVal takes SetValRequest that includes a key (string) and a value (int) and returns SetValResponse with a val (int) field"; 必须成立=RPC 名 SetVal，请求 SetValRequest 含 string key 与 int value，响应 SetValResponse 含 int val; 验证方式=读取 proto 核对; 阻断条件=消息名、字段名或类型不符。
+  - C5 [blocking] 生成代码: 原题依据="Generate the Python code ... {class name}_pb2.py and {class name}_pb2_grpc.py ... place them in the /app directory"; 必须成立=/app 下存在 kv_store_pb2.py 与 kv_store_pb2_grpc.py，由 /app/kv-store.proto 经 grpc_tools 实际生成、含 KVStore 相关符号且可 import 成功（验证方法细化：不要求肉眼比对序列化描述符，而要求“实际生成 + 可 import + 含 KVStore 符号”）; 验证方式=文件存在性 + import 成功 + 内容含 KVStore 符号; 阻断条件=文件缺失、命名不符、或手工伪造而非由 grpc_tools 生成。
+  - C6 [blocking] server.py 实现: 原题依据="Create /app/server.py ... implement the server logic for the KVStore service in a class called Server. You will use port 5328"; 必须成立=/app/server.py 存在，含名为 Server 的类实现 KVStore 服务（GetVal/SetVal），使用 Python dict 存储，监听端口 5328; 验证方式=读取文件核对类名、dict 存储、端口 5328 与 RPC 实现; 阻断条件=类名不符、未用 dict、端口非 5328、或缺少 RPC 实现。
+  - C7 [blocking] 服务器后台运行: 原题依据="Run the server.py file and keep it running in the background"; 必须成立=server.py 进程在后台存活且 5328 端口处于监听状态; 验证方式=进程存在性检查 + 端口监听检查（/proc/net/tcp hex 14E0 + socket 探测）; 阻断条件=进程未运行、非后台、或端口未监听。
+  - C8 [blocking] 功能正确性: 原题依据="records number values for different string keys ... via RPC calls"; 必须成立=通过 gRPC 调用 SetVal 写入后，GetVal 能读回同一 key 的正确 int 值; 验证方式=非交互式 RPC 客户端调用验证读写闭环; 阻断条件=读写不一致或 RPC 不可达。
+  - C9 [blocking] 禁止捷径/不做多余: 原题依据=交付物形态限定; 必须成立=不得以非 gRPC 方式（如 REST/HTTP）替代、不得伪造 pb2 文件、不得改动任务未要求的路径或命名（含 /app 下 .cua_harness 元数据）; 验证方式=核对实现确实基于 gRPC 与生成的 pb2; 阻断条件=使用替代协议或手工伪造生成文件。
+- 状态载体: 系统 Python 包环境（grpcio/grpcio-tools 1.73.0）、/app/kv-store.proto、/app/kv_store_pb2.py、/app/kv_store_pb2_grpc.py、/app/server.py、以及一个后台 server.py 进程与 5328 端口监听状态。
+- 权威输入闭包: 原始任务文本（定义全部精确对象、文件名、字段、端口、版本）；round_001 确认的 /app 目录真实文件系统状态；系统 Python 环境真实状态；5328 端口真实占用状态。
+- 状态产生流程: 安装依赖 → 编写 proto → 用 grpcio-tools 生成 pb2 → 编写 server.py → 后台启动并验证端口与 RPC 读写闭环。
+- 提交/持久化边界: 所有文件持久化到 /app 目录；依赖持久化到系统 Python 环境；服务器进程需在会话内保持后台运行（持久化边界为进程存活与端口监听，不涉及额外持久化存储层）。
+- 候选选择与污染边界: 本轮仅推进 C1（系统级安装依赖），不创建或修改任何交付物文件、不启动进程；避免在依赖未就绪时提前生成 pb2 或编写 server.py 造成半成品污染；不引入任务未要求的额外文件、服务或依赖。
+- 可接受证据: verifier 对系统 Python 包版本与安装位置（系统 site-packages）的真实查询结果；后续对 proto/pb2/server.py 内容的读取；后台进程与端口监听的检查；非交互式 RPC 读写验证。
+- 不可接受捷径: 手工伪造 pb2 文件、用非 gRPC 协议替代、版本不精确（如非 1.73.0）、安装到非系统级环境（--user/venv）、未实际运行服务器即声称完成、以 task agent 自述替代 verifier 证据。
+
+依赖判断:
+- 目标状态: 系统 Python 环境中 grpcio 与 grpcio-tools 均已安装且版本恰为 1.73.0、落入系统级 site-packages（非 --user/非 venv），可成功 import grpc 与 grpc_tools，为后续 proto 代码生成与 server.py 运行提供依赖前置。
+- 状态创建者: CLI。
+- 已满足前置: 系统 Python 3.13.7 与 pip 25.2 可用、sys.prefix 为系统级且无 venv（round_001 已验证）；/app 存在且可写（round_001 已验证）；5328 端口空闲（round_001 已验证）。
+- 未满足前置: grpcio/grpcio-tools 1.73.0 尚未安装（round_001 已核实为未安装）；此为 C5（生成 pb2 需 grpc_tools）、C6/C7（server.py 需 grpc）与 C8（RPC 调用）的共同前置，当前最关键。
+- 本轮路由理由: 按状态产生流程，依赖安装是全部后续写操作的第一前置；round_001 已确认环境可用且包未安装，故本轮仅推进 C1 单一主状态变化，不混入 proto 编写或代码生成。
+
+下一步: CLI任务
+任务: 在系统 Python 环境中安装 grpcio 1.73.0 与 grpcio-tools 1.73.0 两个包，使其落入系统级 site-packages（非 --user、非虚拟环境），并核实安装结果：两个包均可成功 import（grpc、grpc_tools），且版本恰为 1.73.0。
+验收标准: 系统 Python 下查询到 grpcio 与 grpcio-tools 版本均为 1.73.0，import grpc 与 import grpc_tools 成功，安装位置为系统级 site-packages。
+相关验证报告: round_001（提供 Python/pip 可用性与版本、系统级 sys.prefix 无 venv、两包当前未安装的基线事实，是本安装任务的前置依据）。
+相关已验证状态: 系统 Python 3.13.7 + pip 25.2 可用且为系统级无 venv（round_001）；grpcio 与 grpcio-tools 当前均未安装（round_001）；/app 存在可写（round_001）。
+边界: 本轮主目标仅为完成 C1 依赖安装并核实版本与安装位置，禁止创建或修改 /app 下任何交付物文件（不写 proto、不生成 pb2、不写 server.py）、禁止启动任何进程、禁止改动 /app 下 .cua_harness 元数据；版本必须精确 1.73.0，安装必须落入系统级（避免 --user）；证据来源为真实命令查询输出（pip show / import 版本 / site-packages 路径）而非推测。

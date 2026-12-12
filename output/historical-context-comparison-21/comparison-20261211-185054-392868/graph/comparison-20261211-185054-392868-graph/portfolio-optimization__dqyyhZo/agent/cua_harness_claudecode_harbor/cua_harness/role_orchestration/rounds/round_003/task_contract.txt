@@ -1,0 +1,71 @@
+任务契约:
+
+目标解释校准:
+- 原始任务要求在 `/app` 下完成给定的 C 扩展骨架，使 C 实现与 Python baseline 在数值上精确匹配（1e-10 容差），并在 ≥5000 资产组合上至少比 baseline 快 1.2 倍，且能处理至 8000 资产。
+- 交付物形态（round_001 校准，round_002 确认实现）：填充 `portfolio_optimized.c` 两个桩函数与 `portfolio_optimized.py` 两个 wrapper（list→ndarray 转换后调 C 扩展），经 `python3 setup.py build_ext --inplace` 构建 in-place 扩展 `portfolio_optimized_c`，再由 `python3 benchmark.py` 验证正确性与性能。
+- 数学对象固定：风险 = `sqrt(x^T S x)`，收益 = `x^T r`；C 侧须对齐 baseline 的累加语义（先 `S*x` 再点积）（round_002 确认已对齐）。
+- 加速比判定仅针对风险函数；收益函数仅参与 1e-10 正确性比对（round_001）。
+
+已验证环境事实:
+- `/app` 五文件全部存在且可读（round_001）。
+- baseline 数学/输出/`generate_test_data(seed=42)` 形态（round_001）。
+- C 骨架与 wrapper 的 TODO 位置、桩实现、`"O!"`+`PyArray_Type` 参数要求（round_001）。
+- `setup.py` 扩展名/源文件/numpy include/`-O3 -ffast-math -funroll-loops`（round_001）。
+- `benchmark.py` 的 `test_sizes=[5000,8000]`、取 3 次最小值计时、加速比仅风险函数、1e-10 比对口径（round_001）。
+- 工具链 Python 3.13.7 / gcc 12.2.0 / numpy 2.3.2 / setuptools 78.1.1 可用（round_001）。
+- 五文件 SHA256 基线（round_001）。
+- 两骨架文件 TODO 已填充、无桩/NotImplementedError 残留，C 实现为真实计算且对齐 baseline 累加语义（round_002）。
+- `python3 setup.py build_ext --inplace` 构建成功、in-place 扩展 `.so` 存在且可导入（round_002）。
+- baseline/setup/benchmark 三文件 SHA256 与 mtime 复核未篡改，改动范围限于两骨架文件（round_002）。
+- verifier 独立诊断 n=100/5000 双 diff ≤5.55e-17 < 1e-10（round_002）。
+
+待验证假设:
+- `python3 benchmark.py` 正式口径下 n=5000/8000 的 `risk_diff`/`return_diff` 均 < 1e-10——待验证（round_002 为独立诊断，非 benchmark 判定）。
+- C 风险函数在 n=5000 与 n=8000 上相对 baseline 加速比 ≥1.2——待验证（round_002 未运行 benchmark）。
+- n=8000 规模下构建/运行成功且结果正确——待验证（round_002 未测 n=8000）。
+- 五文件 SHA256 终核（含两骨架文件与扩展产物）与 round_001 基线一致——待验证。
+
+最终成功状态:
+- `portfolio_optimized.c` 与 `portfolio_optimized.py` 的 TODO 全部填充、无残留 TODO/占位/桩返回（round_002 确认）。
+- `python3 setup.py build_ext --inplace` 构建成功，产出可导入 in-place 扩展（round_002 确认）。
+- `python3 benchmark.py` 运行通过：风险与收益均与 baseline 在 1e-10 容差内一致；n=5000 与 n=8000 上 C 风险函数比 baseline 快 ≥1.2×；n=8000 正常处理——待验证。
+- baseline/setup/benchmark 判定语义未被篡改（SHA256 复核）——round_002 三文件已确认，终核待本轮。
+
+验收约束:
+- C1 [blocking] 交付物完整性: 原题依据="Complete the provided skeleton files (portfolio_optimized.c and portfolio_optimized.py)... TODO markers where you need to fill in the code"; 必须成立=两骨架文件 TODO 均被填充，无残留 TODO/桩返回 0.0/NotImplementedError； 验证方式=CLI 读取文件确认无 TODO 标记，且构建/运行成功； 阻断条件=任一骨架仍有 TODO 或桩实现残留。（round_002 已 verified）
+- C2 [blocking] 数值正确性: 原题依据="results must exactly match the Python baseline (within a 1e-10 tolerance)"; 必须成立=C 风险 `sqrt(x^T S x)` 与收益 `x^T r` 与 baseline 在 1e-10 容差内一致（benchmark 的 `risk_diff`/`return_diff` 均 < 1e-10）； 验证方式=运行 `python3 benchmark.py` 确认两 diff < 1e-10； 阻断条件=任一 diff ≥ 1e-10。（round_002 独立诊断 5000 档强证据，benchmark 正式口径与 8000 档待验证）
+- C3 [blocking] 性能加速: 原题依据="at least 1.2 times faster than the baseline on portfolios with 5000 or more assets"; 必须成立=在 n=5000 与 n=8000 上 C 风险函数耗时 ≤ baseline 耗时 / 1.2（加速比仅风险函数）； 验证方式=运行 `python3 benchmark.py` 确认加速比 ≥ 1.2； 阻断条件=任一规模加速比 < 1.2 或未覆盖 ≥5000 资产。（round_002 无实测，待验证）
+- C4 [blocking] 规模上限: 原题依据="should be able to handle portfolios containing up to 8000 assets"; 必须成立=C 实现在 n=8000 时不崩溃、结果正确； 验证方式=benchmark 在 n=8000 成功且 diff 在容差内； 阻断条件=n=8000 构建/运行失败或结果错误。（round_002 未测 n=8000，待验证）
+- C5 [blocking] 构建流程: 原题依据="To build your C extension, run the command python3 setup.py build_ext --inplace"; 必须成立=该命令成功构建出可导入的 in-place 扩展 `portfolio_optimized_c`； 验证方式=CLI 执行该命令确认无错误、扩展可 import； 阻断条件=构建失败或扩展不可导入。（round_002 已 verified）
+- C6 [blocking] 权威输入不可篡改: 原题依据=baseline 为精确匹配参照； 必须成立=`portfolio_baseline.py` 语义不变（不得为凑性能/精度改其计算或输出）； 验证方式=CLI 比对 baseline 前后 SHA256（round_001 基线）； 阻断条件=baseline 被修改导致参照漂移。（round_002 已 verified）
+- C7 [blocking] 禁止捷径: 原题依据="create a faster C implementation"; 必须成立=加速来自 C 实现本身，不得在 C 中回退 Python 循环、不得硬编码/伪造结果、不得改 benchmark 判定口径来"通过"； 验证方式=CLI 审查 C 源码与 benchmark 未被篡改； 阻断条件=C 代码含硬编码/绕过真实计算，或 benchmark 被改动放宽判定。（round_002 已 verified：C 源码为真实计算、benchmark 未篡改）
+- C8 [blocking] 范围边界: 原题依据="Complete the provided skeleton files"; 必须成立=改动限于两骨架文件 TODO 所需部分，不引入无关文件改动，不改 setup.py/benchmark.py 判定语义； 验证方式=CLI 检查改动范围限于骨架文件（SHA256 复核非骨架文件）； 阻断条件=对非目标文件做了改变判定语义的修改。（round_002 已 verified）
+
+状态载体:
+- 最终状态载体为 `/app` 下填充后的 `portfolio_optimized.c`、`portfolio_optimized.py`、构建产物（in-place 扩展 `portfolio_optimized_c*.so`），以及 `python3 benchmark.py` 运行输出（diff 值、加速比、n=8000 结果）。
+- 中间状态载体为各源文件内容、构建日志、benchmark 输出日志。
+
+权威输入闭包:
+- `portfolio_baseline.py`（数学与输出权威参照，不可篡改；round_001 SHA256 基线，round_002 复核未篡改）。
+- `portfolio_optimized.c` / `portfolio_optimized.py`（已填充骨架，round_002 确认无 TODO 残留）。
+- `setup.py`（构建配置，round_001 确认无 TODO，round_002 复核未篡改）。
+- `benchmark.py`（正确性与性能判定入口，round_001 确认无 TODO，round_002 复核未篡改）。
+- 运行环境：Python 3.13.7、gcc 12.2.0、numpy 2.3.2、setuptools 78.1.1（round_001）。
+
+状态产生流程:
+- 勘察（round_001）→ 填充 C 实现与 wrapper + 构建（round_002）→ `python3 benchmark.py` 验证正确性与性能 + 五文件 SHA256 终核（本轮）→ 迭代修正直至满足 C1–C8。
+
+提交/持久化边界:
+- 持久化边界为 `/app` 工作目录内的骨架文件与构建产物；不要求 git 提交（环境非 git 仓库）。
+- 不修改 `portfolio_baseline.py` 语义；`setup.py`/`benchmark.py` 无 TODO，不得改动其判定口径。
+
+候选选择与污染边界:
+- 本轮候选目标为"正式判定+终核"：运行 `python3 benchmark.py` 获取 n=5000/8000 正式 `risk_diff`/`return_diff` 与风险函数加速比，并复核五文件 SHA256。
+- 污染边界：本轮为只读判定，不修改任何源文件（含两骨架、baseline、setup、benchmark）；不重新构建（round_002 已确认构建成功且扩展可导入）；benchmark 输出为判定权威，不以其自述替代。
+
+可接受证据:
+- `python3 benchmark.py` 完整输出：n=5000 与 n=8000 的 `risk_diff`/`return_diff`（须 < 1e-10）与风险函数加速比（须 ≥1.2×）、n=8000 正常处理。
+- 五文件 SHA256 终核（与 round_001 基线比对，确认非骨架文件未篡改、改动范围限于骨架）。
+
+不可接受捷径:
+- 修改 baseline 使其与 C 对齐；硬编码/伪造 C 结果；改动 benchmark 的容差、加速阈值或资产规模来"通过"；在 C 中回退到 Python 循环；跳过构建直接声称完成；改动 setup.py 放宽编译/判定。

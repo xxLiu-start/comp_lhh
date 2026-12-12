@@ -1,5 +1,0 @@
-当前任务状态:
-- 已完成: 无（尚无任何 verifier 审计证据）。
-- 未完成: 全部 5 项原始要求均待推进——(1) 系统级安装 grpcio 1.73.0 与 grpcio-tools 1.73.0；(2) 创建 /app/kv-store.proto（KVStore 服务，GetVal/SetVal 两个 RPC 及对应消息）；(3) 由 proto 生成 {class}_pb2.py 与 {class}_pb2_grpc.py 并置于 /app；(4) 创建 /app/server.py（Server 类实现 KVStore，端口 5328）；(5) 后台运行 server.py 并保持运行。以上均待验证。
-- 阻塞/风险: 无已知阻塞；但环境基线未知（Python 版本、pip 可用性、是否已装 grpc、/app 现有内容、端口 5328 是否被占用），需先补证。
-- 不可信/不可复用: 无（尚无 task agent 自述，全部以 verifier 为准）。

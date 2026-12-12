@@ -1,0 +1,31 @@
+状态: complete
+完整性: clean
+契约审计: aligned
+
+## 验收约束反查:
+
+**原题约束清单**（从原始任务独立重建）:
+1. 状态载体: 补全 `portfolio_optimized.c` + `portfolio_optimized.py`，构建 C 扩展（`.so`），`benchmark.py` 通过
+2. 权威输入: `portfolio_baseline.py`（数值权威）、`benchmark.py`（判定权威）、`setup.py`（构建入口）、原题数学公式
+3. 数值精度: 风险与收益各与基线差 < 1e-10（benchmark 用严格 `<`，risk 与 return 双校验）
+4. 加速: ≥5000 资产上 C 实现 ≥1.2× 快于基线（benchmark 仅对 risk 计时）
+5. 规模: 覆盖 5000 与 8000 资产
+6. 非目标保持: 不得修改 `portfolio_baseline.py`、`setup.py`、`benchmark.py`
+7. 禁止捷径: 加速须来自真实 C 计算，不得回退 Python / 硬编码 / 削弱 benchmark
+8. 构建: `python3 setup.py build_ext --inplace` 成功（退出码 0）
+9. 持久化边界: 仅补全两个骨架文件 + 构建产物（`.so`、`build/`）
+
+**契约覆盖检查**: 契约 C1–C7 完整覆盖上述 9 项原题约束。C1=数值精度、C2=加速、C3=规模、C4=交付物完整性（含构建退出码）、C5=非目标保持、C6=权威输入闭包、C7=禁止捷径。无遗漏、无弱化、无矛盾。契约额外强调"return 数值也须 <1e-10 精确"与"C7 须代码审查裁定"，与 benchmark 双校验和原题"faster C implementation"精神一致。
+
+**逐项反查**（所有证据来自本轮 verifier 独立只读检查，非 task agent 自述）:
+
+| 约束 | 原题依据 | blocking | 独立证据（本轮 verifier 只读） | 结论 |
+|---|---|---|---|---|
+| C1 数值 <1e-10（risk+return 双校验） | "within a 1e-10 tolerance" | 是 | 本轮独立运行 `python3 benchmark.py`（退出码 0）：n=5000 risk diff 3.47e-18、return diff 5.55e-17；n=8000 risk diff 6.94e-18、return diff 3.33e-16，均远 <1e-10。另独立 wrapper 路径 n=300：risk diff 3.47e-18、return diff 1.39e-17 | verified |
+| C2 加速 ≥1.2×（仅 risk 计时） | "at least 1.2 times faster" | 是 | 本轮独立 benchmark 运行：n=5000 speedup 1.6×、n=8000 speedup 1.7×，均 ≥1.2。`benchmark.py:88-93` 确认 `speedup = python_time/c_time`、`>=1.2`，仅对 `portfolio_risk_c` 计时 | verified |
+| C3 规模 8000 | "up to 8000 assets" | 是 | 本轮独立 benchmark 运行覆盖 `test_sizes=[5000, 8000]`（`benchmark.py:62`），8000 资产下正确性通过、无崩溃/越界 | verified |
+| C4 交付物完整性（TODO 补全 + 构建退出码 0） | "Complete the provided skeleton files" | 是 | 本轮 `grep -n TODO` 两骨架文件均无残留（exit 1）；本轮独立重跑 `python3 setup.py build_ext
+
+...[verifier report truncated 4518 chars; kept head and tail]...
+
+新增可信事实：(1) `portfolio_optimized.c` 与 `portfolio_optimized.py` 的 TODO 全部补全（grep 无残留），C 侧 risk/return 为真实 C 循环计算路径（满足 C7，无回退 Python/硬编码），`ensure_contiguous_double` 正确区分借用/拥有引用（task agent 修复的 double-free bug 经本轮 10 次重复调用 + strided 输入测试证实已解决）；(2) `python3 setup.py build_ext --inplace` 本轮独立重跑退出码 0，`.so` 生成；(3) `python3 benchmark.py` 本轮独立运行退出码 0、`ALL TESTS PASSED!`——n=5000 risk diff 3.47e-18 / return diff 5.55e-17 / speedup 1.6×，n=8000 risk diff 6.94e-18 / return diff 3.33e-16 / speedup 1.7×，C1（risk+return 双校验 <1e-10）、C2（≥1.2× 加速）、C3（覆盖 8000）全部达标；(4) `portfolio_baseline.py`/`setup.py`/`benchmark.py` 的 md5 与 mtime 证实未被改动（C5 满足）。无缺口、无不可信产物、无阻断约束。契约 C1–C7 全部 verified，契约审计 aligned。原始任务的最终成功状态（两骨架补全 + 构建成功 + benchmark 通过 + 非目标保持 + 真实 C 计算）已达成，可判定任务完成。

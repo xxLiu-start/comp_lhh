@@ -1,0 +1,51 @@
+本轮子任务已完成。以下是真实执行过程与证据：
+
+## 执行过程
+
+1. **前置确认**：`python3 --version` → Python 3.13.7；`pip --version` → pip 25.2，位于 `/usr/local/lib/python3.13/site-packages/pip`（系统级，非 venv）；`sys.prefix` = `/usr/local`，site-packages 为 `/usr/local/lib/python3.13/site-packages`。
+2. **基线确认**：`pip show grpcio grpcio-tools` → `Package(s) not found`，确认两包均未安装。
+3. **安装**：`pip install grpcio==1.73.0 grpcio-tools==1.73.0`（未加 `--user`，落入系统级）。成功输出：`Successfully installed grpcio-1.73.0 grpcio-tools-1.73.0 protobuf-6.33.6 setuptools-84.2.1`（protobuf、setuptools 为依赖项）。
+
+## 核实证据
+
+- **`pip show`**：
+  - grpcio → Version 1.73.0，Location `/usr/local/lib/python3.13/site-packages`
+  - grpcio-tools → Version 1.73.0，Location `/usr/local/lib/python3.13/site-packages`
+- **import 验证**：`import grpc` 成功，`grpc.__version__` = 1.73.0；`import grpc_tools` 成功（该模块本身无 `__version__` 属性，属正常现象，故用 `importlib.metadata.version('grpcio-tools')` = 1.73.0 核实版本）。
+- **模块路径**：`grpc/__init__.py` 与 `grpc_tools/__init__.py` 均位于 `/usr/local/lib/python3.13/site-packages/`，确认安装位置为系统级 site-packages（非 `--user`、非虚拟环境）。
+
+## 边界遵守
+
+- 未创建或修改 `/app` 下任何交付物文件（未写 proto、未生成 pb2、未写 server.py）。
+- 未启动任何进程，未改动 `.cua_harness` 元数据。
+- 版本精确为 1.73.0，证据均来自真实命令查询输出。
+
+## 当前状态与剩余问题
+
+两包均已安装至系统级 site-packages 且版本、import 全部核实通过，C1 依赖安装子任务达成。无剩余问题。
+
+本轮子任务已完成。以下是真实执行过程与证据：
+
+## 执行过程
+
+1. **前置确认**：`python3 --version` → Python 3.13.7；`pip --version` → pip 25.2，位于 `/usr/local/lib/python3.13/site-packages/pip`（系统级，非 venv）；`sys.prefix` = `/usr/local`，site-packages 为 `/usr/local/lib/python3.13/site-packages`。
+2. **基线确认**：`pip show grpcio grpcio-tools` → `Package(s) not found`，确认两包均未安装。
+3. **安装**：`pip install grpcio==1.73.0 grpcio-tools==1.73.0`（未加 `--user`，落入系统级）。成功输出：`Successfully installed grpcio-1.73.0 grpcio-tools-1.73.0 protobuf-6.33.6 setuptools-84.2.1`（protobuf、setuptools 为依赖项）。
+
+## 核实证据
+
+- **`pip show`**：
+  - grpcio → Version 1.73.0，Location `/usr/local/lib/python3.13/site-packages`
+  - grpcio-tools → Version 1.73.0，Location `/usr/local/lib/python3.13/site-packages`
+- **import 验证**：`import grpc` 成功，`grpc.__version__` = 1.73.0；`import grpc_tools` 成功（该模块本身无 `__version__` 属性，属正常现象，故用 `importlib.metadata.version('grpcio-tools')` = 1.73.0 核实版本）。
+- **模块路径**：`grpc/__init__.py` 与 `grpc_tools/__init__.py` 均位于 `/usr/local/lib/python3.13/site-packages/`，确认安装位置为系统级 site-packages（非 `--user`、非虚拟环境）。
+
+## 边界遵守
+
+- 未创建或修改 `/app` 下任何交付物文件（未写 proto、未生成 pb2、未写 server.py）。
+- 未启动任何进程，未改动 `.cua_harness` 元数据。
+- 版本精确为 1.73.0，证据均来自真实命令查询输出。
+
+## 当前状态与剩余问题
+
+两包均已安装至系统级 site-packages 且版本、import 全部核实通过，C1 依赖安装子任务达成。无剩余问题。

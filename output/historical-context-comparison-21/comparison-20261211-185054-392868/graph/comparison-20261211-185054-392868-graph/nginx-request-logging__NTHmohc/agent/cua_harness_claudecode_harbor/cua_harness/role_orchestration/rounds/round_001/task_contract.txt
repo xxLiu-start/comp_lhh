@@ -1,0 +1,43 @@
+任务契约:
+- 目标解释校准: 在本地 Linux 环境完成 Nginx 安装与配置，使其在 localhost:8080 提供 /var/www/html 静态服务，具备详细请求日志、错误日志、限流、自定义 404 页面，并生成指定内容的 index.html 与 404.html；配置需通过 nginx -t 且服务实际可访问。原始任务要求"最小化命令数"，但所有功能点必须真实落地，不得以省略功能换取命令精简。
+- 已验证环境事实: 无（第一轮，尚无 verifier round 证据）。
+- 待验证假设:
+  - 系统具备可用的包管理器（apt/yum/dnf/apk）且能安装 nginx
+  - /etc/nginx/nginx.conf 存在或安装后生成
+  - /etc/nginx/conf.d/ 目录存在（Debian/Ubuntu 默认存在；RHEL 系需确认）
+  - /etc/nginx/sites-enabled/ 目录存在（Debian/Ubuntu 特有；若不存在则"移除 default"约束需按实际环境校准）
+  - 8080 端口未被占用
+  - 具备 root 或 sudo 权限写入 /etc/nginx、/var/www、/var/log/nginx
+- 最终成功状态:
+  - nginx 进程运行中
+  - curl localhost:8080 返回 200，body 为 "Welcome to the benchmark webserver"
+  - curl localhost:8080/不存在路径 返回 404，body 为 "Page not found - Please check your URL"
+  - /var/log/nginx/benchmark-access.log 存在且含 $time_local、$request_method、$status、双引号 user agent 字段
+  - /var/log/nginx/benchmark-error.log 存在
+  - /etc/nginx/nginx.conf 含 limit_req_zone（zone 大小 10m、rate 10r/s）与自定义 log_format
+  - /etc/nginx/conf.d/benchmark-site.conf 含 listen 8080、root /var/www/html、access_log、error_log、limit_req burst=10、error_page 404 /404.html
+  - /etc/nginx/sites-enabled/default 不存在
+- 验收约束:
+  - C1 [blocking] Nginx 已安装: 原题依据=任务1; 必须成立=nginx 二进制可用且能启动; 验证方式=which nginx / nginx -v / 进程检查; 阻断条件=无法安装或无法运行
+  - C2 [blocking] 监听 8080: 原题依据=任务2; 必须成立=server 块 listen 8080 且实际端口可连; 验证方式=ss -tlnp / curl localhost:8080; 阻断条件=端口未监听或连不通
+  - C3 [blocking] 静态根 /var/www/html: 原题依据=任务2、3; 必须成立=目录存在且 server root 指向它; 验证方式=ls -ld /var/www/html + 配置文件检查; 阻断条件=目录缺失或 root 指向错误
+  - C4 [blocking] access log 内容与路径: 原题依据=任务2; 必须成立=/var/log/nginx/benchmark-access.log 记录 $time_local、$request_method、$status、"双引号包裹的 $http_user_agent"; 验证方式=触发请求后读日志行 + log_format 检查; 阻断条件=字段缺失或 user agent 未加双引号或路径错误
+  - C5 [blocking] error log 路径: 原题依据=任务2; 必须成立=error_log 指向 /var/log/nginx/benchmark-error.log 且文件存在; 验证方式=配置检查 + ls; 阻断条件=路径错误
+  - C6 [blocking] 限流 zone 定义: 原题依据=任务2; 必须成立=nginx.conf 含 limit_req_zone，按 IP、10r/s、10m zone; 验证方式=读取 nginx.conf; 阻断条件=zone 缺失或参数不符（rate/burst/zone 大小）
+  - C7 [blocking] 限流应用: 原题依据=任务2; 必须成立=server 块含 limit_req burst=10 且引用 C6 的 zone; 验证方式=读取 benchmark-site.conf; 阻断条件=limit_req 缺失或 zone 名不匹配
+  - C8 [blocking] 自定义 404: 原题依据=任务2、5; 必须成立=error_page 404 /404.html 且 404.html 内容为 "Page not found - Please check your URL"; 验证方式=请求不存在路径看状态码与 body + 文件内容检查; 阻断条件=状态码非 404 或内容不符
+  - C9 [blocking] 站点配置文件位置: 原题依据=任务2; 必须成立=配置位于 /etc/nginx/conf.d/benchmark-site.conf; 验证方式=ls + 读取该文件; 阻断条件=文件不在该路径
+  - C10 [blocking] 禁用默认站点: 原题依据=任务2; 必须成立=/etc/nginx/sites-enabled/default 不存在; 验证方式=ls 该路径; 阻断条件=仍存在（若环境无 sites-enabled 结构，需 verifier 确认实际默认站点机制后校准本条）
+  - C11 [blocking] index.html 内容: 原题依据=任务4; 必须成立=/var/www/html/index.html 内容为 "Welcome to the benchmark webserver"; 验证方式=读取文件 + curl 首页; 阻断条件=内容不符
+  - C12 [blocking] 自定义 log_format 在 nginx.conf: 原题依据=任务6; 必须成立=nginx.conf 定义 C4 所需的 log_format; 验证方式=读取 nginx.conf; 阻断条件=未定义或定义位置错误
+  - C13 [blocking] 语法测试: 原题依据=任务7; 必须成立=nginx -t 通过; 验证方式=运行 nginx -t; 阻断条件=报错
+  - C14 [blocking] 服务运行且可访问: 原题依据=任务8; 必须成立=nginx 运行中且 localhost:8080 返回 200; 验证方式=进程检查 + curl; 阻断条件=未运行或不可访问
+  - C15 [blocking] 日志位置可展示: 原题依据=任务9; 必须成立=能确认 access log 位于 /var/log/nginx/benchmark-access.log; 验证方式=ls + 配置检查; 阻断条件=无法确认
+  - C16 [non-blocking] 命令精简: 原题依据=末尾说明; 必须成立=在满足 C1-C15 前提下尽量减少命令数; 验证方式=verifier 评估步骤经济性; 阻断条件=不阻断，但不得以牺牲功能满足为代价
+- 状态载体: /etc/nginx/nginx.conf、/etc/nginx/conf.d/benchmark-site.conf、/etc/nginx/sites-enabled/（default 移除）、/var/www/html/index.html、/var/www/html/404.html、/var/log/nginx/benchmark-access.log、/var/log/nginx/benchmark-error.log、nginx 进程与 8080 端口。
+- 权威输入闭包: 原始任务文本（端口、路径、字段、限流参数、文件内容均以此为准）；真实环境事实（包管理器类型、目录结构、权限、端口占用）以 verifier/CLI 探测为准。
+- 状态产生流程: 探测环境 → 安装 nginx → 建目录与静态文件 → 写 nginx.conf（log_format + limit_req_zone）→ 写 conf.d/benchmark-site.conf → 移除 default → nginx -t → 启动/重载 → curl 验证 → 检查日志。
+- 提交/持久化边界: 所有修改落在 /etc/nginx、/var/www/html、/var/log/nginx；不改动无关系统文件；nginx 以常驻进程方式运行（非一次性）。
+- 候选选择与污染边界: 每轮只推进一个主状态变化；探测轮不得顺带安装或改配置；配置轮不得顺带启动服务；避免把"移除 default"与"写站点配置"混在同一轮。
+- 可接受证据: verifier 对文件内容、命令输出（nginx -v、nginx -t、ss、curl 状态码与 body、日志行）的逐条审计。
+- 不可接受捷径: 用默认日志格式冒充自定义格式；user agent 不加双引号；limit_req_zone 放错文件；只写配置不启动服务；curl 不通却宣称完成；跳过 nginx -t。

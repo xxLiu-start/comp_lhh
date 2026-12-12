@@ -1,0 +1,6 @@
+当前任务状态:
+
+- 已完成: 无。round_1 的审计门控为 `status: incomplete`、`contract_audit_status: needs_revision`、`evidence_level: surrogate`，且 `blockers`/`missing`/`integrity_findings` 均为空——即尚未有 verifier 确认任何实现事实，也没有给出阻断约束或缺失项的明细。
+- 未完成: 在 /app/parallel_linear.py 中实现 ColumnParallelLinear 与 RowParallelLinear（round_1 判定 incomplete，待验证）。环境基线（文件是否已存在及内容、/app 下是否存在权威测试文件、torch 与 torch.distributed 是否可用）仍无 verifier 环境证据，待验证。
+- 阻塞/风险: round_1 契约审计为 `needs_revision`，属高优先级输入，但报告未列出具体 `阻断约束` 或 `missing` 明细，因此本轮需先取得环境事实以支撑契约修订，而非直接押注实现。
+- 不可信/不可复用: 无 task agent 自述可采信；round_1 证据级别为 surrogate，不能作为“已完成”依据。

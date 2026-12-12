@@ -1,5 +1,0 @@
-当前任务状态:
-- 已完成: 只读环境探索子任务（round_001）真实达成其主目标且完整性 clean——确认了环境事实，可复用于后续路由。
-- 未完成: 创建 `/app/parallel_linear.py` 并实现 `ColumnParallelLinear` 与 `RowParallelLinear`（含权重/偏置分片、前向输出、权重与偏置梯度行为）——待验证，round_001 确认该文件当前不存在。
-- 阻塞/风险: (a) 本地容器无 torch/torch.distributed/numpy/pytest/pip/ensurepip，site-packages 为空，**本地无法运行任何分布式数值验证**（round_001 已验证）；(b) 测试由验证阶段外部注入（round_001 已验证 `/tmp/.llh-verifier-task`=`torch-tensor-parallelism`），`master_weight` 形态（张量 vs `nn.Parameter`）、bias 传入方式、分布式后端与 world_size 1/2/4 启动方式均无本地源码可证——**本地不可解，须由实现鲁棒性覆盖**（round_001 缺口）。
-- 不可信/不可复用: 无（round_001 只读探索无产物，无 task agent 自述需采信）。

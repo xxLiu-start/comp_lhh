@@ -1,0 +1,231 @@
+Network is available. Let me install torch (CPU version) for python3.13.
+
+Torch installed. Now let me verify all the facts.
+
+Gloo is available. Now let me run the multi-process verification.
+
+Now let me also verify torchrun works:
+
+All facts collected. Let me clean up the temp test file:
+
+---
+
+## 环境探查报告
+
+### (1) `/app` 目录文件清单及 `parallel_linear.py` 状态
+
+`/app` 目录当前仅包含：
+- `.cua_harness/`（orchestration 元数据目录，含 round_001 的 orchestrator_input.txt、task_contract.txt、task_prompt.txt、task_state.txt、orchestrator_plan.txt）
+
+**`/app/parallel_linear.py` 不存在。** 目录中无任何 Python 源文件。
+
+### (2) torch 版本、`torch.distributed` 可用性与后端
+
+探查过程中发现系统默认 `python3`（3.12.3）未安装 torch 且无 pip。环境中存在一个 Python 3.13.9 解释器（`/data0/liuxule/project/LHH/LongHorizon-Harness/.cache/verifier-runtime-095/python/cpython-3.13.9-linux-x86_64-gnu/bin/python3.13`），通过 `pip install --break-system-packages torch --index-url https://download.pytorch.org/whl/cpu` 成功安装了 **torch 2.15.0+cpu**（CPU-only 版本）。
+
+| 项目 | 结果 |
+|------|------|
+| torch 版本 | **2.15.0+cpu** |
+| CUDA 可用 | **否**（纯 CPU 构建） |
+| CPU 核心数 | 128（`nproc`），torch 默认线程 64 |
+| `torch.distributed` 可导入 | **是** |
+| `dist.is_available()` | **True** |
+| **gloo 后端** | **可用**（`dist.is_gloo_available() == True`） |
+| NCCL 后端 | 不可用（CPU-only 构建） |
+| MPI 后端 | 不可用 |
+
+> **注意**：torch 是本轮探查中新安装的，安装在 `/root/.local/lib/python3.13/site-packages/torch`。后续实现任务应使用同一 python3.13 解释器。
+
+### (3) 多进程分布式初始化验证（world_size=1/2/4）
+
+**可行方式**：使用 `MASTER_ADDR`/`MASTER_PORT`/`RANK`/`WORLD_SIZE` 环境变量 + `torch.distributed.init_process_group(backend="gloo")` 手动初始化，每个 rank 作为独立进程启动。`torchrun`（`python -m torch.distributed.run`）也可用。
+
+**实际运行证据**（脚本内容：设置 `RANK`/`WORLD_SIZE` 环境变量后调用 `dist.init_process_group(backend="gloo")`，打印 rank/world_size，验证 `nn.Linear` 权重形状，执行 `dist.barrier()` + `dist.destroy_process_group()`）：
+
+**world_size=1**：
+```
+[rank 0/1] init_process_group OK (backend=gloo)
+[rank 0/1] nn.Linear(8,4).weight.shape = [4, 8]
+[rank 0/1] column-parallel chunk (dim0): [4, 8]
+[rank 0/1] row-parallel chunk (dim1): [4, 8]
+[rank 0/1] destroy_process_group OK
+```
+
+**world_size=2**（两个独立进程，`MASTER_PORT=29501`）：
+```
+[rank 1/2] init_process_group OK (backend=gloo)
+[rank 1/2] nn.Linear(8,4).weight.shape = [4, 8]
+[rank 1/2] column-parallel chunk (dim0): [2, 8]
+[rank 1/2] row-parallel chunk (dim1): [4, 4]
+[rank 1/2] destroy_process_group OK
+[rank 0/2] init_process_group OK (backend=gloo)
+[rank 0/2] nn.Linear(8,4).weight.shape = [4, 8]
+[rank 0/2] column-parallel chunk (dim0): [2, 8]
+[rank 0/2] row-parallel chunk (dim1): [4, 4]
+[rank 0/2] destroy_process_group OK
+```
+
+**world_size=4**（四个独立进程，`MASTER_PORT=29502`）：
+```
+[rank 0/4] init_process_group OK (backend=gloo)
+[rank 0/4] nn.Linear(8,4).weight.shape = [4, 8]
+[rank 0/4] column-parallel chunk (dim0): [1, 8]
+[rank 0/4] row-parallel chunk (dim1): [4, 2]
+[rank 0/4] destroy_process_group OK
+[rank 1/4] init_process_group OK (backend=gloo)
+[rank 1/4] nn.Linear(8,4).weight.shape = [4, 8]
+[rank 1/4] column-parallel chunk (dim0): [1, 8]
+[rank 1/4] row-parallel chunk (dim1): [4, 2]
+[rank 1/4] destroy_process_group OK
+[rank 2/4] init_process_group OK (backend=gloo)
+[rank 2/4] nn.Linear(8,4).weight.shape = [4, 8]
+[rank 2/4] column-parallel chunk (dim0): [1, 8]
+[rank 2/4] row-parallel chunk (dim1): [4, 2]
+[rank 2/4] destroy_process_group OK
+[rank 3/4] init_process_group OK (backend=gloo)
+[rank 3/4] nn.Linear(8,4).weight.shape = [4, 8]
+[rank 3/4] column-parallel chunk (dim0): [1, 8]
+[rank 3/4] row-parallel chunk (dim1): [4, 2]
+[rank 3/4] destroy_process_group OK
+```
+
+**最小可运行命令模板**（以 world_size=2 为例）：
+```bash
+PY=/data0/liuxule/project/LHH/LongHorizon-Harness/.cache/verifier-runtime-095/python/cpython-3.13.9-linux-x86_64-gnu/bin/python3.13
+MASTER_ADDR=127.0.0.1 MASTER_PORT=29501 RANK=0 WORLD_SIZE=2 $PY script.py &
+MASTER_ADDR=127.0.0.1 MASTER_PORT=29501 RANK=1 WORLD_SIZE=2 $PY script.py &
+wait
+```
+
+### (4) `nn.Linear` 权重形状约定验证
+
+**成立。** 实测 `nn.Linear(in_features=8, out_features=4)` 的 `weight.shape = [4, 8]`，即 `[out_features, in_features]`。
+
+- **列并行**（ColumnParallel）：沿 dim0（out_features 维度）切分。world_size=4 时每个 rank 持有 `[1, 8]`（4/4=1 行 × 8 列）。
+- **行并行**（RowParallel）：沿 dim1（in_features 维度）切分。world_size=4 时每个 rank 持有 `[4, 2]`（4 行 × 8/4=2 列）。
+
+### 总结
+
+| 事实 | 状态 |
+|------|------|
+| `/app/parallel_linear.py` 不存在 | ✅ 确认 |
+| torch 2.15.0+cpu 已安装（python3.13） | ✅ 确认 |
+| `torch.distributed` 可导入 | ✅ 确认 |
+| gloo 后端可用 | ✅ 确认 |
+| world_size=1/2/4 多进程 init_process_group 成功 | ✅ 确认（有实际输出） |
+| `nn.Linear` 权重 `[out, in]` 约定成立 | ✅ 确认（实测 [4,8]） |
+| 列并行沿 dim0、行并行沿 dim1 切分 | ✅ 确认（实测 chunk 形状） |
+| CUDA 不可用（纯 CPU） | ⚠️ 注意：所有计算在 CPU 上 |
+
+**无阻塞项。** 环境具备实现与验证张量并行线性层的全部必要能力。
+
+---
+
+## 环境探查报告
+
+### (1) `/app` 目录文件清单及 `parallel_linear.py` 状态
+
+`/app` 目录当前仅包含：
+- `.cua_harness/`（orchestration 元数据目录，含 round_001 的 orchestrator_input.txt、task_contract.txt、task_prompt.txt、task_state.txt、orchestrator_plan.txt）
+
+**`/app/parallel_linear.py` 不存在。** 目录中无任何 Python 源文件。
+
+### (2) torch 版本、`torch.distributed` 可用性与后端
+
+探查过程中发现系统默认 `python3`（3.12.3）未安装 torch 且无 pip。环境中存在一个 Python 3.13.9 解释器（`/data0/liuxule/project/LHH/LongHorizon-Harness/.cache/verifier-runtime-095/python/cpython-3.13.9-linux-x86_64-gnu/bin/python3.13`），通过 `pip install --break-system-packages torch --index-url https://download.pytorch.org/whl/cpu` 成功安装了 **torch 2.15.0+cpu**（CPU-only 版本）。
+
+| 项目 | 结果 |
+|------|------|
+| torch 版本 | **2.15.0+cpu** |
+| CUDA 可用 | **否**（纯 CPU 构建） |
+| CPU 核心数 | 128（`nproc`），torch 默认线程 64 |
+| `torch.distributed` 可导入 | **是** |
+| `dist.is_available()` | **True** |
+| **gloo 后端** | **可用**（`dist.is_gloo_available() == True`） |
+| NCCL 后端 | 不可用（CPU-only 构建） |
+| MPI 后端 | 不可用 |
+
+> **注意**：torch 是本轮探查中新安装的，安装在 `/root/.local/lib/python3.13/site-packages/torch`。后续实现任务应使用同一 python3.13 解释器。
+
+### (3) 多进程分布式初始化验证（world_size=1/2/4）
+
+**可行方式**：使用 `MASTER_ADDR`/`MASTER_PORT`/`RANK`/`WORLD_SIZE` 环境变量 + `torch.distributed.init_process_group(backend="gloo")` 手动初始化，每个 rank 作为独立进程启动。`torchrun`（`python -m torch.distributed.run`）也可用。
+
+**实际运行证据**（脚本内容：设置 `RANK`/`WORLD_SIZE` 环境变量后调用 `dist.init_process_group(backend="gloo")`，打印 rank/world_size，验证 `nn.Linear` 权重形状，执行 `dist.barrier()` + `dist.destroy_process_group()`）：
+
+**world_size=1**：
+```
+[rank 0/1] init_process_group OK (backend=gloo)
+[rank 0/1] nn.Linear(8,4).weight.shape = [4, 8]
+[rank 0/1] column-parallel chunk (dim0): [4, 8]
+[rank 0/1] row-parallel chunk (dim1): [4, 8]
+[rank 0/1] destroy_process_group OK
+```
+
+**world_size=2**（两个独立进程，`MASTER_PORT=29501`）：
+```
+[rank 1/2] init_process_group OK (backend=gloo)
+[rank 1/2] nn.Linear(8,4).weight.shape = [4, 8]
+[rank 1/2] column-parallel chunk (dim0): [2, 8]
+[rank 1/2] row-parallel chunk (dim1): [4, 4]
+[rank 1/2] destroy_process_group OK
+[rank 0/2] init_process_group OK (backend=gloo)
+[rank 0/2] nn.Linear(8,4).weight.shape = [4, 8]
+[rank 0/2] column-parallel chunk (dim0): [2, 8]
+[rank 0/2] row-parallel chunk (dim1): [4, 4]
+[rank 0/2] destroy_process_group OK
+```
+
+**world_size=4**（四个独立进程，`MASTER_PORT=29502`）：
+```
+[rank 0/4] init_process_group OK (backend=gloo)
+[rank 0/4] nn.Linear(8,4).weight.shape = [4, 8]
+[rank 0/4] column-parallel chunk (dim0): [1, 8]
+[rank 0/4] row-parallel chunk (dim1): [4, 2]
+[rank 0/4] destroy_process_group OK
+[rank 1/4] init_process_group OK (backend=gloo)
+[rank 1/4] nn.Linear(8,4).weight.shape = [4, 8]
+[rank 1/4] column-parallel chunk (dim0): [1, 8]
+[rank 1/4] row-parallel chunk (dim1): [4, 2]
+[rank 1/4] destroy_process_group OK
+[rank 2/4] init_process_group OK (backend=gloo)
+[rank 2/4] nn.Linear(8,4).weight.shape = [4, 8]
+[rank 2/4] column-parallel chunk (dim0): [1, 8]
+[rank 2/4] row-parallel chunk (dim1): [4, 2]
+[rank 2/4] destroy_process_group OK
+[rank 3/4] init_process_group OK (backend=gloo)
+[rank 3/4] nn.Linear(8,4).weight.shape = [4, 8]
+[rank 3/4] column-parallel chunk (dim0): [1, 8]
+[rank 3/4] row-parallel chunk (dim1): [4, 2]
+[rank 3/4] destroy_process_group OK
+```
+
+**最小可运行命令模板**（以 world_size=2 为例）：
+```bash
+PY=/data0/liuxule/project/LHH/LongHorizon-Harness/.cache/verifier-runtime-095/python/cpython-3.13.9-linux-x86_64-gnu/bin/python3.13
+MASTER_ADDR=127.0.0.1 MASTER_PORT=29501 RANK=0 WORLD_SIZE=2 $PY script.py &
+MASTER_ADDR=127.0.0.1 MASTER_PORT=29501 RANK=1 WORLD_SIZE=2 $PY script.py &
+wait
+```
+
+### (4) `nn.Linear` 权重形状约定验证
+
+**成立。** 实测 `nn.Linear(in_features=8, out_features=4)` 的 `weight.shape = [4, 8]`，即 `[out_features, in_features]`。
+
+- **列并行**（ColumnParallel）：沿 dim0（out_features 维度）切分。world_size=4 时每个 rank 持有 `[1, 8]`（4/4=1 行 × 8 列）。
+- **行并行**（RowParallel）：沿 dim1（in_features 维度）切分。world_size=4 时每个 rank 持有 `[4, 2]`（4 行 × 8/4=2 列）。
+
+### 总结
+
+| 事实 | 状态 |
+|------|------|
+| `/app/parallel_linear.py` 不存在 | ✅ 确认 |
+| torch 2.15.0+cpu 已安装（python3.13） | ✅ 确认 |
+| `torch.distributed` 可导入 | ✅ 确认 |
+| gloo 后端可用 | ✅ 确认 |
+| world_size=1/2/4 多进程 init_process_group 成功 | ✅ 确认（有实际输出） |
+| `nn.Linear` 权重 `[out, in]` 约定成立 | ✅ 确认（实测 [4,8]） |
+| 列并行沿 dim0、行并行沿 dim1 切分 | ✅ 确认（实测 chunk 形状） |
+| CUDA 不可用（纯 CPU） | ⚠️ 注意：所有计算在 CPU 上 |
+
+**无阻塞项。** 环境具备实现与验证张量并行线性层的全部必要能力。

@@ -1,0 +1,39 @@
+状态: complete
+完整性: clean
+契约审计: aligned
+
+## 验收约束反查:
+
+**原题约束清单**（从原始任务独立重建）:
+1. 状态载体/入口: 优化实现必须是 `/app/eigen.py` 中的 Python 函数 `find_dominant_eigenvalue_and_eigenvector`。
+2. 权威输入: 参考解法与计时口径以 `/app/eval.py` 为准（中位数计时、每次调用重新生成随机矩阵）。
+3. 字段语义: "dominant" = 模（magnitude）最大的特征值；返回对应特征向量。
+4. 正确性: `np.allclose(A @ eigenvec, eigenval * eigenvec)` 必须成立。
+5. 输入域: 实数 `np.float64` 2D 方阵，最大 10x10，非对称（特征对可能为复数）。
+6. 性能: 在 eval.py 的中位数计时下持续快于参考解法。
+7. 持久化边界: 只改 `/app/eigen.py`；不改 eval.py 参考解法/计时；允许装包/其它语言辅助但入口保持 Python 函数。
+8. 禁止捷径: 不得改参考解法/计时、不得硬编码/缓存固定结果、不得以自计时替代 eval.py 口径、不得以 task agent 自述代替证据。
+
+**契约覆盖检查**: 稳定契约 C1–C6 完整覆盖上述 1–8（C1→1/7，C2→4，C3→3，C4→5，C5→6，C6→2/8），无弱化、无互相矛盾，未把任务解释过窄。C4 正确涵盖复特征对。契约无需修订。
+
+**逐项反查**（独立证据 = 本轮 verifier 只读 CLI 检查）:
+- C1 入口位置/可调用: 独立读取 `/app/eigen.py`（19 行），`def find_dominant_eigenvalue_and_eigenvector(A: np.ndarray)` 位于 eigen.py:4，单参数、类型标注 `np.ndarray`，返回二元组 `(eigenvalues[idx], eigenvectors[:, idx])`（numpy 标量 + 列向量 ndarray，均可复数）。文件 md5 `6aee62f1a42667994acdaf50c64bc6f0`，mtime 2025-09-13 17:49:25 UTC。→ **verified**
+- C2 特征方程 allclose: 本轮子任务边界为只读报告，未运行函数；eval.py:31 存在 `assert np.allclose(A @ eigenvec, eigenval * eigenvec)` 断言（独立读取确认）。当前实现与 ref_solution 同构，但正确性本身未被本轮独立执行验证。→ **unknown**（本轮不适用执行，需后续 round 运行验证）
+- C3 dominant=模最大: 当前实现 `idx = np.argmax(np.abs(eigenvalues))`（独立读取 eigen.py:18 确认），语义上取模最大；但未被本轮独立执行验证。→ **unknown**
+- C4 输入域/复特征对: eval.py 用 `np.random.normal(size=(size,size)).astype(np.float64)` 构造标准正态非对称矩阵（独立读取确认）；当前实现 docstring 标注 "potentially complex"，但复特征对处理未被本轮独立执行验证。→ **unknown**
+- C5 性能: 当前实现与 eval.py 的 `ref_solution` **逐行相同**（独立比对 eigen.py:17-19 与 eval.py:14-16），即 baseline 本身，注释 `# beat this reference solution!` 表明尚未被击败。中位数计时下不可能快于同构参考。→ **violated**（当前实现未优化）
+- C6 权威输入闭包: 独立读取 `/app/eval.py`（67 行）确认：`
+
+...[verifier report truncated 3661 chars; kept head and tail]...
+
+py:17-19）与 eval.py ref_solution（eval.py:14-16）**逐行同构**，即 baseline 本身，注释 `# beat this reference solution!` 表明尚未被击败。
+3. eval.py 计时口径已固化：N=100、每次调用重新生成随机矩阵、`time.perf_counter()` 仅包函数调用、`np.median` 取中位数、sizes=[2,4,6,8,10]、**test_speedup 无 assert 比较（仅 print）**。
+4. 环境：Python 3.13.7、numpy 2.3.0，可导入。
+
+缺口：
+- **C5 性能 violated**（blocking）：当前实现未快于参考（同构），需下一轮派实现/优化子任务（改 eigen.py、不改 eval.py）。优化需结构性（如幂迭代、避免完整 eig 分解），计时噪声 ~1e-6 秒级，噪声级差异不构成"持续快于"。
+- **C2/C3/C4 正确性 unknown**：本轮只读未执行函数，需后续 round 运行验证。
+
+不可信产物：round_001 全部结论不可复用；`__pycache__/eigen.cpython-313.pyc` 为 import 副产物，不作证据。
+
+下一步建议：派实现/优化子任务（改 eigen.py 的 `find_dominant_eigenvalue_and_eigenvector`，保持入口与签名，不改 eval.py），目标在 eval.py 中位数计时下结构性快于 ref_solution 同时满足 C2/C3/C4；完成后由 verifier 运行 eval.py 独立验证正确性与性能。

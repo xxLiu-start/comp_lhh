@@ -1,9 +1,0 @@
-当前任务状态:
-- 已完成: 无（尚无 verifier 审计）。
-- 未完成:
-  - 确认 /app/input.csv 与 /app/expected.csv 存在、规模（约 100 万行）及两者字节级差异模式（待验证）。
-  - 确认环境具备可 headless 运行的 vim（-Nu NONE -n -Es）（待验证）。
-  - 创建 /app/apply_macros.vim（待验证）。
-  - 脚本仅含允许命令、三个非空宏、总击键 <200、vim 退出码 0、转换后字节级一致（待验证）。
-- 阻塞/风险: 若 input/expected 不存在或差异无法用纯 Vim 编辑击键（无 Vimscript 函数/shell）表达，则任务不可行，需报告阻塞（待验证）。
-- 不可信/不可复用: 无（尚无 task agent 自述，均未经验证）。

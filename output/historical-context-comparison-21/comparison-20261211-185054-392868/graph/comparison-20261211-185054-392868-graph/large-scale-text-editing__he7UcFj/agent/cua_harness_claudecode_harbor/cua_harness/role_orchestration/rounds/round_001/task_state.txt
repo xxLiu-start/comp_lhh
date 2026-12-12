@@ -1,0 +1,11 @@
+当前任务状态:
+- 已完成: (无)
+- 未完成:
+  - 确认 /app/input.csv 与 /app/expected.csv 的当前事实（存在性、大小、行数、首尾样本、编码、行尾、是否含 CRLF）——待验证
+  - 确定 input→expected 的确定性变换规则——待验证
+  - 设计并写出 /app/apply_macros.vim（三个非空寄存器宏 a/b/c，总击键 <200，仅允许命令，headless 运行）——待验证
+  - 用 `vim -Nu NONE -n -Es /app/input.csv -S /app/apply_macros.vim` 运行并验证 vim 退出码 0 且结果与 expected 逐字节一致——待验证
+- 阻塞/风险:
+  - 若 input 与 expected 的变换不是确定性、可被纯 Vim 宏/Ex 命令表达的（如需外部脚本、Vimscript 函数或 shell 转义），则与"仅允许命令"约束冲突——待验证
+  - 100 万行规模下 `:%normal!` 的性能/超时风险——待验证
+- 不可信/不可复用: (无)

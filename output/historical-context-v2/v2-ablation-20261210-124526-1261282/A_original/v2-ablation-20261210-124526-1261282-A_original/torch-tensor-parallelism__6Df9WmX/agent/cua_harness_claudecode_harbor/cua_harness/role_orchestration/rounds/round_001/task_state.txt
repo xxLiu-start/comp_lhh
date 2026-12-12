@@ -1,6 +1,0 @@
-当前任务状态:
-- 已完成: 无（还没有 verifier 证据）。
-- 未完成: 交付物 `/app/parallel_linear.py` 不存在（待验证，本轮探索仅确认 /app 下无该文件，尚未经 verifier 审计）。
-- 未完成: `ColumnParallelLinear` 与 `RowParallelLinear` 两个类的实现（待验证）。
-- 未完成: 权重/偏置的切分、输出（all_gather / all_reduce 等价）与梯度正确性（待验证）。
-- 不可信/不可复用: 无（尚无 task agent 自述，也没有 verifier 报告）。

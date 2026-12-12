@@ -1,0 +1,52 @@
+当前任务状态:
+- 已完成: 无（尚无任何 verifier 审计证据）。
+- 未完成（全部待验证）:
+  - /app/input.csv 与 /app/expected.csv 是否存在、规模（是否约 100 万行）、行尾与文件结尾形态 —— 待验证。
+  - 两文件之间的确定性差异模式（需要哪些替换/变换）—— 待验证。
+  - 环境是否安装 vim、是否支持 `-Nu NONE -n -Es -S` 无头执行、退出码语义 —— 待验证。
+  - 尚不存在 /app/apply_macros.vim —— 待验证。
+- 阻塞/风险:
+  - 若两文件差异无法用"仅允许命令集 + 3 个宏 + <200 键"表达，则任务不可行 —— 待验证（需先做差异分析）。
+  - 100 万行规模下 `:%normal! @x` 的性能/超时风险 —— 待验证。
+- 不可信/不可复用: 无（无 task agent 自述）。
+
+任务契约:
+- 目标解释校准: 交付一个 Vim 脚本 /app/apply_macros.vim，仅用"setreg 定义 a/b/c 三个非空宏 + :%normal! @a/@b/@c 执行 + :wq/:x 退出"，使 `vim -Nu NONE -n -Es /app/input.csv -S /app/apply_macros.vim` 无头运行后退出码 0，且 /app/input.csv 被改写为与 /app/expected.csv 逐字节一致。核心是"用键入高效的宏完成转换"，不是直接复制 expected.csv。
+- 已验证环境事实: 无（第一轮，全部待验证；不引用任何 round）。
+- 待验证假设:
+  - input.csv 与 expected.csv 存在且可读，规模约 100 万行。
+  - 二者差异是确定性的、可用纯 Vim 编辑键/`:s` 表达的模式（无随机、无外部数据依赖）。
+  - 环境有 vim 且支持所给无头命令。
+  - 存在 <200 键、3 宏的可行方案。
+- 最终成功状态: /app/apply_macros.vim 存在且仅含允许命令；无头运行退出码 0；运行后 /app/input.csv 与 /app/expected.csv 逐字节相等（`cmp` 通过）。
+- 验收约束:
+  - C1 [blocking] 交付物存在与路径: 原题依据="Save your script as /app/apply_macros.vim"; 必须成立=/app/apply_macros.vim 存在; 验证方式=CLI 检查文件存在与路径; 阻断条件=路径不存在或写到别处。
+  - C2 [blocking] 仅允许命令: 原题依据="must contain ONLY the following allowed commands"; 必须成立=文件内容仅为 3 行 `call setreg('a'|'b'|'c', "...")`、`:%normal! @a`、`:%normal! @b`、`:%normal! @c`、`:wq` 或 `:x`，无其它任何行; 验证方式=CLI 逐行/正则审查脚本; 阻断条件=出现任何不允许的命令、注释、多余行。
+  - C3 [blocking] 三宏非空且互异: 原题依据="three distinct, non-empty macros in registers a, b, c"; 必须成立=a、b、c 各自非空且两两不同; 验证方式=CLI 解析 setreg 内容比对; 阻断条件=任一为空或两两相同。
+  - C4 [blocking] 键数上限: 原题依据="< 200 total keystrokes (or you will risk timing out)"; 必须成立=三宏键入串总长度 < 200; 验证方式=CLI 统计三串字符总数; 阻断条件=≥200。
+  - C5 [blocking] 宏内容限制: 原题依据="NO Vimscript functions, shell escapes, or scripting languages"; 必须成立=宏内仅基本编辑键与必要 Ex（如 `:s`），无 `:r!`/`:!`/函数调用等; 验证方式=CLI 审查宏串; 阻断条件=出现 shell 转义或脚本语言。
+  - C6 [blocking] 无头可运行且退出 0: 原题依据="Script must run headlessly... Vim exits 0"; 必须成立=`vim -Nu NONE -n -Es /app/input.csv -S /app/apply_macros.vim` 退出码 0; 验证方式=CLI 实际运行并取退出码; 阻断条件=非 0 或无法运行。
+  - C7 [blocking] 逐字节一致: 原题依据="input.csv matches expected.csv byte-for-byte"; 必须成立=运行后 `cmp /app/input.csv /app/expected.csv` 无差异; 验证方式=CLI 字节比较; 阻断条件=存在任意字节差异。
+  - C8 [blocking] 权威输入闭包: 原题依据=转换对象为 /app/input.csv 与 /app/expected.csv; 必须成立=以这两个文件为唯一权威输入，转换逻辑仅依赖其内容; 验证方式=CLI 确认仅读这两个文件; 阻断条件=引入其它数据源。
+  - C9 [blocking] 禁止捷径: 原题依据=整体要求"using Vim macros"且脚本仅限允许命令; 必须成立=不得用 `:r`/`:e`/shell 直接把 expected.csv 内容拷入 input.csv 绕过宏转换; 验证方式=CLI 审查脚本命令集 + 运行后状态; 阻断条件=脚本含拷贝类命令或未真正经宏变换。
+- 状态载体: 最终状态载体是 /app/input.csv 的磁盘内容（被脚本改写）与 /app/apply_macros.vim 脚本本身；expected.csv 为只读参照。
+- 权威输入闭包: /app/input.csv（被改写对象）、/app/expected.csv（目标参照）、vim 可执行文件与所给命令行参数。
+- 状态产生流程: 无头 vim 加载 input.csv → 执行脚本（setreg 定义三宏 → :%normal! 依次执行 → :wq/:x 写盘退出）→ input.csv 落盘为 expected 内容。
+- 提交/持久化边界: 持久化仅发生在脚本末尾 `:wq`/`:x` 对 /app/input.csv 的写盘；不得改动 expected.csv，不得在 /app 下产生脚本与两 csv 之外的交付物。
+- 候选选择与污染边界: 本轮只推进"差异模式 + 环境"这一关键未知，不写脚本、不改任何 csv；避免过早押注某种变换而污染后续。
+- 可接受证据: verifier 对"两文件确定性差异模式（含行尾/结尾形态）"与"vim 无头命令可行性"的 CLI 实测报告。
+- 不可接受捷径: 直接 `cp expected.csv input.csv`、在脚本外预先把 input.csv 改成 expected、用 shell/函数在宏内完成转换。
+
+依赖判断:
+- 目标状态: 确认 /app/input.csv 与 /app/expected.csv 之间是否存在确定性、可用"仅允许命令 + 3 宏 + <200 键"表达的差异模式（含行尾/文件结尾形态），并确认环境 vim 能否以 `vim -Nu NONE -n -Es <file> -S <script>` 无头运行并给出退出码；产出供后续设计宏所需的差异描述与环境可行性结论。
+- 状态创建者: CLI。
+- 已满足前置: 无（尚无 verifier 确认的产物）。
+- 未满足前置: (1) 两文件是否存在、规模与行尾/结尾形态；(2) 差异是否为确定性可宏表达模式；(3) vim 无头命令可行性与退出码语义。
+- 本轮路由理由: 未满足前置非空，且差异模式与可行性是设计宏脚本的最关键前置；在不知道"要变换什么"和"能否无头跑"之前，派最终写脚本/交付任务会盲目押注。故本轮只派一个只读诊断子任务补齐该前置，不写脚本、不改 csv。
+
+下一步: CLI任务
+任务: 对 /app/input.csv 与 /app/expected.csv 做只读差异诊断并验证 vim 无头可行性，产出一份结论：(a) 两文件是否存在、各自行数/字节规模、行尾（LF/CRLF）与文件结尾（是否以换行结束）；(b) 二者逐行/逐字节的确定性差异模式是什么（例如某列/某子串/某字符的固定替换），该模式能否仅用基本 Vim 编辑键与 `:s` 表达、是否可用 3 个互异非空宏且总键数 <200 覆盖；(c) 环境是否有 vim，`vim -Nu NONE -n -Es /app/input.csv -S /dev/null`（或等价空脚本）能否无头运行并返回退出码，退出码语义如何。只输出诊断结论与证据，不创建/修改 /app/apply_macros.vim，不改动两个 csv。
+验收标准: 结论中明确给出差异模式的精确描述（可复现的替换规则）、行尾/结尾形态、三宏 <200 键可行性判断、以及 vim 无头运行退出码实测值。
+相关验证报告: 无（第一轮，尚无 verifier round 可引用；本子任务为补齐前置的初始诊断）。
+相关已验证状态: 无（全部待验证）。
+边界: 主目标仅为"差异模式 + 环境可行性"这一前置诊断；证据必须来自对两文件的真实 CLI 读取/比较与对 vim 的真实运行，不得臆测差异；不得写入或修改 /app/apply_macros.vim、/app/input.csv、/app/expected.csv，不得用 `cp` 等改变最终对象；若两文件不存在或差异无法用允许命令集表达，如实报告该阻断而非强行给出方案。

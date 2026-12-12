@@ -1,0 +1,5 @@
+当前任务状态:
+- 已完成: 无最终交付项完成。round_001 已确认基线环境事实（非交付物）：系统 Python 3.13.7 + pip 25.2 可用且 sys.prefix 指向系统级、无 venv；/app 存在、可写、当前无任何交付物文件（仅 .cua_harness 编排元数据）；5328 端口空闲、无 server 进程；ss/netstat/lsof 不可用，端口检查须走 /proc/net/tcp(hex 14E0)+socket 探测。
+- 未完成（全部待推进，round_001 已核实为基线“未开始”）: grpcio/grpcio-tools 1.73.0 系统级安装（C1）；/app/kv-store.proto 创建（C2/C3/C4）；pb2 代码生成（C5）；/app/server.py 实现（C6）；服务器后台运行（C7）；SetVal→GetVal 读写闭环（C8）。
+- 阻塞/风险: 无已知阻塞。风险点：pb2 文件名（kv_store_pb2*.py 下划线）依赖 proto 的 package 声明，编写 proto 时须明确 package 以锁定命名；安装须避免 --user 以落入系统级。
+- 不可信/不可复用: 无（round_001 为 verifier 独立复核的只读基线，可复用为环境事实）。

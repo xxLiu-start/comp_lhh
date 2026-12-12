@@ -1,0 +1,41 @@
+状态: complete
+完整性: clean
+契约审计: aligned
+
+## 验收约束反查:
+
+**原题约束清单**（从原始任务独立重建）:
+1. 状态载体: 补全 `portfolio_optimized.c` + `portfolio_optimized.py` 两个骨架文件，构建 C 扩展（`.so`），`benchmark.py` 通过
+2. 权威输入: `portfolio_baseline.py`（数值权威）、`benchmark.py`（判定权威）、`setup.py`（构建入口）、原始任务数学公式
+3. 数值精度: 风险与收益各与基线差 ≤ 1e-10（benchmark 用严格 `<`）
+4. 加速: ≥5000 资产上 C 实现 ≥1.2× 快于基线（benchmark 仅对 risk 计时）
+5. 规模: 覆盖 5000 和 8000 资产
+6. 非目标保持: 不得修改 `portfolio_baseline.py`、`setup.py`、`benchmark.py`
+7. 禁止捷径: 加速须来自真实 C 计算，不得回退 Python / 硬编码 / 削弱 benchmark
+8. 构建: `python3 setup.py build_ext --inplace` 成功
+9. 持久化边界: 仅补全两个骨架文件 + 构建产物
+10. 本轮子任务边界: 纯静态只读核实环境事实 + 清理 round_001 遗留的 `/app/__pycache__` 污染；不补全代码、不构建、不运行 benchmark、不修改任何源码
+
+**契约覆盖检查**: 契约 C1–C7 完整覆盖上述 10 项原题约束。C5（非目标保持）和 C7（禁止捷径）是契约额外增加的合理约束，与原题精神一致。契约中"本轮候选仅为重新建立可信环境事实，不进入实现"与子任务边界一致。无遗漏、无弱化、无矛盾。
+
+**逐项反查**（本轮子任务 = 纯静态核实 + 清理，所有证据来自我本轮独立只读检查）:
+
+| 约束 | 原题依据 | blocking | 独立证据（本轮 verifier 只读） | 结论 |
+|---|---|---|---|---|
+| 五文件存在性 | 任务文件清单 | 是 | `ls -la /app` 确认 5 文件存在，大小 2331/1843/994/350/4266 B，mtime 全部 2025-10-24，与 task agent 报告一致 | verified |
+| C 骨架 TODO 边界 | "Complete the provided skeleton files" | 是 | `grep -n TODO portfolio_optimized.c` 确认 5 处（行 4/24/26/36/38）；Read 确认 `portfolio_risk_c`（行 16-27，占位返回行 26）、`portfolio_return_c`（行 29-39，占位返回行 38）签名 `static PyObject*(PyObject*, PyObject*)`，`PyArg_ParseTuple` 已预置解析 `PyArray_Type` 双参数；模块名 `portfolio_optimized_c`、`PyInit_portfolio_optimized_c`、`import_array()` 齐备 | verified |
+| Py 骨架 TODO 边界 | 同上 | 是 | `grep -n TODO portfolio_optimized.py` 确认 4 处（行 16/18/30/32）；Read 确认 `portfolio_risk_c(weights, cov_matrix)`（行 6-18，`NotImplementedError` 行 18）、`portfolio_return_c(weights, expected_returns)`（行 20-32，`NotImplementedError` 行 32）；`__all__` 行 34 导出两函数 | verified |
+| benchmark 判据一
+
+...[verifier report truncated 5567 chars; kept head and tail]...
+
+-loops`
+6. 基线语义: `random.seed(42)`、对称 cov（对角 0.01-0.05/非对角 0-0.001）、returns 0.05-0.15、weights 归一化、全 Python float；risk 先 `temp=S@x` 再 `x@temp` 再 sqrt；return 为 `x@r`
+7. 环境: Python 3.13.7、GCC 12.2.0、numpy 2.3.2，构建前提齐备
+8. `/app/__pycache__` 已清除，工作区干净
+
+**缺口**: 无（就本轮）。实现/构建/benchmark 运行按边界留待后续轮次。
+
+**不可信产物**: round_001 的 `.pyc` 已删除；round_001 的"einsum 推荐"与"实测 diff/speedup 数字"本轮未重新核实，仍不可作为已验证事实（属实现轮次范畴，届时须以真实构建+benchmark 输出为准）。
+
+**下一步建议**: 可派最终实现轮次——补全两骨架 TODO（C 侧真实计算 `sqrt(x^T S x)` 与 `x^T r`，Py 侧 `np.asarray`+import `portfolio_optimized_c`），`python3 setup.py build_ext --inplace` 构建，`python3 benchmark.py` 验证。实现须注意：return 数值也须 `<1e-10` 精确（benchmark 双校验）；加速仅 risk 计时但 C 侧 risk 须真实计算路径（C7 禁捷径）；不得改动 `portfolio_baseline.py`/`setup.py`/`benchmark.py`（C5）。

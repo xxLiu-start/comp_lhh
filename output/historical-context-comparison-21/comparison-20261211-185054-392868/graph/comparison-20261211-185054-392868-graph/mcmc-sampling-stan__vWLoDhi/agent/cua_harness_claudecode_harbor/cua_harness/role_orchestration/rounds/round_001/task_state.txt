@@ -1,0 +1,11 @@
+当前任务状态:
+- 已完成: 无（尚无 verifier 证据）。
+- 未完成:
+  - RStan 2.32.7 及其 Stan 依赖是否已安装/可用 —— 待验证（无 verifier round）。
+  - 分层贝叶斯 Stan 模型文件 /app/hierarchical_model.stan 是否已实现 —— 待验证（无 verifier round）。
+  - R 脚本 /app/analysis.R 是否已用 rstan::sampling 完成采样 —— 待验证（无 verifier round）。
+  - 后验均值结果文件 /app/posterior_alpha_mean.txt 与 /app/posterior_beta_mean.txt 是否已生成 —— 待验证（无 verifier round）。
+- 阻塞/风险:
+  - 100,000 迭代 × 4 链的采样耗时可能较长 —— 风险项，待验证。
+- 不可信/不可复用: 无。
+- 编排器直接读取的环境事实（非 verifier 审计，仅作本轮路由参考）: /app/data.csv 存在，含表头 y,n 及 68 行观测；/app 下尚无 hierarchical_model.stan、analysis.R、posterior_alpha_mean.txt、posterior_beta_mean.txt。

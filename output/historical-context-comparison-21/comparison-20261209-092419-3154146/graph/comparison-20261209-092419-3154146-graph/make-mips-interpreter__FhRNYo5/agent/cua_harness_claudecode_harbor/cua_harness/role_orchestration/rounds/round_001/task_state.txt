@@ -1,6 +1,0 @@
-当前任务状态:
-
-- 已完成: 无（尚无 verifier 证据）。
-- 未完成: 全部原始任务要求——实现 MIPS 解释器 vm.js（含系统调用处理）、运行 `node vm.js` 执行 /app/doomgeneric_mips、正确启动 doom、逐帧保存渲染出的 frame、第一帧正确生成并保存。均为待验证。
-- 阻塞/风险: 待验证。当前完全不知道 /app 下实际存在哪些文件、doomgeneric_mips 的架构/ABI/入口、doomgeneric/ 源码规模与帧输出机制（软件渲染写内存 framebuffer 还是写文件）、frame 的格式与保存约定；这些是设计 vm.js 与验收"第一帧正确"的前提，缺失会导致押错解释。
-- 不可信/不可复用: 无（尚无 task agent 自述）。

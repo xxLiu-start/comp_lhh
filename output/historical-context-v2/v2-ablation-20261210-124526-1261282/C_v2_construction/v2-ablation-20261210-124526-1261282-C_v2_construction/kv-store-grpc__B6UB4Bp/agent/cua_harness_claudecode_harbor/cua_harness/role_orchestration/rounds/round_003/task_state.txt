@@ -1,6 +1,0 @@
-当前任务状态:
-- 已完成: C1 系统级安装 grpcio 1.73.0 与 grpcio-tools 1.73.0 已达成——`pip show` 两包均 Version 1.73.0、Location 为系统级 `/usr/.../lib/python3.13/site-packages`（非 USER_SITE、非 venv），`import grpc`/`import grpc_tools` 成功且 `grpc.__version__=1.73.0`，附带合法传递依赖 protobuf 6.33.6、setuptools 84.2.1（round_001；round_002 复验仍 verified，未被破坏）。
-- 已完成: C2 /app/kv-store.proto 存在且为有效 proto（367 字节，`grpc_tools.protoc` 解析退出 0）；C3 service 名 `KVStore`、RPC `GetVal`(GetValRequest→GetValResponse)/`SetVal`(SetValRequest→SetValResponse)、字段 `key:string`/`val:int32`/`value:int32` 全部精确匹配原题（round_002）。
-- 未完成: 全部后续要求均待推进——(3) 由 proto 生成 `kv_store_pb2.py` 与 `kv_store_pb2_grpc.py` 落盘 /app 且可导入（C4）；(4) 创建 /app/server.py（Server 类实现 KVStore，dict 存储，端口 5328）（C5）；(5) 后台运行 server.py 并常驻（监听 5328、进程存活）（C6）。C7（server.py 导入与生成物一致）、C8（dict 存储确认）随之待验证。
-- 阻塞/风险: 无已知阻塞；protobuf 6.33.6 与 grpc 1.73.0 运行时兼容性为 round_001 遗留待验证风险，需在 C4 生成/导入阶段顺带验证。
-- 不可信/不可复用: 无（C1/C2/C3 已由 verifier 审计为 verified；其余无 task agent 自述，全部以 verifier 为准）。

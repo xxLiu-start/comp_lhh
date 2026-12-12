@@ -1,0 +1,157 @@
+读取与诊断完成。以下是环境事实说明，全部基于 `/app/eigen.py`、`/app/eval.py` 的实际内容与只读命令输出。
+
+## 1. 环境与版本
+
+- Python: **3.13.7**（`/usr/local/bin/python`，`python --version` 输出）
+- numpy: **2.3.0**（`python -c "import numpy; print(numpy.__version__)"` 输出）
+- 两文件均存在且可读：`/app/eigen.py`（19 行）、`/app/eval.py`（66 行）
+
+## 2. `find_dominant_eigenvalue_and_eigenvector` 现状
+
+**已实现**（非占位、非报错实现）。完整签名与实现（`/app/eigen.py:4-19`）：
+
+```python
+def find_dominant_eigenvalue_and_eigenvector(A: np.ndarray):
+    """
+    Find the dominant eigenvalue and eigenvector of a general real square matrix.
+    Args:
+        A: Real-valued square matrix (accepts numpy arrays) up to size 10x10,
+        dtype np.float64.
+    Returns:
+        eigenvalue: Dominant eigenvalue (numpy scalar, potentially complex)
+        eigenvector: Corresponding eigenvector (np.ndarray, potentially complex)
+    """
+    # beat this reference solution!
+    eigenvalues, eigenvectors = np.linalg.eig(A)
+    idx = np.argmax(np.abs(eigenvalues))
+    return eigenvalues[idx], eigenvectors[:, idx]
+```
+
+- **参数**：单个 `A: np.ndarray`（实数方阵，docstring 声明最大 10x10、dtype float64）
+- **返回形态**：二元组 `(eigenvalue, eigenvector)`。实测（`python -c` 调用）：eigenvalue 为 `np.complex128` 标量，eigenvector 为 `ndarray`、dtype `complex128`
+- **关键事实**：当前实现与 `eval.py` 中的 `ref_solution` **逐行完全相同**（都是 `np.linalg.eig` + `argmax(abs)`）。代码内注释 `# beat this reference solution!` 表明任务意图是让待测函数**快于**参考解，但当前它只是参考解的副本，不存在任何加速。
+
+## 3. `/app/eval.py` 参考解法、计时、中位数与校验
+
+**参考解法**（`/app/eval.py:12-16`）：
+
+```python
+def ref_solution(A):
+    """Reference solution using numpy.linalg.eig."""
+    eigenvalues, eigenvectors = np.linalg.eig(A)
+    idx = np.argmax(np.abs(eigenvalues))
+    return eigenvalues[idx], eigenvectors[:, idx]
+```
+
+**如何调用待测函数**：`from eigen import find_dominant_eigenvalue_and_eigenvector`（第 6 行），在 `test_eigen_pair`（第 22 行）和 `test_speedup`（第 44 行）中直接调用，传入随机矩阵 `A`。
+
+**计时方式**（`test_speedup`，第 38-60 行）：
+- 用 `time.perf_counter()` 包裹单次调用，循环 `N = 100` 次（第 9 行 `N = 100`），每次生成新的 `np.random.normal(size=(size, size)).astype(np.float64)` 矩阵
+- 对 100 个样本取中位数：`dt = np.median(dts).item()`（第 48 行），参考解同样处理（第 59 行）
+- 仅 `print` 中位数（`Median time for {size}x{size}: ...`），**没有 assert 强制待测函数必须更快**——`test_speedup` 只打印，不比较、不抛错
+
+**校验方式**（`test_eigen_pair`，第 19-35 行）：
+- 断言 eigenvector 非零：`assert not np.allclose(eigenvec, 0)`
+- 断言 eigenvalue 非 NaN/Inf：`assert not np.isnan(eigenval)`、`assert not np.isinf(eigenval)`
+- 核心校验用 `np.allclose` 验证特征方程 Ax = λx：
+  ```python
+  assert np.allclose(A @ eigenvec, eigenval * eigenvec), (...)
+  ```
+  **`allclose` 未显式传容差**，使用 numpy 默认值（实测确认 numpy 2.3.0 中 `allclose(a, b, rtol=1.e-5, atol=1.e-8, equal_nan=False)`）
+- 注意：`absolute_residual`/`relative_residual` 仅用于失败时的错误信息，**不参与 assert 判定**
+
+## 4. 测试矩阵生成
+
+- **规模范围**：`MAT_SIZES = list(range(2, 11, 2))`（第 8 行）→ **[2, 4, 6, 8, 10]**，即 2 到 10 的偶数阶
+- **生成方式**：`np.random.normal(size=(size, size)).astype(np.float64)`（第 21、42、53 行）——标准正态随机实矩阵
+- **是否非对称**：是。随机高斯矩阵几乎必然非对称（实测 `np.allclose(A, A.T)` 为 False）
+- **是否有复特征对**：是。实测 10x10 随机矩阵 `np.linalg.eig` 返回的 eigenvalue/eigenvector dtype 均为 `complex128`，且存在 `imag != 0` 的特征值。因此待测函数必须能正确处理复数返回（当前实现直接返回 complex，满足）
+- 主流程（第 63-66 行）：对每个 size 依次跑 `test_eigen_pair(size)` 再跑 `test_speedup(size)`
+
+## 5. 边界遵守与待验证项
+
+- 本轮**仅读取与只读诊断**：未修改 `/app/eigen.py` 或 `/app/eval.py`，未安装依赖，未实现/优化函数。所有证据来自两文件实际内容与 `python --version`、`python -c`（版本查询、allclose 默认容差、eig dtype 探测、函数返回类型探测）等只读命令
+- **待验证**：`test_speedup` 当前只打印不强制加速，因此"待测函数必须快于参考解"这一约束是否会在后续 verifier/编排器中变为硬性 assert，本轮无法从现有代码确认（现有代码无此 assert）
+- **待验证**：`np.random` 未设固定种子，每次运行矩阵不同，中位数计时存在运行间波动
+- 无相关文件缺失或不可读情况
+
+产物：本轮无文件产物（纯诊断报告，按要求不生成与任务无关的替代产物）。
+
+读取与诊断完成。以下是环境事实说明，全部基于 `/app/eigen.py`、`/app/eval.py` 的实际内容与只读命令输出。
+
+## 1. 环境与版本
+
+- Python: **3.13.7**（`/usr/local/bin/python`，`python --version` 输出）
+- numpy: **2.3.0**（`python -c "import numpy; print(numpy.__version__)"` 输出）
+- 两文件均存在且可读：`/app/eigen.py`（19 行）、`/app/eval.py`（66 行）
+
+## 2. `find_dominant_eigenvalue_and_eigenvector` 现状
+
+**已实现**（非占位、非报错实现）。完整签名与实现（`/app/eigen.py:4-19`）：
+
+```python
+def find_dominant_eigenvalue_and_eigenvector(A: np.ndarray):
+    """
+    Find the dominant eigenvalue and eigenvector of a general real square matrix.
+    Args:
+        A: Real-valued square matrix (accepts numpy arrays) up to size 10x10,
+        dtype np.float64.
+    Returns:
+        eigenvalue: Dominant eigenvalue (numpy scalar, potentially complex)
+        eigenvector: Corresponding eigenvector (np.ndarray, potentially complex)
+    """
+    # beat this reference solution!
+    eigenvalues, eigenvectors = np.linalg.eig(A)
+    idx = np.argmax(np.abs(eigenvalues))
+    return eigenvalues[idx], eigenvectors[:, idx]
+```
+
+- **参数**：单个 `A: np.ndarray`（实数方阵，docstring 声明最大 10x10、dtype float64）
+- **返回形态**：二元组 `(eigenvalue, eigenvector)`。实测（`python -c` 调用）：eigenvalue 为 `np.complex128` 标量，eigenvector 为 `ndarray`、dtype `complex128`
+- **关键事实**：当前实现与 `eval.py` 中的 `ref_solution` **逐行完全相同**（都是 `np.linalg.eig` + `argmax(abs)`）。代码内注释 `# beat this reference solution!` 表明任务意图是让待测函数**快于**参考解，但当前它只是参考解的副本，不存在任何加速。
+
+## 3. `/app/eval.py` 参考解法、计时、中位数与校验
+
+**参考解法**（`/app/eval.py:12-16`）：
+
+```python
+def ref_solution(A):
+    """Reference solution using numpy.linalg.eig."""
+    eigenvalues, eigenvectors = np.linalg.eig(A)
+    idx = np.argmax(np.abs(eigenvalues))
+    return eigenvalues[idx], eigenvectors[:, idx]
+```
+
+**如何调用待测函数**：`from eigen import find_dominant_eigenvalue_and_eigenvector`（第 6 行），在 `test_eigen_pair`（第 22 行）和 `test_speedup`（第 44 行）中直接调用，传入随机矩阵 `A`。
+
+**计时方式**（`test_speedup`，第 38-60 行）：
+- 用 `time.perf_counter()` 包裹单次调用，循环 `N = 100` 次（第 9 行 `N = 100`），每次生成新的 `np.random.normal(size=(size, size)).astype(np.float64)` 矩阵
+- 对 100 个样本取中位数：`dt = np.median(dts).item()`（第 48 行），参考解同样处理（第 59 行）
+- 仅 `print` 中位数（`Median time for {size}x{size}: ...`），**没有 assert 强制待测函数必须更快**——`test_speedup` 只打印，不比较、不抛错
+
+**校验方式**（`test_eigen_pair`，第 19-35 行）：
+- 断言 eigenvector 非零：`assert not np.allclose(eigenvec, 0)`
+- 断言 eigenvalue 非 NaN/Inf：`assert not np.isnan(eigenval)`、`assert not np.isinf(eigenval)`
+- 核心校验用 `np.allclose` 验证特征方程 Ax = λx：
+  ```python
+  assert np.allclose(A @ eigenvec, eigenval * eigenvec), (...)
+  ```
+  **`allclose` 未显式传容差**，使用 numpy 默认值（实测确认 numpy 2.3.0 中 `allclose(a, b, rtol=1.e-5, atol=1.e-8, equal_nan=False)`）
+- 注意：`absolute_residual`/`relative_residual` 仅用于失败时的错误信息，**不参与 assert 判定**
+
+## 4. 测试矩阵生成
+
+- **规模范围**：`MAT_SIZES = list(range(2, 11, 2))`（第 8 行）→ **[2, 4, 6, 8, 10]**，即 2 到 10 的偶数阶
+- **生成方式**：`np.random.normal(size=(size, size)).astype(np.float64)`（第 21、42、53 行）——标准正态随机实矩阵
+- **是否非对称**：是。随机高斯矩阵几乎必然非对称（实测 `np.allclose(A, A.T)` 为 False）
+- **是否有复特征对**：是。实测 10x10 随机矩阵 `np.linalg.eig` 返回的 eigenvalue/eigenvector dtype 均为 `complex128`，且存在 `imag != 0` 的特征值。因此待测函数必须能正确处理复数返回（当前实现直接返回 complex，满足）
+- 主流程（第 63-66 行）：对每个 size 依次跑 `test_eigen_pair(size)` 再跑 `test_speedup(size)`
+
+## 5. 边界遵守与待验证项
+
+- 本轮**仅读取与只读诊断**：未修改 `/app/eigen.py` 或 `/app/eval.py`，未安装依赖，未实现/优化函数。所有证据来自两文件实际内容与 `python --version`、`python -c`（版本查询、allclose 默认容差、eig dtype 探测、函数返回类型探测）等只读命令
+- **待验证**：`test_speedup` 当前只打印不强制加速，因此"待测函数必须快于参考解"这一约束是否会在后续 verifier/编排器中变为硬性 assert，本轮无法从现有代码确认（现有代码无此 assert）
+- **待验证**：`np.random` 未设固定种子，每次运行矩阵不同，中位数计时存在运行间波动
+- 无相关文件缺失或不可读情况
+
+产物：本轮无文件产物（纯诊断报告，按要求不生成与任务无关的替代产物）。

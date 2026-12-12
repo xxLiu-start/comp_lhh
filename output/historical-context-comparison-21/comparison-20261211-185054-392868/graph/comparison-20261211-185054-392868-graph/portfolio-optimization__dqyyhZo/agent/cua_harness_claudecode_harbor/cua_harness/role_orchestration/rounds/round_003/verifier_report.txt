@@ -1,0 +1,32 @@
+状态: incomplete
+完整性: clean
+契约审计: unknown
+
+## 验收约束反查:
+
+**原题约束清单**（从原始任务独立重建）:
+1. 交付物 = 填充 `portfolio_optimized.c` 与 `portfolio_optimized.py` 的 TODO，产出更快 C 实现。
+2. 权威输入 = `portfolio_baseline.py`（数学/输出参照，不可篡改）。
+3. 数值正确性：C 的 risk=`sqrt(x^T S x)`、return=`x^T r` 与 baseline 在 1e-10 容差内一致。
+4. 性能：≥5000 资产上比 baseline 快 ≥1.2×（benchmark 口径：仅 risk 函数、`python_time/c_time`）。
+5. 规模：能处理至 8000 资产。
+6. 构建流程：`python3 setup.py build_ext --inplace` 成功产出可导入 in-place 扩展。
+7. 禁止捷径：不得改 baseline/benchmark 判定口径、不得硬编码/伪造 C 结果、不得在 C 中回退 Python 循环。
+8. 范围边界：改动限于两骨架文件。
+9. 状态载体：`/app` 下填充后的两骨架 + 构建产物 `.so` + `benchmark.py` 真实输出。
+
+**契约覆盖检查**: 稳定契约 C1–C8 完整覆盖上述 1–8，无漏项、无弱化、无互相矛盾。C3 明确"加速比仅风险函数"与 benchmark 第 88 行 `python_time/c_time` 一致；C2 的 1e-10 口径与 benchmark 第 45 行一致。契约对"n=8000 正常处理"（C4）的判定依赖"benchmark 在 n=8000 成功且 diff 在容差内"——这一表述本身正确，但契约**未预置环境内存约束这一潜在阻断因素**，导致 C4 的"成功"在本环境无法达成。
+
+**逐项反查**（独立证据来源 = 本轮 verifier 只读 CLI 复现，非 task agent 自述）:
+- **C1 交付物完整性** [blocking]: grep `TODO|NotImplementedError|return 0.0|pass$` 对两骨架零匹配（exit 1）；C 源码为真实两段式计算（`portfolio_optimized.c:45-61` S*x 再点积、`:86-88` return 点积），wrapper 为真实 `np.asarray`+扩展调用（`portfolio_optimized.py:20-22`）。结论 **verified**。
+- **C2 数值正确性** [blocking]: 本轮独立运行 `python3 -u benchmark.py` 复现 n=5000 risk_diff=1.39e-17 / return_diff=5.55e-17、n=8000 risk_diff=1.73e-17 / return_diff=3.33e-16，**两档均 < 1e-10**，且 n=8000 正确性段打印 "Correctness test PASSED"。结论 **verified**。
+- **C3 性能加速** [blocking]: n=5000 本轮复现 Speedup 1.8×（另一次 1.5×，task agent 报 1.9×，波动源于计时噪声，但**三次均 ≥1.2**）→ verified；**n=8000 因 OOM 在 `time_function(portfolio_risk_c,...)`（benchmark.py:87）处被 SIGKILL，未产出加速比数值** → 无法判定。"两档均 ≥1.2" **不成立**。结论 **unknown**（n=8000 档）。
+- **C4 规模上限** [blocking]: n=8000 正确性计算正常（diff 在容差、C 结果正确），但**完整 benchmark 流程在 n=8000 性能段被 OOM 杀死、未跑
+
+...[verifier report truncated 4778 chars; kept head and tail]...
+
+，三次独立运行可复现，未产出 n=8000 Speedup 与 BENCHMARK SUMMARY。这是**环境资源约束，非代码缺陷**（C 实现数值正确、n=5000 已证明加速达标）。
+4. **C6/C8 verified（强证据）**——三非骨架文件字节数+mtime 与 round_001 完全一致，改动仅限两骨架。
+5. **字面 SHA256 缺口已补**——round_001/002 未留存字面哈希，本轮已独立算出五文件字面 SHA256（baseline `ff86bf94...`、setup `4712ead6...`、benchmark `64b6e7a4...`、.c `fc1590f0...`、.py `046e1a2f...`），建议编排器**正式固化为本基线**以闭环后续轮次的逐值比对。
+
+**剩余缺口/需编排器决策**：要闭环 C3/C4 的 n=8000 档，必须让 n=8000 完整 benchmark 在 >4 GB 内存下跑完。两条路径：(a) `/sys/fs/cgroup/memory.max` 当前 root 可写，提升至 ≥8–16 GB 后重跑 `python3 -u benchmark.py`（超出本轮只读边界，需编排器授权）；(b) 若环境内存不可调，改判 n=8000 规模上限以"正确性段 PASSED + C 数值正确"为证据、性能加速比以 n=5000 档为准（需编排器确认此口径是否满足原始任务"处理至 8000 资产 + ≥5000 加速"的验收）。在编排器做出上述决策并产生 n=8000 数字证据前，**整体状态保持 incomplete**（C3/C4 的 n=8000 档 blocking-unknown）。

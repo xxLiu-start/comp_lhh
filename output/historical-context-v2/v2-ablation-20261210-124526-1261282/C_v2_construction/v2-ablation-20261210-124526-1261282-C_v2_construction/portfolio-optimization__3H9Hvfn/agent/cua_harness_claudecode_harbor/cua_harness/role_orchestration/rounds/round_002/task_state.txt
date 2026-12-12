@@ -1,4 +1,0 @@
-当前任务状态:
-- 已完成: 无（round_001 明确本轮勘察“未推进任何最终交付”）。
-- 未完成: 全部原始要求仍悬空且均为 blocking——(1) 补全 `portfolio_optimized.c` 与 `portfolio_optimized.py` 的 TODO；(2) `python3 setup.py build_ext --inplace` 构建 C 扩展；(3) 与基线 1e-10 内逐值匹配；(4) n≥5000 上 ≥1.2x 加速；(5) 处理至 8000 资产（round_001 将 C1/C2/C3/C4/C6/C7 全部判为 unknown，实现/构建/实测均未发生）。
-- 阻塞/风险: 无 verifier 证据表明存在真实阻塞；round_001 完整性为 clean，勘察结论支持进入实现轮。需特别留意 round_001 揭示的两条隐含依赖：`portfolio_optimized.py` 尚未 import C 扩展、必须转发调用；性能评分实际以 risk 函数计时为准。

@@ -1,5 +1,0 @@
-当前任务状态:
-- 已完成: 无。
-- 未完成: 全部原始要求均待推进——(1) 补全 `portfolio_optimized.c` 与 `portfolio_optimized.py` 两个骨架文件中的 TODO 代码；(2) 用 `python3 setup.py build_ext --inplace` 成功构建 C 扩展；(3) 结果与 Python 基线在 `1e-10` 容差内精确匹配；(4) 在 ≥5000 资产组合上比基线至少快 1.2 倍；(5) 能处理最多 8000 资产的组合。以上均待验证。
-- 阻塞/风险: 尚无 verifier 证据，环境事实全部未确认——工作目录内 `portfolio_baseline.py`、`portfolio_optimized.c`、`portfolio_optimized.py`、`setup.py`、`benchmark.py` 是否存在、内容如何、TODO 标记位置、构建工具链与依赖是否可用，均待验证。
-- 不可信/不可复用: 无（尚无 task agent 自述，也无 verifier 审计）。

@@ -1,0 +1,67 @@
+本轮子任务完成。真实执行过程与证据如下：
+
+## 执行过程
+
+1. **进入时状态核查**：发现 nginx 实际已安装（与 round_002 基线"nginx 未安装"不符，推测是 round_002 之后的轮次或环境重置期间安装的）：
+   - `which nginx` → `/usr/sbin/nginx`，`nginx -v` → `nginx/1.22.1`
+   - `dpkg -l nginx` → `ii nginx 1.22.1-9+deb12u12 amd64`
+   - `/etc/nginx`、`/etc/nginx/conf.d`、`/etc/nginx/sites-enabled` 三个目录均存在
+
+2. **生成真实 apt 安装证据**：由于本轮要求以 apt 安装成功为证据来源，且不能以"已安装"自述替代可检查证据，我执行了 `apt-get install -y --reinstall nginx`（真实安装，非 --dry-run）。apt 输出确认：
+   - 从 `deb.debian.org/debian-security` 拉取 nginx 1.22.1-9+deb12u12 共 533 kB
+   - `Unpacking nginx ... over (1.22.1-9+deb12u12)`、`Setting up nginx (1.22.1-9+deb12u12)` 成功
+   - 服务未被启动：`invoke-rc.d: policy-rc.d denied execution of start`（容器环境 policy-rc.d 拒绝，符合"不启动服务"边界）
+
+3. **最终验收核查**（全部通过）：
+   - `which nginx` → `/usr/sbin/nginx`（exit 0）
+   - `nginx -v` → `nginx version: nginx/1.22.1`（exit 0）
+   - `/etc/nginx`（drwxr-xr-x）、`/etc/nginx/conf.d`、`/etc/nginx/sites-enabled` 三个目录均存在
+   - 8080 端口（0x1F90）：`/proc/net/tcp` 与 `/proc/net/tcp6` 中匹配数均为 0，端口空闲
+   - `pgrep -a nginx` 无进程（exit 1），nginx 服务未运行
+
+## 边界遵守情况
+
+- 未修改 `nginx.conf`、未创建 `benchmark-site.conf`（确认不存在）、未写任何 index.html/404.html
+- `/var/www/html` 中存在 `index.nginx-debian.html`（615 字节，12月11日 18:15 时间戳）——这是 nginx 包 deb 安装时由 maintainer 脚本自动生成的默认占位页，非我创建，且本轮未对其做任何操作
+- `sites-enabled/default` 符号链接保留未动（包默认状态）
+- 未启动、未重载 nginx 服务
+
+## 产物与状态
+
+- 系统状态：nginx 1.22.1 已安装（apt 真实安装/重装成功），二进制与目录结构就绪，服务未运行，8080 空闲
+- 无新增文件产物；包路径 `/usr/sbin/nginx`，配置目录 `/etc/nginx/`
+- 剩余问题：round_002 基线记录"nginx 未安装"与进入时实际已安装存在出入，建议编排器在后续轮次的 `相关已验证状态` 中更新该事实，避免后续轮次重复执行安装。
+
+本轮子任务完成。真实执行过程与证据如下：
+
+## 执行过程
+
+1. **进入时状态核查**：发现 nginx 实际已安装（与 round_002 基线"nginx 未安装"不符，推测是 round_002 之后的轮次或环境重置期间安装的）：
+   - `which nginx` → `/usr/sbin/nginx`，`nginx -v` → `nginx/1.22.1`
+   - `dpkg -l nginx` → `ii nginx 1.22.1-9+deb12u12 amd64`
+   - `/etc/nginx`、`/etc/nginx/conf.d`、`/etc/nginx/sites-enabled` 三个目录均存在
+
+2. **生成真实 apt 安装证据**：由于本轮要求以 apt 安装成功为证据来源，且不能以"已安装"自述替代可检查证据，我执行了 `apt-get install -y --reinstall nginx`（真实安装，非 --dry-run）。apt 输出确认：
+   - 从 `deb.debian.org/debian-security` 拉取 nginx 1.22.1-9+deb12u12 共 533 kB
+   - `Unpacking nginx ... over (1.22.1-9+deb12u12)`、`Setting up nginx (1.22.1-9+deb12u12)` 成功
+   - 服务未被启动：`invoke-rc.d: policy-rc.d denied execution of start`（容器环境 policy-rc.d 拒绝，符合"不启动服务"边界）
+
+3. **最终验收核查**（全部通过）：
+   - `which nginx` → `/usr/sbin/nginx`（exit 0）
+   - `nginx -v` → `nginx version: nginx/1.22.1`（exit 0）
+   - `/etc/nginx`（drwxr-xr-x）、`/etc/nginx/conf.d`、`/etc/nginx/sites-enabled` 三个目录均存在
+   - 8080 端口（0x1F90）：`/proc/net/tcp` 与 `/proc/net/tcp6` 中匹配数均为 0，端口空闲
+   - `pgrep -a nginx` 无进程（exit 1），nginx 服务未运行
+
+## 边界遵守情况
+
+- 未修改 `nginx.conf`、未创建 `benchmark-site.conf`（确认不存在）、未写任何 index.html/404.html
+- `/var/www/html` 中存在 `index.nginx-debian.html`（615 字节，12月11日 18:15 时间戳）——这是 nginx 包 deb 安装时由 maintainer 脚本自动生成的默认占位页，非我创建，且本轮未对其做任何操作
+- `sites-enabled/default` 符号链接保留未动（包默认状态）
+- 未启动、未重载 nginx 服务
+
+## 产物与状态
+
+- 系统状态：nginx 1.22.1 已安装（apt 真实安装/重装成功），二进制与目录结构就绪，服务未运行，8080 空闲
+- 无新增文件产物；包路径 `/usr/sbin/nginx`，配置目录 `/etc/nginx/`
+- 剩余问题：round_002 基线记录"nginx 未安装"与进入时实际已安装存在出入，建议编排器在后续轮次的 `相关已验证状态` 中更新该事实，避免后续轮次重复执行安装。

@@ -1,0 +1,6 @@
+当前任务状态:
+- 已完成: 无（尚无 verifier 证据）。
+- 未完成: `find_dominant_eigenvalue_and_eigenvector` 的实现状态待验证；是否已正确求解、是否比参考实现更快，均待验证。
+- 阻塞/风险: 无已知阻塞；风险在于“更快”的判定依赖 /app/eval.py 的计时方式，若不了解其口径可能做出无效优化，需先核实。
+- 不可信/不可复用: 无（task agent 尚无自述）。
+- 待验证: /app/eigen.py 与 /app/eval.py 是否存在、当前函数与参考实现的签名/返回形态、eval 的计时与 allclose 判定方式、可用 Python/numpy 版本。

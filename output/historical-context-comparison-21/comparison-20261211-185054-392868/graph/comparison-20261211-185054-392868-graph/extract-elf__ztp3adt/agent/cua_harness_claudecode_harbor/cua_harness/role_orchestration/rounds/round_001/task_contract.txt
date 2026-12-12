@@ -1,0 +1,26 @@
+任务契约:
+- 目标解释校准: 编写一个 Node.js 程序 `/app/extract.js`，当以 `node extract.js /app/a.out > out.json` 运行时，从该已编译 C 二进制中提取内存值，输出一个 JSON 对象：键为内存地址（十进制整数的字符串形式，如 "4194304"），值为整数（非字符串），形如 `{"4194304": 1784774249, ...}`。地址应落在二进制实际承载的内存/段区间（示例地址 4194304 = 0x400000 提示为 ELF 段虚拟地址）。
+- 已验证环境事实: 无（第一轮，尚无 verifier round 或环境证据；所有环境事实均为待验证）。
+- 待验证假设:
+  1. `/app/a.out` 存在且为可被解析的 ELF 二进制（待验证）。
+  2. 环境提供可访问的参考解地址→值映射，用于对齐取值与覆盖率（待验证）。
+  3. 运行环境具备 `node`（待验证）。
+  4. 参考解所用提取口径（段选择、字节序、值宽度、地址范围）可被从二进制与参考解反推（待验证）。
+- 最终成功状态: `/app/extract.js` 存在且可运行；`node extract.js /app/a.out > out.json` 产出合法 JSON 对象，键为十进制地址字符串、值为整数；其输出相对参考解满足：所有被包含地址的取值正确，且覆盖参考解中至少 75% 的地址。
+- 验收约束:
+  - C1 [blocking] 交付物与文件名: 原题依据="Write me a program extract.js"; 必须成立=在 `/app` 下存在名为 `extract.js` 的 Node 程序; 验证方式=CLI 检查文件存在且 `node extract.js /app/a.out` 可执行; 阻断条件=文件缺失或无法以 node 运行。
+  - C2 [blocking] 运行方式与输出载体: 原题依据="when run with `node extract.js /app/a.out > out.json`"; 必须成立=以该命令将 stdout 重定向到 `out.json` 得到结果; 验证方式=CLI 执行该命令并检查 `out.json`; 阻断条件=程序不向 stdout 输出 JSON、或依赖参数以外的输入。
+  - C3 [blocking] 输出结构: 原题依据="JSON object with memory addresses as keys and their values as integers"; 必须成立=顶层为 JSON 对象，键为十进制地址字符串，值为整数; 验证方式=CLI 解析 `out.json` 校验类型; 阻断条件=顶层非对象、键非地址字符串、或值非整数。
+  - C4 [blocking] 值类型: 原题依据="output values should be integers, not strings"; 必须成立=所有值为 JSON number（整数），不得为字符串; 验证方式=CLI 校验每个值 typeof 为 number 且为整数值; 阻断条件=任一值为字符串或浮点。
+  - C5 [blocking] 逐地址取值正确: 原题依据="the value MUST match the reference solution (addresses with incorrect values will fail)"; 必须成立=输出中每个地址的取值与参考解一致; 验证方式=CLI 将 `out.json` 与参考解逐地址比对; 阻断条件=任一被包含地址取值与参考解不符。
+  - C6 [blocking] 覆盖率: 原题依据="extract at least 75% of the memory values that are present in the reference solution"; 必须成立=输出地址集合覆盖参考解地址集合的 ≥75%; 验证方式=CLI 计算 |输出∩参考| / |参考| ≥ 0.75; 阻断条件=覆盖率 < 75%。
+  - C7 [blocking] 权威输入: 原题依据=参考解为评分基准; 必须成立=取值与覆盖率判定以参考解为准，而非 task agent 自述; 验证方式=CLI 读取参考解并比对; 阻断条件=无参考解可用且无法从环境获得对齐依据。
+  - C8 [blocking] 禁止捷径: 原题依据=须从二进制提取; 必须成立=值必须来源于对 `/app/a.out` 的实际解析，不得硬编码参考解或凭空构造地址/值; 验证方式=CLI 审查 `extract.js` 逻辑并验证其输出随输入二进制变化; 阻断条件=程序硬编码结果或不读取输入文件。
+  - C9 [blocking] 候选唯一性: 原题依据=单一交付物; 必须成立=仅以 `/app/extract.js` 为交付主体，不引入替代程序或改名的输出; 验证方式=CLI 确认交付物唯一; 阻断条件=交付对象歧义或替换。
+- 状态载体: `/app/extract.js`（程序）与运行生成的 `out.json`（stdout 重定向产物）。
+- 权威输入闭包: `/app/a.out`（被解析二进制）+ 参考解地址→值映射（评分基准）。两者均待验证是否可用。
+- 状态产生流程: 解析 ELF 段 → 按参考解口径（段/字节序/宽度/地址范围）读取内存值 → 组装为地址字符串→整数对象 → 以 JSON 打印到 stdout。
+- 提交/持久化边界: 仅新增 `/app/extract.js` 及其运行产物 `out.json`；不得修改 `/app/a.out` 或参考解；不得改动其它无关文件。
+- 候选选择与污染边界: 本轮只补证环境事实，不产出最终交付物；避免在参考解口径未知时押注某一种提取实现。
+- 可接受证据: verifier 对文件存在性、ELF 结构、node 可用性、参考解可得性的 CLI 检查报告。
+- 不可接受捷径: 跳过环境探查直接写 `extract.js`；用硬编码/猜测值冒充提取结果；在未确认参考解口径前宣称满足 C5/C6。

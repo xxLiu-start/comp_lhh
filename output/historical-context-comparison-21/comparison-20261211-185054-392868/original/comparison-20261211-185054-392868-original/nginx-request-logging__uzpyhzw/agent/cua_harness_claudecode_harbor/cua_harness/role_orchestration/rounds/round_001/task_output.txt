@@ -1,0 +1,71 @@
+探测完成。以下是本轮只读环境基线报告（未安装、未修改任何文件）。
+
+## 环境基线探测报告
+
+**系统**: Debian GNU/Linux 12 (bookworm)，当前用户为 root (uid 0)
+
+### 1. nginx 安装状态
+- **未安装**。`which nginx` 无结果，`nginx -v` 报 `command not found`，`/usr/sbin/nginx` 与 `/usr/bin/nginx` 均不存在。
+- `dpkg -l | grep nginx` 无匹配（退出码 1）。
+- apt 源中可用候选版本：**nginx 1.22.1-9+deb12u2**（bookworm/main），后续 `apt-get install nginx` 可直接使用。
+
+### 2. 包管理器
+- **apt**（`/usr/bin/apt`）与 **apt-get**（`/usr/bin/apt-get`）可用；dnf/yum/zypper/pacman/apk 均不存在。
+
+### 3. /etc/nginx/nginx.conf
+- **不存在**——`/etc/nginx/` 目录本身不存在。因此无 http 段、无 log_format、无 limit_req_zone、无 include conf.d / sites-enabled 可言。这些结构将在安装 nginx 后由 Debian 默认包提供（默认主配置会 include `/etc/nginx/conf.d/*.conf` 与 `/etc/nginx/sites-enabled/*`，并自带 `main` log_format 与 `proxy` log_format，但**默认不含 limit_req_zone**，需后续配置时新增）。
+
+### 4. /etc/nginx/conf.d 与 /etc/nginx/sites-enabled
+- 两个目录均**不存在**（随 /etc/nginx 一起缺失）。
+
+### 5. 8080 端口占用
+- **未被占用**。`ss`/`netstat`/`lsof` 在该环境中均不可用，改用 `/proc/net/tcp` 与 `/proc/net/tcp6` 验证：
+  - 直接 grep `:1F90`（8080 的十六进制）无任何匹配；
+  - 全部 LISTEN 状态端口仅 38091 和 43307，无 8080。
+- 8080 可安全用于后续 nginx 监听。
+
+### 6. 目录存在性
+- `/var/www/html`：**不存在**（连父目录 `/var/www` 也不存在）。
+- `/var/log/nginx`：**不存在**（父目录 `/var/log` 存在，root 所有）。
+- 两者预计由 nginx 包安装时自动创建。
+
+### 结论（可直接作为后续依据）
+- 环境为干净的 Debian 12 + apt，nginx 完全未安装，无任何残留配置或端口冲突。
+- 后续步骤可放心执行：`apt-get install nginx`（得到 1.22.1-9+deb12u2）→ 在 `/etc/nginx/conf.d/` 或 `sites-enabled` 下新增站点配置（含 log_format / limit_req_zone / listen 8080）→ 创建 `/var/www/html` 内容。
+- 本轮未写入任何文件，无产物路径；剩余问题无，等待编排器下发下一子任务。
+
+探测完成。以下是本轮只读环境基线报告（未安装、未修改任何文件）。
+
+## 环境基线探测报告
+
+**系统**: Debian GNU/Linux 12 (bookworm)，当前用户为 root (uid 0)
+
+### 1. nginx 安装状态
+- **未安装**。`which nginx` 无结果，`nginx -v` 报 `command not found`，`/usr/sbin/nginx` 与 `/usr/bin/nginx` 均不存在。
+- `dpkg -l | grep nginx` 无匹配（退出码 1）。
+- apt 源中可用候选版本：**nginx 1.22.1-9+deb12u2**（bookworm/main），后续 `apt-get install nginx` 可直接使用。
+
+### 2. 包管理器
+- **apt**（`/usr/bin/apt`）与 **apt-get**（`/usr/bin/apt-get`）可用；dnf/yum/zypper/pacman/apk 均不存在。
+
+### 3. /etc/nginx/nginx.conf
+- **不存在**——`/etc/nginx/` 目录本身不存在。因此无 http 段、无 log_format、无 limit_req_zone、无 include conf.d / sites-enabled 可言。这些结构将在安装 nginx 后由 Debian 默认包提供（默认主配置会 include `/etc/nginx/conf.d/*.conf` 与 `/etc/nginx/sites-enabled/*`，并自带 `main` log_format 与 `proxy` log_format，但**默认不含 limit_req_zone**，需后续配置时新增）。
+
+### 4. /etc/nginx/conf.d 与 /etc/nginx/sites-enabled
+- 两个目录均**不存在**（随 /etc/nginx 一起缺失）。
+
+### 5. 8080 端口占用
+- **未被占用**。`ss`/`netstat`/`lsof` 在该环境中均不可用，改用 `/proc/net/tcp` 与 `/proc/net/tcp6` 验证：
+  - 直接 grep `:1F90`（8080 的十六进制）无任何匹配；
+  - 全部 LISTEN 状态端口仅 38091 和 43307，无 8080。
+- 8080 可安全用于后续 nginx 监听。
+
+### 6. 目录存在性
+- `/var/www/html`：**不存在**（连父目录 `/var/www` 也不存在）。
+- `/var/log/nginx`：**不存在**（父目录 `/var/log` 存在，root 所有）。
+- 两者预计由 nginx 包安装时自动创建。
+
+### 结论（可直接作为后续依据）
+- 环境为干净的 Debian 12 + apt，nginx 完全未安装，无任何残留配置或端口冲突。
+- 后续步骤可放心执行：`apt-get install nginx`（得到 1.22.1-9+deb12u2）→ 在 `/etc/nginx/conf.d/` 或 `sites-enabled` 下新增站点配置（含 log_format / limit_req_zone / listen 8080）→ 创建 `/var/www/html` 内容。
+- 本轮未写入任何文件，无产物路径；剩余问题无，等待编排器下发下一子任务。

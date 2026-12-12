@@ -1,0 +1,5 @@
+当前任务状态:
+- 已完成: 无（尚无 verifier 审计证据）。
+- 未完成: 交付物 /app/extract.js 尚未创建；`node extract.js /app/a.out > out.json` 的 JSON 提取行为未验证（待验证）。
+- 阻塞/风险: 无已知阻塞；但 /app/a.out 是否存在、是否 ELF、其内存布局与可提取数值范围，以及“参考解”覆盖的地址/数值集合均未知（待验证）。
+- 不可信/不可复用: 无（round_001 仅为 harness 格式反馈，非 verifier 审计，不构成任何完成事实）。

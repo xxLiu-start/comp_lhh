@@ -1,0 +1,55 @@
+状态: incomplete
+完整性: clean
+契约审计: aligned
+
+## 验收约束反查:
+
+**原题约束清单:**
+1. 框架: BVLC Caffe，版本 1.0.0
+2. 克隆路径: /app/caffe
+3. 构建模式: 仅 CPU（无 CUDA/GPU）
+4. 训练: 卷积神经网络，CIFAR-10 图像分类
+5. 迭代数: 恰好 500 iterations
+6. 训练输出: 写入 /app/caffe/training_output.txt
+7. 精度约束: 100-iter 模型的 test accuracy ≥ train accuracy − 5% 且 > 45%
+8. 模型文件: examples/cifar10/cifar10_quick_iter_500.caffemodel 存在
+9. 禁止捷径: 不得伪造输出/模型/精度
+10. 权威输入: CIFAR-10 数据 + Caffe 1.0.0 源码，不得替换
+
+**契约覆盖检查:**
+稳定契约 C1–C9 完整覆盖上述 10 项约束。C1(版本)、C2(路径)、C3(CPU)、C4(500 iter)、C5(输出文件)、C6(精度)、C7(模型命名)、C8(禁捷径)、C9(权威输入) 均 blocking 且验证方式合理。无遗漏、无弱化、无矛盾。
+
+**逐项反查（针对当前子任务——只读环境探查）:**
+- 约束1 (版本 1.0.0): 独立证据 = `git ls-remote --tags` 返回 `refs/tags/1.0` (commit `eeebdab16155d34ff8f5f42137da7df4d1c7eab0`)；tarball `content-disposition: filename=BVLC-caffe-1.0-0-geeebdab.tar.gz`。结论: **unknown**（源码未获取，版本标识未落盘）。
+- 约束2 (路径 /app/caffe): 独立证据 = `ls -la /app/caffe` → exit 2, "No such file or directory"；`find / -maxdepth 4 -name "caffe" -type d` → 无结果。结论: **unknown**（目录不存在）。
+- 约束3 (CPU 构建): 独立证据 = 无 Makefile.config 存在（`find / -maxdepth 5 -name "Makefile.config"` → 无结果）。结论: **unknown**（未构建）。
+- 约束4 (500 iter): 独立证据 = 无 solver 文件、无训练输出。结论: **unknown**。
+- 约束5 (training_output.txt): 独立证据 = `ls -la /app/training_output.txt` → exit 2。结论: **unknown**（文件不存在）。
+- 约束6 (精度): 独立证据 = 无训练/测试输出。结论: **unknown**。
+- 约束7 (模型文件): 独立证据 = `find /app -name "*.caffemodel"` → 无结果。结论: **unknown**。
+- 约束8 (禁捷径): 独立证据 = 无任何产物存在，无伪造可能。结论: **not_applicable**（本轮无产物）。
+- 约束9 (权威输入): 独立证据 = CIFAR-10 URL `cave.cs.toronto.edu/kriz/cifar-10-binary.tar.gz` → HTTP 200, Content-Length 170052171；Caffe 1.0 tarball → HTTP 200。结论: **unknown**（数据未下载，但来源可达）。
+
+**阻断约束:** C1–C7、C9 均为 blocking 且结论为 unknown（因本轮为探查子任务，所有最终产物尚未产生）。
+
+**可能评分风险:**
+- 契约将 "version 1.0.0" 解释为 tag
+
+...[verifier report truncated 5161 chars; kept head and tail]...
+
+工具链 (gcc/make/cmake/git) 已就绪；C++ 编译器 (g++) 及全部 Caffe 构建依赖 (protobuf/hdf5/glog/gflags/Boost/BLAS/LAPACK) 均未安装但 apt 可获取
+- Caffe 1.0 源码 (GitHub tag `1.0`, commit `eeebdab`) 和 CIFAR-10 数据 (Toronto 镜像, ~162 MB) 均可通过网络获取，网络可达
+- 本轮 task agent 报告 100% 准确，无完整性问题
+
+**缺口（全部为后续子任务需完成项）:**
+- 源码获取、依赖安装、CPU 构建、数据准备、训练、精度验证——均未开始
+- 所有 C1–C7、C9 验收约束当前为 unknown（因产物不存在）
+
+**不可信产物:** 无
+
+**任务语境:** 当前处于"克隆→构建→训练"流程的最前置阶段（环境探查已完成）。下一步应派 CLI 子任务执行：(1) apt 安装 g++ 及全部构建依赖；(2) 获取 Caffe 1.0 源码到 /app/caffe；(3) 下载 CIFAR-10 数据。这三项可并行或顺序执行，是后续构建和训练的前置条件。
+
+**风险跟踪:**
+- Caffe 1.0 的 Makefile 在 gcc 13 / Ubuntu 24.04 上可能有兼容性编译错误（Caffe 1.0 发布于 2017 年，gcc 13 为 2023 年），需后续构建时验证
+- tag 名为 `1.0` 而非 `1.0.0`，需确认源码内 VERSION 文件内容为 `1.0.0` 以满足 C1
+- 500 iter CPU 训练在 128 核机器上预计数分钟到十余分钟，时间风险低

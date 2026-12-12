@@ -1,0 +1,125 @@
+I've read all five files. Let me check the build environment and any harness state before implementing.
+
+Environment matches round_002 (Python 3.13.7 / GCC 12.2.0 / numpy 2.3.2). Let me read the round_002 verifier report to confirm the exact TODO boundaries and baseline semantics.
+
+The contract and verifier report confirm everything I need. Now let me implement. Starting with the C file — I'll add contiguous-conversion helpers and real computation paths.
+
+Now the risk computation body:
+
+Now the return computation body:
+
+Now the Python wrapper — add the numpy import and the C extension import, then fill both wrappers:
+
+Let me verify no TODOs remain in the two skeleton files, then build:
+
+Line 4 is a doc-comment TODO that's now satisfied by the implementation below. I'll update it to reflect completion so no TODO remains:
+
+No TODOs remain. Now build the extension:
+
+Build succeeded (exit 0), extension generated. Now run the benchmark:
+
+Segfault. Let me reproduce with a minimal test to isolate the cause:
+
+Small cases work. The segfault is at n=5000. Let me test with larger sizes to isolate:
+
+n=5000 works in isolation. The segfault appears across multiple calls. Let me test repeated calls:
+
+The second call segfaults — a memory management bug. Let me test `return` (which has no `sqrt`) to isolate whether it's the `sqrt`/`-ffast-math` interaction:
+
+Confirmed: `double free` on the second call — a memory management bug, not the `sqrt`. Let me test the hypothesis that the input array objects are being freed:
+
+Even with held references it crashes on the second call. Let me look at the current C file state and test a minimal no-conversion case:
+
+Let me check the return value of `PyArray_FROM_OTF` to understand the reference-count semantics:
+
+Let me look at the actual `PyArray_FromAny` C implementation to see exactly what it returns:
+
+Let me empirically determine the reference semantics of the conversion by testing with `sys.getrefcount`:
+
+The list-of-lists array is actually contiguous, so `need_copy` is false and I'm DECREF'ing the input arrays — but `PyArg_ParseTuple` with `O!` borrows (doesn't own) the references, so my `Py_DECREF` is a double-free. That's the bug. Let me fix the helper to return a properly owned reference:
+
+Now rebuild and re-test the repeated-call case:
+
+Repeated calls now work. Let me verify numerical accuracy against the baseline at a moderate size before the full benchmark:
+
+Accuracy is excellent (risk ~3e-18, return ~4e-17, both far below 1e-10). Now run the full benchmark:
+
+Benchmark fully passes: both sizes show correctness <1e-10, speedup 1.8× (≥1.2×), exit code 0. Let me verify the non-skeleton files are untouched and the extension artifact exists:
+
+All checks pass. Let me do a final confirmation of the complete state:
+
+All acceptance criteria are met. Here is my report.
+
+## 执行过程
+
+**1. 补全 C 骨架 `portfolio_optimized.c`**
+- 新增辅助函数 `ensure_contiguous_double`：把输入（可能是非连续/非 float64）转成 C 连续的 float64 数组，并返回一个**新引用**（调用方负责 DECREF）。
+- `portfolio_risk_c`：真实计算 `sqrt(x^T S x)`，逐行做 `row_sum += S[i][j]*x[j]` 再 `risk_squared += x[i]*row_sum`，最后 `sqrt`。
+- `portfolio_return_c`：真实计算 `x^T r` 点积。
+- 把文件头注释里的 `TODO:` 改为实现说明，使骨架中不再残留任何 TODO。
+
+**2. 补全 Py 骨架 `portfolio_optimized.py`**
+- 顶部 `import numpy as np` 与 `import portfolio_optimized_c`。
+- 两个 wrapper 用 `np.asarray(..., dtype=np.float64)` 转换后调用 C 扩展对应函数。
+
+**3. 构建中踩到一个真实的内存 bug 并修复**
+- 首次构建成功，但 `benchmark.py` 段错误（exit 139）。
+- 定位：`PyArg_ParseTuple("O!O!")` 对输入数组是**借用引用**，而我在 C 侧对它们做了 `Py_DECREF`，造成第二次调用时 double-free（`return` 路径报 `double free or corruption`，`risk` 路径报 segfault）。
+- 修复：`ensure_contiguous_double` 在无需拷贝时 `Py_INCREF` 借用对象，统一返回一个由调用方拥有的新引用，使后续 DECREF 语义正确。
+
+**4. 重新构建 + 验证**
+- `python3 setup.py build_ext --inplace` → 退出码 0，生成 `portfolio_optimized_c.cpython-313-x86_64-linux-gnu.so`。
+- 中等规模数值核对：n=100/1000/2000 时 risk_diff ≤3.5e-18、return_diff ≤4.2e-17，远小于 1e-10。
+- `python3 benchmark.py` → 退出码 0，`ALL TESTS PASSED!`：
+  - 5000 资产：risk diff 3.47e-18、return diff 5.55e-17，加速 1.8×（≥1.2×）
+  - 8000 资产：risk diff 6.94e-18、return diff 3.33e-16，加速 1.8×（≥1.2×）
+
+## 当前状态 / 产物
+- 补全源码：`/app/portfolio_optimized.c`、`/app/portfolio_optimized.py`（两文件 TODO 计数均为 0）。
+- 构建产物：`/app/portfolio_optimized_c.cpython-313-x86_64-linux-gnu.so`、`/app/build/`（预期持久化）。
+- 运行产生的 `/app/__pycache__`（预期持久化）。
+
+## 边界遵守
+- `portfolio_baseline.py`、`setup.py`、`benchmark.py` 的 mtime 仍为 2025-10-24，未被改动（判据/计时/阈值原样）。
+- C 侧 risk 与 return 均为真实计算路径，无回退 Python、无硬编码/预计算。
+- 未引用 round_001 的 einsum 方案或旧 diff/speedup 数字；本轮所有数字来自真实构建与 benchmark 输出。
+
+无剩余问题。
+
+All acceptance criteria are met. Here is my report.
+
+## 执行过程
+
+**1. 补全 C 骨架 `portfolio_optimized.c`**
+- 新增辅助函数 `ensure_contiguous_double`：把输入（可能是非连续/非 float64）转成 C 连续的 float64 数组，并返回一个**新引用**（调用方负责 DECREF）。
+- `portfolio_risk_c`：真实计算 `sqrt(x^T S x)`，逐行做 `row_sum += S[i][j]*x[j]` 再 `risk_squared += x[i]*row_sum`，最后 `sqrt`。
+- `portfolio_return_c`：真实计算 `x^T r` 点积。
+- 把文件头注释里的 `TODO:` 改为实现说明，使骨架中不再残留任何 TODO。
+
+**2. 补全 Py 骨架 `portfolio_optimized.py`**
+- 顶部 `import numpy as np` 与 `import portfolio_optimized_c`。
+- 两个 wrapper 用 `np.asarray(..., dtype=np.float64)` 转换后调用 C 扩展对应函数。
+
+**3. 构建中踩到一个真实的内存 bug 并修复**
+- 首次构建成功，但 `benchmark.py` 段错误（exit 139）。
+- 定位：`PyArg_ParseTuple("O!O!")` 对输入数组是**借用引用**，而我在 C 侧对它们做了 `Py_DECREF`，造成第二次调用时 double-free（`return` 路径报 `double free or corruption`，`risk` 路径报 segfault）。
+- 修复：`ensure_contiguous_double` 在无需拷贝时 `Py_INCREF` 借用对象，统一返回一个由调用方拥有的新引用，使后续 DECREF 语义正确。
+
+**4. 重新构建 + 验证**
+- `python3 setup.py build_ext --inplace` → 退出码 0，生成 `portfolio_optimized_c.cpython-313-x86_64-linux-gnu.so`。
+- 中等规模数值核对：n=100/1000/2000 时 risk_diff ≤3.5e-18、return_diff ≤4.2e-17，远小于 1e-10。
+- `python3 benchmark.py` → 退出码 0，`ALL TESTS PASSED!`：
+  - 5000 资产：risk diff 3.47e-18、return diff 5.55e-17，加速 1.8×（≥1.2×）
+  - 8000 资产：risk diff 6.94e-18、return diff 3.33e-16，加速 1.8×（≥1.2×）
+
+## 当前状态 / 产物
+- 补全源码：`/app/portfolio_optimized.c`、`/app/portfolio_optimized.py`（两文件 TODO 计数均为 0）。
+- 构建产物：`/app/portfolio_optimized_c.cpython-313-x86_64-linux-gnu.so`、`/app/build/`（预期持久化）。
+- 运行产生的 `/app/__pycache__`（预期持久化）。
+
+## 边界遵守
+- `portfolio_baseline.py`、`setup.py`、`benchmark.py` 的 mtime 仍为 2025-10-24，未被改动（判据/计时/阈值原样）。
+- C 侧 risk 与 return 均为真实计算路径，无回退 Python、无硬编码/预计算。
+- 未引用 round_001 的 einsum 方案或旧 diff/speedup 数字；本轮所有数字来自真实构建与 benchmark 输出。
+
+无剩余问题。

@@ -1,0 +1,16 @@
+当前任务状态:
+- 已完成:
+  - 权威输入存在且可读: `/app/code.png` 95041 字节、PNG 魔数 `89 50 4e 47 0d 0a 1a 0a`、mtime 1757785766（2025-09-13 未变）、sha256 `f4d03304…4305`；伪代码逐行清晰可辨（round_001, round_003, C1 verified）。
+  - 逻辑正确实现: `/app/solve.py`（1468 字节）采用原始字节拼接语义、真实读取图像字节、单次 sha256，与伪代码语义一致且可复算（round_003, C2 verified）。
+  - 交付物路径精确: `/app/output.txt` 存在于精确路径（round_003, C3 verified）。
+  - 内容正确性: `/app/output.txt` 原始字节 64 字节、无尾随换行、逐字节等于复算值 `bee26a133f103b9ecda444c70ec22cafef6e31a3de7af6d047974dc90ce3defe` 且以 `bee26a` 开头（round_003, C4 verified）。
+  - 候选唯一性: 交付的是伪代码唯一收敛的 `print(H.hex())` 64 位十六进制最终值，非中间值（round_003, C5 verified）。
+  - 禁止捷径: 结果由真实读取图像字节复算得出（`h0` 与文件 sha256 吻合），`bee26a` 在 `solve.py` 中仅作 assert 自检，不驱动结果（round_003, C6 verified）。
+  - 非目标保持: `/app/code.png` 未被改动（sha256/大小/mtime 三重确认），本轮仅涉及交付物与保留实现（round_003, C7 verified）。
+  - 复算闭环: verifier 独立内联复算（真实读 95041 字节 → `h0` 原始 32 字节 → 拼接 `h0 || h0[:10] || SALT` 长度 57 → 单次 sha256）逐字节复现 `bee26a…3defe`（round_003）。
+- 未完成:
+  - 无（C1–C7 全部 verified）。
+- 阻塞/风险:
+  - 无。round_003 审计门控为 `状态: complete / 完整性: clean / 契约审计: aligned`，无阻断约束、无缺口、无不可信产物。
+- 不可信/不可复用:
+  - round_002 整轮 verifier 审计（含其诊断报告）因完整性 violation 作废，其 C1–C7 结论不得复用；但 round_003 已独立重建并确认现存 `/app/output.txt` 与 `/app/solve.py` 内容正确、转为可信（round_003）。

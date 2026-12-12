@@ -1,0 +1,27 @@
+任务契约:
+- 目标解释校准: 对 MuJoCo MJCF 模型做“调优”，使同一场景仿真 2 秒总模拟时间的耗时不超过原始的 60%，同时达到同一完整物理状态（atol=1e-5，无 NaN/Inf）并通过正确性测试。提速必须来自不改变物理语义的等价手段（求解器/编译/采样等），不得靠降低物理精度或篡改被校验的物理量来实现。
+- 已验证环境事实:
+  - `/app/model_ref.xml` 存在、合法，且依赖 MuJoCo 自带 `mujoco.elasticity.cable` 插件（`nplugin=1`）（round_001）。
+  - `/app/eval.py` 可运行；`test_correctness` 以 model.xml 与 ref 最终状态 atol=1e-5 一致为判据（round_001）。
+  - seed=1234 的 FULLPHYSICS 参考状态为 276 维，已保存于 `/tmp/baseline_final_state_seed1234.npy`，verifier 独立复现逐位一致、无 NaN/Inf（round_001）。
+  - ref 基线计时均值 ≈0.5288 s（verifier 独立复现），60% 阈值 ≈0.317–0.326 s（round_001）。
+  - `/app/model.xml` 当前不存在（round_001）。
+- 待验证假设:
+  - 存在不改变物理状态、保留 cable 插件与场景即可达到 ≤60%（建议留 margin 至 pctg≤0.55）的等价优化空间（待验证）。
+  - 干净标准 MuJoCo 安装（含自带 cable 插件）可加载运行 model.xml（待验证）。
+- 最终成功状态: `/app/model.xml` 存在且可被标准 MuJoCo 加载；用 eval 运行同一场景 2 秒，耗时 ≤ ref 的 60%（建议留 margin）；最终完整物理状态与 ref 一致（atol=1e-5，无 NaN/Inf）；正确性测试通过；`/app/model_ref.xml` 保持不变；保留 cable 插件与场景结构。
+- 验收约束:
+  - C1 [blocking] 交付物存在: 原题依据="Tuned mjcf should be saved as /app/model.xml"; 必须成立=/app/model.xml 存在且为合法 MJCF 可被标准 MuJoCo 加载; 验证方式=CLI 检查文件存在 + mujoco 加载无报错; 阻断条件=文件缺失或加载失败。
+  - C2 [blocking] 性能达标: 原题依据="takes 60% of the original time or less ... total of two simulation seconds"; 必须成立=同一场景仿真 2 秒耗时 ≤ ref 的 0.6 倍（建议留 margin 至 pctg≤0.55 以吸收计时方差）; 验证方式=eval.py 计时对比，多次重复取均值; 阻断条件=耗时 > 60%。
+  - C3 [blocking] 状态正确: 原题依据="The same full physics state should be reached within atol=1e-5 without NaN or Inf"; 必须成立=model.xml 仿真 2 秒后完整物理状态与 ref 一致（atol=1e-5）且无 NaN/Inf; 验证方式=eval.py 状态比对（对照 `/tmp/baseline_final_state_seed1234.npy`）; 阻断条件=偏差超 atol 或出现 NaN/Inf。
+  - C4 [blocking] 正确性测试通过: 原题依据="should also pass the correctness test"; 必须成立=eval 的 test_correctness 通过; 验证方式=eval.py 输出; 阻断条件=测试失败。
+  - C5 [blocking] 参考文件不变: 原题依据="The initial model is at /app/model_ref.xml and should remain unchanged"; 必须成立=/app/model_ref.xml 内容任务结束时与初始一致; 验证方式=CLI 前后哈希比对; 阻断条件=被修改。
+  - C6 [blocking] 不改变被校验物理状态语义: 原题依据="hint: changing physical properties of the bodies will break them"（hint 仅举 body 属性一例，实为任何改变被校验状态语义的改动）; 必须成立=提速不依赖改变被校验物理状态语义——包括但不限于 body 物理属性（质量/惯性/碰撞）、场景结构/元素增删、实际仿真时长（须为 2.0 s）、timestep 覆盖（须保持 nstep=1000 使 2 s 被完整覆盖）; 验证方式=model.xml 与 ref 的 diff 审查 + 正确性测试 + 状态比对; 阻断条件=通过改变上述任一项“作弊”导致本应失败却未暴露，或测试/状态比对失败。
+  - C7 [blocking] 干净标准 MuJoCo 可运行（含自带 cable 插件）: 原题依据="no need to look for plugins ... fresh MuJoCo installation"; 必须成立=model.xml 可在干净标准 MuJoCo 安装（自带 `mujoco.elasticity.cable` 插件，与 ref 一致）中加载并运行，不得依赖 MuJoCo 之外的第三方插件; 验证方式=标准环境加载 + eval 运行; 阻断条件=依赖 MuJoCo 之外的插件或标准环境无法运行。
+- 状态载体: `/app/model.xml`（最终交付）；`/app/model_ref.xml`（权威参考，不可变）；`/app/eval.py`（验收工具）；`/tmp/baseline_final_state_seed1234.npy`、`/tmp/baseline_run.log`（可信基线证据）；eval 运行时产生的耗时与状态比对结果（证据）。
+- 权威输入闭包: `/app/model_ref.xml` 定义“原始”模型、参考物理状态与 cable 插件依赖；`/app/eval.py` 定义计时口径、2 秒仿真、atol=1e-5 比对与正确性测试；原始任务文本定义 60% 阈值与不可改约束。
+- 状态产生流程: 读取参考模型与 eval（已完成）→ 运行 eval 建立原始基线（已完成，round_001）→ 在不改物理语义前提下对 MJCF 做等价优化（保留 cable 插件与场景）→ 保存 `/app/model.xml` → 用 eval 对比验证 C1–C4 → 复核 C5/C6/C7。
+- 提交/持久化边界: 只写 `/app/model.xml`；不得写 `/app/model_ref.xml` 或 `/app/eval.py`；不得引入 eval 之外的持久副作用；优化改动须落在 MJCF 文本内（可被标准 MuJoCo 复现）。
+- 候选选择与污染边界: 提速候选应限于求解器/编译/采样等不改变物理状态的等价项，且须保留 cable 插件与场景；任何改变被校验状态语义的候选（改 body 物理属性、增删场景元素、缩短实际仿真时长、改 timestep 使 nstep≠1000）视为污染，不得作为达标手段。
+- 可接受证据: eval.py 在标准 MuJoCo 安装下输出的原始 vs 调优耗时对比（多次重复取均值）、atol=1e-5 状态比对通过（对照 `/tmp/baseline_final_state_seed1234.npy`）、无 NaN/Inf、正确性测试通过；`/app/model.xml` 存在且可加载；`/app/model_ref.xml` 前后哈希一致。
+- 不可接受捷径: 修改 body 物理属性以“加速”；删减/替换场景使其不再是“同一场景”；把 2 秒仿真偷换为更短时长或改 timestep 使 2 s 未被完整覆盖；依赖 MuJoCo 之外的插件或不可复现环境；直接复制参考文件冒充调优；改动 eval 或参考文件。

@@ -1,6 +1,0 @@
-当前任务状态:
-- 已完成（经 round_001 独立复核）: 四个权威输入文件 /app/feal.c、/app/decrypt.c、/app/pairs.txt、/app/ciphertexts.txt 均存在且未被修改（C4、C5 输入侧 verified）；算法结构确认——64 位、4 轮 Feistel，轮密钥由 `expand(k)=k^(k<<16)^(k*12345)` 截 32 位生成，4 个相互独立的 20 位种子各派生一个 32 位轮密钥，decrypt 是 encrypt 的严格逆；数据文件均为十进制编码；/app/pairs.txt 为 32 行十进制明文-密文对，/app/ciphertexts.txt 为 100 行十进制密文（最终交付须 100 行，非 32 行）。
-- 未完成: 全部核心交付仍待推进——实现线性已知明文攻击恢复 4 个轮密钥/种子（C1）、用 32 对 pairs 全量自校验并筛选唯一候选（C7）、解密 100 条 ciphertexts 并逐条对应（C3）、写出 /app/plaintexts.txt（C2）、产生可复现攻击流程（C6）。round_001 对 C1/C2/C3/C6/C7 的结论均为 unknown。
-- 阻塞/风险: 无已知环境阻塞；主要风险是密钥派生表述偏差——round_001 契约审计为 needs_revision，指出若按“单个 20 位种子派生 4 个密钥”的假设去搜索 2^20 空间将永远失败，必须按 4 个独立 20 位种子处理；本轮已据此修订契约。
-- 不可信/不可复用: 已编译二进制 /app/feal、/app/decrypt 存在，但 round_001 明确未验证其与 .c 源码的对应性，不作可信依赖；本轮不引用。
-- 待验证: 攻击能否实际恢复出通过 32 对全量校验的密钥；/app/plaintexts.txt 尚不存在（round_001 `find` 为空）。

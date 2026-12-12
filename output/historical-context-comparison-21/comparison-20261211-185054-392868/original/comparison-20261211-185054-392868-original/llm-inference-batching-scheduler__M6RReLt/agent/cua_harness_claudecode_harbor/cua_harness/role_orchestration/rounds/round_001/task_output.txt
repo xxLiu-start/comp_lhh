@@ -1,0 +1,127 @@
+探查完成。以下是基于真实命令输出与文件读取的环境事实清单。
+
+## 1. 输入文件存在性、行数与字段
+
+- `/app/task_file/input_data/requests_bucket_1.jsonl` — 存在，48964 字节，**800 行**
+- `/app/task_file/input_data/requests_bucket_2.jsonl` — 存在，50219 字节，**800 行**
+- 两文件每行均为合法 JSON 对象，且**全部 800 行都恰好包含三个字段**：`request_id`(str)、`prompt_len`(int)、`gen_len`(int)。无缺失字段、无空行、无类型异常。
+- `request_id` 两文件内各自唯一（800/800）；前缀不同：bucket_1 为 `r-000000`…，bucket_2 为 `alt-000000`…。
+
+## 2. prompt_len / gen_len 取值范围与分布
+
+**bucket_1**（800 行）：
+- prompt_len：min=32，max=2038，mean≈431.8，p50=124，p95=1795，sum=345423
+  - 分布：(0,100]=288，(100,200]=122，(200,400]=97，(400,800]=171，(800,1000]=0，>1000=122
+- gen_len：min=16，max=1021，mean≈153.1，p50=57，p95=751，sum=122503
+  - 分布：(0,50]=331，(50,100]=148，(100,200]=152，(200,400]=94，(400,800]=44，>800=31
+
+**bucket_2**（800 行）：
+- prompt_len：min=36，max=677，mean≈175.6，p50=127，p95=513，sum=140476
+  - 分布：(0,100]=291，(100,200]=241，(200,400]=198，(400,800]=70，>800=0
+- gen_len：min=16，max=1200，mean≈58.3，p50=20，p95=212，sum=46597
+  - 分布：(0,50]=604，(50,100]=94，(100,200]=59，(200,400]=26，(400,800]=13，>800=4
+
+两桶特征差异明显：bucket_1 的 prompt 长尾更重（max 2038，>1000 有 122 条），bucket_2 的 prompt 较短（max 677）但 gen 更长尾（max 1200）。
+
+## 3. cost_model.py 评估入口
+
+- `/app/task_file/scripts/cost_model.py` 存在（8096 字节）。
+- **没有 `if __name__ == '__main__'` 守卫，没有任何命令行参数解析** —— 即 cost_model.py 本身**不可直接作为 CLI 脚本运行**，只能被 import 后调用。
+- 评估入口是类方法 **`CostModel.plan_metrics(requests, plan)`**（cost_model.py:124）：
+  - 构造：`CostModel(granularity, consts=None)`，granularity 为 int（baseline 用 64）。
+  - `requests`：`Dict[str, Dict[str,int]]`，key 为 request_id，value 需含 `prompt_len`、`gen_len`。
+  - `plan`：`List[Dict]`，每条需含 `request_id`、`batch_id`，可选 `shape`（dict，含 `seq_align`/`heads_align`/`hidden_align`）。
+  - 返回 dict，key 为：`cost`、`pad_tokens`、`real_tokens`、`latencies`、`pad_ratio`、`p95_latency_ms`、`sequential_timecost`。
+- 我做了**纯内存冒烟测试**（未写任何文件）：用 2 个请求、1 个 batch 调用 `plan_metrics`，成功返回全部 7 个 key，数值正常（cost=48595542.00，pad_ratio=0.3571，p95_latency_ms=19089.85，sequential_timecost=19089.85）。
+- 因此“CLI 调用方式”实际是：`python3 -c` 或任意脚本中 `sys.path.insert(0,'scripts'); from cost_model import CostModel; CostModel(64).plan_metrics(reqs, plan)`。**不存在现成的命令行入口**；若题面声称 cost_model 有 CLI 用法，那是无法复现的——它只是库模块。
+
+## 4. baseline_packer.py 可运行性
+
+- `/app/task_file/scripts/baseline_packer.py` 存在（4380 字节），**可运行**（`import baseline_packer` 成功，模块级 `from cost_model import ...` 正常）。
+- 有 `if __name__ == '__main__': main()`，无参运行 `python3 scripts/baseline_packer.py` 会调用 `build_plan()`。
+- 固定超参：`GRAN=64`、`MAX_SHAPES=8`。
+- **注意**：`build_plan()` 会**写文件**——向 `/app/task_file/output_data/plan_b1.jsonl` 和 `plan_b2.jsonl` 输出（路径相对 `scripts/` 的父目录硬编码），且 `_write_plan` 会 `os.makedirs` 创建 output_data。本轮边界禁止生成 plan 文件，因此我**未执行** baseline_packer，仅验证了其可导入/可运行性。
+
+## 5. output_data 目录状态
+
+- `/app/task_file/output_data/` **当前不存在**（`ls` 报 No such file or directory）。`/app/task_file/` 下只有 `input_data/` 和 `scripts/`。
+
+## 6. 输入文件指纹（用于后续“输入不可变”校验）
+
+- requests_bucket_1.jsonl：
+  - MD5 = `3199f0d2bdf67bacec534df972a6e62c`
+  - SHA256 = `8b3cf1e2b06074162038064dd2c114abe308acd32cec7d365ee63ee81978f7de`
+  - 字节数 = 48964
+- requests_bucket_2.jsonl：
+  - MD5 = `99687af673f6abfb5b226a02dab2efb4`
+  - SHA256 = `e15e2d4c4d55f875c42a6042610d6282f6c0657c39d3e0d0f087268252525cb5`
+  - 字节数 = 50219
+
+## 边界遵守与剩余问题
+
+- 本轮仅做只读探查：读取了输入文件、两个脚本源码，运行了 `ls/wc/head/md5sum/sha256sum/stat` 与两段**纯内存** Python 验证（cost_model 冒烟测试、baseline_packer 导入检查）。**未生成、未修改任何 plan 文件，未改动 input_data 或 scripts，未执行 baseline_packer 的写盘路径。**
+- 需要编排器注意的事实差异：cost_model.py **没有 CLI 入口**，只能 import 调用 `CostModel(64).plan_metrics(requests, plan)`；任何声称“直接命令行运行 cost_model 得到 baseline 数值”的表述都无法复现。baseline 数值需通过 `baseline_packer.build_plan()` 生成 plan 后再用 `plan_metrics` 计算（该步骤会写 output_data，属下一轮任务范围）。
+
+探查完成。以下是基于真实命令输出与文件读取的环境事实清单。
+
+## 1. 输入文件存在性、行数与字段
+
+- `/app/task_file/input_data/requests_bucket_1.jsonl` — 存在，48964 字节，**800 行**
+- `/app/task_file/input_data/requests_bucket_2.jsonl` — 存在，50219 字节，**800 行**
+- 两文件每行均为合法 JSON 对象，且**全部 800 行都恰好包含三个字段**：`request_id`(str)、`prompt_len`(int)、`gen_len`(int)。无缺失字段、无空行、无类型异常。
+- `request_id` 两文件内各自唯一（800/800）；前缀不同：bucket_1 为 `r-000000`…，bucket_2 为 `alt-000000`…。
+
+## 2. prompt_len / gen_len 取值范围与分布
+
+**bucket_1**（800 行）：
+- prompt_len：min=32，max=2038，mean≈431.8，p50=124，p95=1795，sum=345423
+  - 分布：(0,100]=288，(100,200]=122，(200,400]=97，(400,800]=171，(800,1000]=0，>1000=122
+- gen_len：min=16，max=1021，mean≈153.1，p50=57，p95=751，sum=122503
+  - 分布：(0,50]=331，(50,100]=148，(100,200]=152，(200,400]=94，(400,800]=44，>800=31
+
+**bucket_2**（800 行）：
+- prompt_len：min=36，max=677，mean≈175.6，p50=127，p95=513，sum=140476
+  - 分布：(0,100]=291，(100,200]=241，(200,400]=198，(400,800]=70，>800=0
+- gen_len：min=16，max=1200，mean≈58.3，p50=20，p95=212，sum=46597
+  - 分布：(0,50]=604，(50,100]=94，(100,200]=59，(200,400]=26，(400,800]=13，>800=4
+
+两桶特征差异明显：bucket_1 的 prompt 长尾更重（max 2038，>1000 有 122 条），bucket_2 的 prompt 较短（max 677）但 gen 更长尾（max 1200）。
+
+## 3. cost_model.py 评估入口
+
+- `/app/task_file/scripts/cost_model.py` 存在（8096 字节）。
+- **没有 `if __name__ == '__main__'` 守卫，没有任何命令行参数解析** —— 即 cost_model.py 本身**不可直接作为 CLI 脚本运行**，只能被 import 后调用。
+- 评估入口是类方法 **`CostModel.plan_metrics(requests, plan)`**（cost_model.py:124）：
+  - 构造：`CostModel(granularity, consts=None)`，granularity 为 int（baseline 用 64）。
+  - `requests`：`Dict[str, Dict[str,int]]`，key 为 request_id，value 需含 `prompt_len`、`gen_len`。
+  - `plan`：`List[Dict]`，每条需含 `request_id`、`batch_id`，可选 `shape`（dict，含 `seq_align`/`heads_align`/`hidden_align`）。
+  - 返回 dict，key 为：`cost`、`pad_tokens`、`real_tokens`、`latencies`、`pad_ratio`、`p95_latency_ms`、`sequential_timecost`。
+- 我做了**纯内存冒烟测试**（未写任何文件）：用 2 个请求、1 个 batch 调用 `plan_metrics`，成功返回全部 7 个 key，数值正常（cost=48595542.00，pad_ratio=0.3571，p95_latency_ms=19089.85，sequential_timecost=19089.85）。
+- 因此“CLI 调用方式”实际是：`python3 -c` 或任意脚本中 `sys.path.insert(0,'scripts'); from cost_model import CostModel; CostModel(64).plan_metrics(reqs, plan)`。**不存在现成的命令行入口**；若题面声称 cost_model 有 CLI 用法，那是无法复现的——它只是库模块。
+
+## 4. baseline_packer.py 可运行性
+
+- `/app/task_file/scripts/baseline_packer.py` 存在（4380 字节），**可运行**（`import baseline_packer` 成功，模块级 `from cost_model import ...` 正常）。
+- 有 `if __name__ == '__main__': main()`，无参运行 `python3 scripts/baseline_packer.py` 会调用 `build_plan()`。
+- 固定超参：`GRAN=64`、`MAX_SHAPES=8`。
+- **注意**：`build_plan()` 会**写文件**——向 `/app/task_file/output_data/plan_b1.jsonl` 和 `plan_b2.jsonl` 输出（路径相对 `scripts/` 的父目录硬编码），且 `_write_plan` 会 `os.makedirs` 创建 output_data。本轮边界禁止生成 plan 文件，因此我**未执行** baseline_packer，仅验证了其可导入/可运行性。
+
+## 5. output_data 目录状态
+
+- `/app/task_file/output_data/` **当前不存在**（`ls` 报 No such file or directory）。`/app/task_file/` 下只有 `input_data/` 和 `scripts/`。
+
+## 6. 输入文件指纹（用于后续“输入不可变”校验）
+
+- requests_bucket_1.jsonl：
+  - MD5 = `3199f0d2bdf67bacec534df972a6e62c`
+  - SHA256 = `8b3cf1e2b06074162038064dd2c114abe308acd32cec7d365ee63ee81978f7de`
+  - 字节数 = 48964
+- requests_bucket_2.jsonl：
+  - MD5 = `99687af673f6abfb5b226a02dab2efb4`
+  - SHA256 = `e15e2d4c4d55f875c42a6042610d6282f6c0657c39d3e0d0f087268252525cb5`
+  - 字节数 = 50219
+
+## 边界遵守与剩余问题
+
+- 本轮仅做只读探查：读取了输入文件、两个脚本源码，运行了 `ls/wc/head/md5sum/sha256sum/stat` 与两段**纯内存** Python 验证（cost_model 冒烟测试、baseline_packer 导入检查）。**未生成、未修改任何 plan 文件，未改动 input_data 或 scripts，未执行 baseline_packer 的写盘路径。**
+- 需要编排器注意的事实差异：cost_model.py **没有 CLI 入口**，只能 import 调用 `CostModel(64).plan_metrics(requests, plan)`；任何声称“直接命令行运行 cost_model 得到 baseline 数值”的表述都无法复现。baseline 数值需通过 `baseline_packer.build_plan()` 生成 plan 后再用 `plan_metrics` 计算（该步骤会写 output_data，属下一轮任务范围）。

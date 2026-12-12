@@ -1,6 +1,0 @@
-当前任务状态:
-- 已完成（verifier 确认）: 无（round_001 为只读探测轮，未修改任何最终对象）。
-- 未完成: 全部原始任务要求均待推进——Nginx 安装（C1）、监听 8080 的站点配置（C2）、静态根目录（C3）、自定义访问日志格式与路径（C4）、错误日志路径（C5）、限流定义与参数（C6）、zone 位于 nginx.conf（C7）、自定义 404 页（C8）、站点配置文件位置（C9）、移除默认站点（C10）、index 内容（C11）、404 文件内容（C12）、log_format 落位（C13）、nginx -t（C14）、服务运行验证（C15）、展示日志路径（C16）。
-- 阻塞/风险: 无已知阻塞。风险点（round_001 verifier 确认）：systemd 不可用（PID 1 为 docker-init、无 systemctl），C14/C15 的“启动/重启”只能直接运行 nginx 二进制；ss/netstat 不存在，端口验证需用 /proc/net/tcp* 或 curl；apt-get install nginx 后 Debian 默认会生成 /etc/nginx/sites-enabled/default，C10 的移除动作必须在安装后执行。
-- 不可信/不可复用: 无（round_001 verifier 确认 task agent 自述与真实环境完全一致，无自述需打折）。
-- 待验证: 无（round_001 已消解全部环境假设；安装后的新事实如 nginx 版本、生成的默认配置形态，待下一轮 verifier 确认）。

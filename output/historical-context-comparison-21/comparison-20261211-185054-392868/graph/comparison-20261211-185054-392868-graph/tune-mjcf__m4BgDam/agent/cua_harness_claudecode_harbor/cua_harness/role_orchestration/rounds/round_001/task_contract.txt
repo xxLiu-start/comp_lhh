@@ -1,0 +1,28 @@
+任务契约:
+- 目标解释校准: 交付一个调优后的 MJCF 文件 /app/model.xml，使其在“同一场景、总仿真时长 2 秒”下，仿真耗时 ≤ 原始 model_ref.xml 耗时的 60%，同时与原始模型达到“相同的完整物理状态”（数值容差 atol=1e-5，且无 NaN/Inf），并通过 eval.py 的 correctness test。原始 model_ref.xml 保持逐字节不变。
+- 已验证环境事实: 无（第一轮，尚无 verifier round 或真实环境证据；下列均待验证）。
+- 待验证假设:
+  - /app/model_ref.xml 存在且为合法 MJCF。
+  - /app/eval.py 存在，可运行，且提供：(a) 2 秒仿真耗时度量、(b) 完整物理状态比对（atol=1e-5）、(c) NaN/Inf 检查、(d) correctness test 判定。
+  - 本机已安装 MuJoCo 与 python，可运行 eval.py。
+  - “同一场景”由 eval.py 固定（相同的初始状态/控制序列/仿真步长/时长=2s）。
+  - 存在不改 body 物理属性即可达成 60% 提速的合法优化空间（如求解器迭代/容差、积分器、碰撞/接触对、字段默认值、编译期选项等）。
+- 最终成功状态: /app/model.xml 存在；eval.py 判定其 2 秒仿真耗时 ≤ 基线（model_ref.xml）的 60%；完整物理状态与基线一致（atol=1e-5，无 NaN/Inf）；correctness test 通过；/app/model_ref.xml 未改动；不依赖插件，可在全新 MuJoCo 安装下复现。
+- 验收约束:
+  - C1 [blocking] 交付物存在与路径: 原题依据="Tuned mjcf should be saved as /app/model.xml"; 必须成立=/app/model.xml 存在且为合法 MJCF; 验证方式=CLI 读取文件并用 MuJoCo 编译; 阻断条件=文件缺失或无法编译。
+  - C2 [blocking] 性能达标: 原题依据="takes 60% of the original time or less to simulate the same scene for a total of two simulation seconds"; 必须成立=model.xml 的 2 秒场景仿真耗时 ≤ model_ref.xml 同场景耗时的 0.6×; 验证方式=用 eval.py（或等价的 CLI 计时）分别测两模型 2 秒仿真并比较; 阻断条件=耗时 > 60% 基线。
+  - C3 [blocking] 物理状态一致: 原题依据="The same full physics state should be reached within atol=1e-5"; 必须成立=model.xml 与 model_ref.xml 在同一 2 秒场景末端（及 eval 定义的状态点）的完整物理状态逐量满足 |Δ|≤1e-5; 验证方式=eval.py 的状态比对; 阻断条件=任一分量超出 atol。
+  - C4 [blocking] 无数值异常: 原题依据="without NaN or Inf"; 必须成立=仿真全程与末端状态无 NaN/Inf; 验证方式=eval.py 或 CLI 检查状态张量; 阻断条件=出现 NaN/Inf。
+  - C5 [blocking] 参考模型不可变: 原题依据="The initial model is at /app/model_ref.xml and should remain unchanged"; 必须成立=/app/model_ref.xml 在整个过程中逐字节不变; 验证方式=CLI 记录并复核其哈希/内容; 阻断条件=内容发生变化。
+  - C6 [blocking] correctness test 通过: 原题依据="should also pass the correctness test (hint: changing physical properties of the bodies will break them)"; 必须成立=eval.py 的 correctness test 通过; 验证方式=运行 eval.py 的 correctness 部分; 阻断条件=测试失败。
+  - C7 [blocking] 禁止改 body 物理属性: 原题依据=hint "changing physical properties of the bodies will break them"; 必须成立=model.xml 相对 model_ref.xml 不改动 body 的 mass/inertia 等物理属性（避免破坏 C6）; 验证方式=CLI 对两文件做结构化 diff 检查 body 物理字段; 阻断条件=body 物理属性被改动。
+  - C8 [blocking] 无插件依赖/可复现: 原题依据="no need to look for plugins and we will use a fresh MuJoCo installation to test your model.xml"; 必须成立=model.xml 仅用标准 MJCF 特性，不依赖本机插件或本机特有状态，可在全新安装下编译运行; 验证方式=CLI 检查 model.xml 无插件/自定义字段引用; 阻断条件=引用插件或本机特有依赖。
+  - C9 [blocking] 权威输入闭包: 原题依据="The /app/eval.py script can help you iterate"; 必须成立=以 /app/model_ref.xml 与 /app/eval.py 为权威输入，不引入外部替代场景或替代度量; 验证方式=CLI 确认两文件存在且被 eval 流程使用; 阻断条件=使用与 eval.py 不一致的自定义场景/度量来“达标”。
+  - C10 [blocking] 候选唯一性: 原题依据=交付物为单一 /app/model.xml; 必须成立=最终只提交 /app/model.xml 一个调优文件，不产出多个候选让评分方选择; 验证方式=CLI 确认交付物唯一; 阻断条件=出现多个候选或改错文件。
+- 状态载体: /app/model.xml（最终交付物，MJCF 文本）；参照基线为 /app/model_ref.xml（不可变）；度量与判定载体为 /app/eval.py 的运行输出（耗时、状态差、NaN/Inf、correctness）。
+- 权威输入闭包: /app/model_ref.xml（原始模型）、/app/eval.py（度量与 correctness 判定）、MuJoCo 运行时（标准安装）。不依赖插件或本机特有配置。
+- 状态产生流程: 读取并理解 model_ref.xml 与 eval.py → 建立基线（编译 model_ref.xml、跑 2 秒场景、记录耗时与末端物理状态、跑 correctness）→ 在不改 body 物理属性、不引入插件的前提下修改出 model.xml → 用 eval.py 迭代比对耗时/状态/NaN/correctness → 直至满足 C1–C10。
+- 提交/持久化边界: 仅持久化 /app/model.xml；/app/model_ref.xml 与 /app/eval.py 只读不改；不新增评分方不会读取的旁路文件作为“达标”依据。
+- 候选选择与污染边界: 优化只能落在不破坏 C3/C6 的维度（如求解器/积分器/容差/碰撞配置/默认值/编译选项）；禁止通过改 body 物理属性（C7）、改场景或改度量（C9）、依赖插件（C8）来“达标”；每次候选以 eval.py 输出为唯一判定，避免用自定义计时污染性能结论。
+- 可接受证据: eval.py（或与其一致口径的 CLI）对 model.xml 与 model_ref.xml 的 2 秒仿真耗时对比、完整物理状态 atol 比对、NaN/Inf 检查、correctness test 结果；model_ref.xml 前后哈希一致；model.xml 无插件引用的结构化检查。
+- 不可接受捷径: 修改 eval.py 或场景使耗时/状态“看起来”达标；改 body 物理属性换速度；依赖本机插件或缓存；只交付未通过 eval 的候选；改动 model_ref.xml。

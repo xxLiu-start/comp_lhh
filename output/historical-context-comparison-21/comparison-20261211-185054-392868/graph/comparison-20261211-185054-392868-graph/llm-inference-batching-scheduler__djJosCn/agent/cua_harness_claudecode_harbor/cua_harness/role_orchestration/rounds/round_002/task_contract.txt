@@ -1,0 +1,32 @@
+任务契约:
+- 目标解释校准: 为静态图 LLM 推理系统实现 shape-aware 批处理调度器：读取两个输入 bucket 的请求，为每个请求分配 batch 与具体张量形状（seq_align 为 64 的倍数且 ≥ ceil(prompt_len/64)*64，heads_align=32，hidden_align=4096），使每个 bucket 的 plan 在权威成本模型下的 cost、pad_ratio、p95_latency_ms、sequential_timecost 均低于题给阈值，且两桶合计唯一 shape 数 ≤ 8。交付物是两个 JSONL 计划文件。
+- 已验证环境事实:
+  - `/app/task_file/scripts/cost_model.py` 存在且为评测所用成本模型的相同副本（docstring 声明）；`plan_metrics(requests, plan)` 接受 requests 为 `{request_id: {prompt_len, gen_len}}` dict、plan 为记录列表（含 `request_id`/`batch_id`/`shape{seq_align,heads_align,hidden_align}`），输出 cost、pad_ratio、p95_latency_ms、sequential_timecost（round_001 executor 复现 baseline 指标在 0.004% 内一致，证实本地副本与评测一致）。
+  - cost 与 p95 同源，由每批 `G_max`（批内最大 gen_len）与 `S_max`（批内最大 align(prompt_len,64)）驱动；decode 成本随 G_max 与 S_max 平方增长；batch overhead=1e7 cost / 8ms 每批；shape compile 依赖唯一 shape 集合；以上 overhead+compile 合计 <1% 非绑定（round_001 auditor）。
+  - 输入文件存在且每桶 800 个唯一 request_id：b1 前缀 `r`（prompt_len 32..2038、gen_len 16..1021）、b2 前缀 `alt`（prompt_len 36..677、gen_len 16..1200）（round_001 executor）。
+  - 对齐后 seq 唯一值：b1 24 个、b2 11 个、并集 27 个，超过 8-shape 预算（round_001 executor + auditor）。
+  - `output_data/` 当前仅有 `baseline_report.json`/`baseline_report.txt`，无 plan 文件（round_001 auditor；Glob 复核确认）。
+  - 输入 md5 基线已记录（round_001 executor）。
+- 待验证假设:
+  - 阈值判定为"严格小于"题给数值（cost < 3.0e11 等）；若评测为 ≤ 则边界样本可放宽，需以 cost_model 实测为准（待验证）。
+  - 最终 plan 在权威 cost_model 下四项指标能否全部达标（待生成后验证）。
+  - 8-shape 预算在两桶间的最优分配（b2 4–5 / b1 3–4 为 auditor 建议，非定论）（待验证）。
+- 最终成功状态: 两个 plan 文件存在于指定路径，每行一个 JSON 对象（request_id/batch_id/shape），覆盖对应输入的全部 request_id 且各恰好一次；同 batch_id 内 shape 完全一致；seq_align 为 64 倍数且 ≥ 该批所有请求的 align(prompt_len,64)；heads_align=32、hidden_align=4096；两桶合计唯一 (seq_align,32,4096) 形状数 ≤ 8；且 cost_model.plan_metrics 对每个桶报告的 cost、pad_ratio、p95_latency_ms、sequential_timecost 均低于题给阈值；输入文件内容保持不变。
+- 验收约束:
+  - C1 [blocking] 交付物存在与路径: 原题依据="Generate two optimized batching plan files ... /app/task_file/output_data/plan_b1.jsonl ... plan_b2.jsonl"；必须成立=两个文件存在且路径精确；验证方式=CLI 检查文件存在与路径；阻断条件=文件缺失或路径错误。
+  - C2 [blocking] 请求全覆盖且唯一: 原题依据="All input requests are included exactly once (no missing/duplicate request_ids)""One record per request_id"；必须成立=plan_b1 的 request_id 集合 == bucket_1 输入集合且无重复行，plan_b2 同理；验证方式=CLI 对比输入与输出的 id 多重集；阻断条件=缺失、重复或跨桶混入。
+  - C3 [blocking] 形状合法性: 原题依据="shape (seq_align, heads_align=32, hidden_align=4096) where seq_align >= ceil(prompt_len/64)*64 ... multiple of 64"；必须成立=每条记录 seq_align 是 64 的倍数且 ≥ 该请求 align(prompt_len,64)，heads_align=32，hidden_align=4096；验证方式=CLI 逐行校验；阻断条件=任一行违反。
+  - C4 [blocking] 批内形状一致: 原题依据="identical shapes within each batch_id"；必须成立=同一 batch_id 下所有记录 shape 三元组相同；验证方式=CLI 按 batch_id 聚合检查；阻断条件=同批出现不同 shape。
+  - C5 [blocking] 全局 shape 上限: 原题依据="Max 8 unique shapes (seq_align, heads_align, hidden_align) across both buckets (MAX_SHAPES=8)"；必须成立=plan_b1 与 plan_b2 合并后唯一 shape 三元组数 ≤ 8；验证方式=CLI 合并两文件统计；阻断条件=超过 8。
+  - C6 [blocking] b1 性能阈值: 原题依据=阈值表 bucket_1（cost 3.0e11、pad 0.055、p95 2.1e6 ms、seq 2.7e8 ms）；必须成立=cost_model.plan_metrics 对 b1 报告的四项指标全部低于阈值；验证方式=CLI 运行 cost_model 计算；阻断条件=任一项 ≥ 阈值。
+  - C7 [blocking] b2 性能阈值: 原题依据=阈值表 bucket_2（cost 4.8e10、pad 0.15、p95 2.1e5 ms、seq 3.2e7 ms）；必须成立=同 C6 对 b2；验证方式=CLI 运行 cost_model 计算；阻断条件=任一项 ≥ 阈值。
+  - C8 [blocking] 输入不可变: 原题依据="keep the input_data files unchanged"；必须成立=两个输入 jsonl 内容在任务结束后与初始一致；验证方式=CLI 对输入文件做哈希前后对比（基线见 round_001）；阻断条件=输入被修改。
+  - C9 [blocking] 输出格式: 原题依据=示例输出（每行 JSON，含 request_id/batch_id/shape 对象）；必须成立=每行可被 json.loads 解析且含三个必需字段，shape 为含三个整数字段的对象；验证方式=CLI 逐行解析；阻断条件=格式错误。
+  - C10 [blocking] 权威评测模型: 原题依据="a copy of cost_model.py is used to measure your solution's performance"；必须成立=指标验证必须使用 /app/task_file/scripts/cost_model.py 的 plan_metrics，不得用自造近似模型替代；验证方式=verifier 检查验证脚本 import 路径；阻断条件=用非权威模型得出达标结论。
+- 状态载体: 两个 plan JSONL 文件（最终状态）；cost_model.plan_metrics 的指标输出（性能证据）；输入文件哈希（不可变证据）。
+- 权威输入闭包: `/app/task_file/input_data/requests_bucket_1.jsonl`、`/app/task_file/input_data/requests_bucket_2.jsonl`（请求数据）；`/app/task_file/scripts/cost_model.py`（指标定义）；`/app/task_file/scripts/baseline_packer.py`（参考，非权威）；题给阈值表（验收标准）。
+- 状态产生流程: 读取输入 → 分析分布（已完成，round_001）→ 设计批划分与 ≤8 个共享 shape 的分配策略（按 gen_len 压 G_max、按 seq_align 压 S_max、两桶共享 shape 预算）→ 生成两个 plan 文件 → 用 cost_model 验证四项指标与 C1–C5/C9 结构约束 → 迭代直到全部达标。
+- 提交/持久化边界: 只允许写入 `/app/task_file/output_data/plan_b1.jsonl` 与 `plan_b2.jsonl`（及必要的临时/脚本文件）；不得修改 input_data 与 scripts 下的权威文件；不得把计划写到其它路径充当交付物。
+- 候选选择与污染边界: shape 预算（8 个）是跨桶共享的全局资源，任何单桶策略不得假设独占全部 8 个；验证必须基于最终落盘文件而非内存中间态；不得通过篡改 cost_model 或输入数据来"达标"。
+- 可接受证据: verifier 用 cost_model.plan_metrics 对落盘 plan 文件计算出的四项指标数值；CLI 对 C1–C5、C9 的结构校验输出；输入文件前后哈希一致。
+- 不可接受捷径: 修改/替换 cost_model.py；修改输入数据；只验证部分请求；用自造成本模型替代权威模型；把两桶请求混入同一 plan 文件；输出多于/少于每请求一条记录。

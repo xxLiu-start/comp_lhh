@@ -1,0 +1,9 @@
+当前任务状态:
+- 待验证: /app/decomp.c 存在且为可构建的 C 源码（原始任务声明，无 verifier 证据）。
+- 待验证: /app/data.txt 存在及其实际大小、内容（原始任务声明，无 verifier 证据）。
+- 待验证: /app/decomp 可执行文件是否存在、是否已编译、与 decomp.c 是否一致（原始任务声明运行 `cat data.comp | /app/decomp`，无 verifier 证据）。
+- 待验证: 压缩格式与可逆性——decomp 读取 stdin 的压缩数据并精确还原 stdout，无 verifier 证据。
+- 待验证: 是否存在 data.comp，以及任何候选是否满足 ≤2500 字节且 `cat data.comp | /app/decomp` 精确等于 data.txt。
+- 未完成: 交付物 data.comp 尚未产生。
+- 阻塞/风险: 若 data.txt 本身超过 2500 字节且压缩率不足，则 ≤2500 字节约束可能无法满足；需先测量。
+- 不可信/不可复用: 无（尚无 task agent 自述）。

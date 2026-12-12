@@ -1,0 +1,41 @@
+**状态: incomplete**
+**完整性: clean**
+**契约审计: unknown**
+
+## 验收约束反查:
+
+**原题约束清单**（从原始任务独立重建，影响最终验收/评分）:
+- 状态载体/最终消费者: 四个精确路径文件 — `/app/hierarchical_model.stan`、`/app/analysis.R`、`/app/posterior_alpha_mean.txt`、`/app/posterior_beta_mean.txt`。
+- 权威输入: `/app/data.csv`，列 `y`(成功数)、`n`(试验数)，为唯一数据源。
+- 模型结构(字段值): `y_i ~ Binomial(n_i, theta_i)`；`theta_i ~ Beta(alpha, beta)`；先验 ∝ `(alpha+beta)^(-5/2)`（即 log 先验含 `-2.5*log(alpha+beta)`）。
+- 采样配置: `rstan::sampling`，4 链、每链 100,000 迭代、随机种子 1。
+- 计算: 从后验样本提取 alpha、beta 并求后验均值。
+- 格式/精度: 两个 txt 各为单个数值，等于真实后验均值。
+- 环境: rstan 版本恰为 2.32.7 且可加载。
+- 持久化边界: 仅写 /app 下四文件 + 必要 rstan 安装；不改 data.csv。
+- 禁止捷径: 结果须由真实 rstan 采样产生，不得硬编码/手工填数/非 Stan 方法伪造。
+
+**契约覆盖检查**: 稳定契约 C1–C8 对上述约束覆盖完整且未弱化——C1(rstan 2.32.7)、C2(权威数据 y/n)、C3(模型结构+先验指数)、C4(sampling 参数)、C5(后验均值)、C6(单值文件)、C7(路径精确)、C8(禁捷径)。未发现漏项、写歪或互相矛盾。契约对"候选选择/污染边界"也正确约束了本轮只做环境前置诊断、不越界建模/采样/安装。
+
+**逐项反查**（独立证据来源 = 本轮 verifier 只读 CLI 检查）:
+- C1 rstan 2.32.7: 结论 **unknown**（当前缺失）。证据: `requireNamespace("rstan")`=FALSE；29 个已装包全为 base/recommended，无任何 stan 相关包(rstan/rstanarm/StanHeaders/cmdstanr/Rcpp/RcppEigen 均无)；全盘 find 无 rstan 目录。版本是否可达 2.32.7 未验证。
+- C2 权威数据: 结论 **verified**。证据: `/app/data.csv` 存在(351B, root, 2025-10-24)；表头 `y,n`；68 行数据；y∈[0,16]、n∈[10,52]、无 y>n、sum(y)=266、sum(n)=1681，形态符合二项观测。
+- C3 Stan 模型: 结论 **not_applicable**（本轮边界内不编写 .stan）。
+- C4 R 脚本/采样: 结论 **not_applicable**（本轮不编写 analysis.R）。
+- C5 后验均值: 结论 **not_applicable**。
+- C6 结果文件: 结论 **not_applicable**（文件尚未产生，符合本轮边界）。
+- C7 路径精确: 结论 **not_applicable**（尚无交付物）。
+- C8 禁捷径: 结论 **verified（无违反迹象）**。证据: /app 下无任何 .stan/analysis.R/posterior txt；无 rstan 安装痕迹；task agent 未越界安装/伪造。
+
+**阻断约束**: C1（blocking，unknown）——rstan 2.32.7 缺失且版本可达性未验证，是后续建模/采样的硬前置。
+
+**可能评分风险**: native evaluator 可能检查 rstan 版本恰为 2.32.7（而非任意版本）、两个 txt 数
+
+...[verifier report truncated 1211 chars; kept head and tail]...
+
+行,合法二项形态)；`/app` 可写；g++/make/gcc 工具链可用；CRAN 网络可达。
+- 本轮新增可信产物: 无文件产物（纯诊断），新增可信**事实**为工具链与 CRAN 可达性。
+- 不可信/已删除产物: 无。
+
+## 给编排器的状态更新:
+本轮为第 1 轮环境前置诊断，task agent 如实完成且未越界，verifier 独立复核全部一致。新增可信事实: (1) R 4.3.3 可用；(2) `/app/data.csv` 存在且 y/n 列齐备、68 行合法二项数据(C2 已 verified)；(3) `/app` 可写；(4) **rstan 完全缺失，无任何 stan 相关包，2.32.7 不可用(C1 仍 unknown/阻断)**；(5) verifier 额外确认 g++/make/gcc 工具链齐备且 CRAN 网络可达，源码编译安装 rstan 2.32.7 技术可行。缺口: C1(rstan 2.32.7 安装并确认版本)为唯一硬阻断，C3–C7 因本轮边界 not_applicable。无不可信/伪造产物。建议下一轮路由: 派 CLI 子任务安装 rstan 2.32.7（`install.packages("rstan", "2.32.7")` 或指定版本，必要时先装 StanHeaders/RcppEigen），装后用 `packageVersion("rstan")` 确认为 2.32.7 并 `library(rstan)` 加载成功，闭环 C1；随后再进入建模(C3)/脚本(C4)/采样(C5)/落盘(C6,C7)阶段。注意 100,000 迭代×4 链的 rstan 源码编译+采样耗时较长，编排器应预留足够时间预算。

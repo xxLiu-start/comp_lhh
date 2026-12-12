@@ -1,8 +1,0 @@
-当前任务状态:
-- 已完成: 无。
-- 未完成:
-  - `/app/parallel_linear.py` 尚未创建，`ColumnParallelLinear` 与 `RowParallelLinear` 两个类均未实现（待验证；本编排器只读检查显示 `/app` 下当前仅有 `.cua_harness/` 编排目录，无该交付文件，但尚无 verifier 审计确认）。
-  - 权重/偏置分片逻辑、前向输出（all_gather/all_reduce 等价）、反向梯度（权重与偏置）正确性均未实现（待验证）。
-  - world_size 1/2/4 下的行为均未验证（待验证）。
-- 阻塞/风险:
-- 不可信/不可复用: 无（尚无任何 task agent 自述或产物）。

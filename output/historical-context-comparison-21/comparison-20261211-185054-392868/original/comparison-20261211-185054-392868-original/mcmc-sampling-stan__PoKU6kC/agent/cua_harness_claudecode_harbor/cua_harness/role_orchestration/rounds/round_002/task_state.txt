@@ -1,0 +1,17 @@
+当前任务状态:
+- 已完成（verifier 确认）:
+  - 权威输入数据 C2 已 verified——`/app/data.csv` 存在，表头 `y,n`，68 行合法二项数据（y∈[0,16]、n∈[10,52]、无 y>n），见 `round_001`。
+  - `/app` 目录可写，见 `round_001`。
+  - R 4.3.3 可用，见 `round_001`。
+  - 编译工具链 g++/make/gcc 齐备、CRAN 网络可达，见 `round_001`。
+  - 无捷径/伪造迹象 C8 已 verified（`round_001`）。
+- 未完成:
+  - C1 rstan 2.32.7 安装并确认版本——当前完全缺失，无任何 stan 相关包，见 `round_001`（唯一硬阻断）。
+  - C3 `hierarchical_model.stan` 编写（`round_001` 边界内 not_applicable）。
+  - C4 `/app/analysis.R` 编写与 rstan::sampling 配置（`round_001` 边界内 not_applicable）。
+  - C5 alpha/beta 后验均值计算（待验证）。
+  - C6 两个 txt 结果文件落盘（待验证）。
+  - C7 四文件路径精确匹配（待验证）。
+- 阻塞/风险:
+  - 100,000 迭代 × 4 链的 rstan 源码编译 + 采样耗时较长，须预留时间预算，见 `round_001`。
+- 不可信/不可复用: 无（`round_001` 为纯诊断，无文件产物，task agent 未越界）。

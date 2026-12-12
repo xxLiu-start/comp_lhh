@@ -1,0 +1,11 @@
+当前任务状态:
+- 已完成（经 round_001 verifier 确认）:
+  - 两输入文件存在且各 800 行、字段/类型正确、request_id 各自唯一（b1: r-000000…r-000799；b2: alt-000000…alt-000799）；分布已确认（b1 prompt max 2038、b2 max 677）——round_001。
+  - 输入指纹已固化，作为 C9“输入不可变”基线：b1 MD5=3199f0d2…/48964B，b2 MD5=99687af6…/50219B（SHA256 见 round_001 报告）——round_001。
+  - cost_model.py 为纯库、无 CLI 入口，评估口径为 `CostModel(64).plan_metrics(requests, plan)`，返回 7 个指标 key 且**不含唯一形状数**（C5 须由 verifier 独立从 plan 的 shape 字段统计）——round_001。
+  - cost_model 公式已读取：prefill 依赖 S²、decode 依赖 G_max 与 S、per-batch overhead=1e7、per-shape compile、sequential=各 batch 最大延迟累加——round_001。
+  - baseline_packer.py 可运行但会写 output_data（本轮未执行）——round_001。
+  - /app/task_file/output_data/ 目录当前不存在——round_001。
+- 未完成（待验证，plan 未生成）: C1 交付物存在、C2 全量唯一覆盖、C3 形状约束、C4 批内一致、C5 唯一形状≤8、C6 b1 阈值、C7 b2 阈值、C8 输出格式——均因 plan 文件不存在而 unknown（round_001）。
+- 阻塞/风险: 无已知环境阻塞。关键未知为 b2 阈值（cost<4.8e10、pad_ratio<0.15、p95<2.1e5）能否被满足，需生成 plan 后用 cost_model 实测判断；baseline 对照数值尚未复现。
+- 不可信/不可复用: 无 task agent 自述可采信（round_001 为纯环境读取，无产物）。

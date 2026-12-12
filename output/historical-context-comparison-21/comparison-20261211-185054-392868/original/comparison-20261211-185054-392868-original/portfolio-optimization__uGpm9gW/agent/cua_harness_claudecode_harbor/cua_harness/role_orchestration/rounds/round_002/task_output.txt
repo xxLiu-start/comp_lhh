@@ -1,0 +1,211 @@
+所有核实步骤已完成。以下是完整事实清单。
+
+---
+
+## 事实清单（纯静态只读核实，2026-12-11）
+
+### 1. 文件存在性
+
+| 文件 | 存在 | 大小 | 修改时间 | 形态 |
+|------|------|------|----------|------|
+| `/app/portfolio_baseline.py` | 是 | 2331 B | 2025-10-24 | 纯 Python 参考实现（71 行） |
+| `/app/portfolio_optimized.c` | 是 | 1843 B | 2025-10-24 | C 扩展骨架（58 行），两个函数体为 TODO 占位 |
+| `/app/portfolio_optimized.py` | 是 | 994 B | 2025-10-24 | Python 包装器骨架（34 行），两个函数体为 TODO + NotImplementedError |
+| `/app/setup.py` | 是 | 350 B | 2025-10-24 | setuptools 构建脚本（11 行） |
+| `/app/benchmark.py` | 是 | 4266 B | 2025-10-24 | 基准测试脚本（125 行） |
+
+### 2. TODO 标记定位
+
+**`/app/portfolio_optimized.c`**（5 处）：
+
+| 行号 | 所属函数 | 函数签名 | TODO 内容 |
+|------|----------|----------|-----------|
+| 4 | （文件头注释） | — | `* TODO: Implement the optimized C functions below` |
+| 24 | `portfolio_risk_c` | `static PyObject* portfolio_risk_c(PyObject *self, PyObject *args)` | `// TODO: Implement portfolio risk calculation: sqrt(x^T * S * x)` |
+| 26 | `portfolio_risk_c` | 同上 | `return PyFloat_FromDouble(0.0);  // TODO: Replace with actual result` |
+| 36 | `portfolio_return_c` | `static PyObject* portfolio_return_c(PyObject *self, PyObject *args)` | `// TODO: Implement portfolio return calculation: weights^T * returns` |
+| 38 | `portfolio_return_c` | 同上 | `return PyFloat_FromDouble(0.0);  // TODO: Replace with actual result` |
+
+**`/app/portfolio_optimized.py`**（4 处）：
+
+| 行号 | 所属函数 | 函数签名 | TODO 内容 |
+|------|----------|----------|-----------|
+| 16 | `portfolio_risk_c` | `def portfolio_risk_c(weights, cov_matrix)` | `# TODO: Convert inputs to NumPy arrays and call C extension` |
+| 18 | `portfolio_risk_c` | 同上 | `raise NotImplementedError("TODO: Implement portfolio_risk_c wrapper")` |
+| 30 | `portfolio_return_c` | `def portfolio_return_c(weights, expected_returns)` | `# TODO: Convert inputs to NumPy arrays and call C extension` |
+| 32 | `portfolio_return_c` | 同上 | `raise NotImplementedError("TODO: Implement portfolio_return_c wrapper")` |
+
+**风险 `sqrt(x^T S x)` 入口点**：C 侧 `portfolio_risk_c`（行 16-27，实现体在行 24-26）；Python 侧 `portfolio_risk_c`（行 6-18，实现体在行 16-18）。
+
+**收益 `x^T r` 入口点**：C 侧 `portfolio_return_c`（行 29-39，实现体在行 36-38）；Python 侧 `portfolio_return_c`（行 20-32，实现体在行 30-32）。
+
+### 3. `benchmark.py` 三类判据
+
+**判据一：与基线 1e-10 一致性**
+- 实现位置：`test_correctness` 函数，行 42-47
+- 比较运算符：**严格小于 `<`**（非 `<=`）
+  - 行 45：`tolerance = 1e-10`
+  - 行 46：`risk_correct = risk_diff < tolerance`
+  - 行 47：`return_correct = return_diff < tolerance`
+- `risk_diff` 与 `return_diff` 均为 `abs(python_val - c_val)`（行 42-43）
+- 两个判据以 `and` 组合（行 54：`return risk_correct and return_correct`）
+
+**判据二：≥1.2× 加速**
+- 实现位置：`main` 函数内，行 85-99
+- 计时对象：**仅 risk 函数**（不含 return）
+  - 行 75：`python_time, risk_python = time_function(portfolio_risk_python, weights, cov)`
+  - 行 87：`c_time, risk_c = time_function(portfolio_risk_c, weights, cov)`
+- `time_function`（行 15-23）：调用 3 次，取 `min(times)`，使用 `time.perf_counter()`
+- speedup 计算式：行 88 `speedup = python_time / c_time`
+- 阈值：行 92 `required_speedup = 1.2`，行 93 `if speedup >= required_speedup`（**大于等于 `>=`**）
+
+**判据三：规模覆盖**
+- 实现位置：行 62
+- `test_sizes = [5000, 8000]`
+- **同时包含 5000 和 8000**，循环遍历（行 67：`for n in test_sizes`）
+
+### 4. `setup.py` 构建入口与依赖
+
+- 构建入口：`setup(name='portfolio_optimized', ext_modules=[module])`（行 9-10）
+- 扩展模块名：`portfolio_optimized_c`（行 4）
+- 源文件：`['portfolio_optimized.c']`（行 5）
+- 依赖：
+  - `numpy`（行 1：`import numpy`；行 6：`include_dirs=[numpy.get_include()]`）
+  - `setuptools`（行 2：`from setuptools import Extension, setup`）
+- 编译参数：`extra_compile_args=['-O3', '-ffast-math', '-funroll-loops']`（行 7）
+- 当前环境 numpy 版本：2.3.2，include 路径：`/usr/local/lib/python3.13/site-packages/numpy/_core/include`
+
+### 5. `portfolio_baseline.py` 数值语义
+
+- **权重 `weights`**：一维 Python list，长度 n，`float`（由 `random.random()` 生成后归一化，行 55-57）
+- **协方差矩阵 `cov_matrix`**：二维 Python list `[[float] * n] * n`，对称矩阵（行 43-49），对角线 0.01-0.05，非对角线 0-0.001
+- **收益向量 `expected_returns`**：一维 Python list，长度 n，`float`，范围 0.05-0.15（行 52）
+- **dtype**：全部为 Python 原生 `float`（C double 精度），无 NumPy 数组
+- **求和顺序**：
+  - `portfolio_risk_python`（行 11-29）：先逐行计算 `temp[i] = Σ_j cov[i][j]*weights[j]`（j 从 0 到 n-1），再计算 `risk_squared = Σ_i weights[i]*temp[i]`（i 从 0 到 n-1），最后 `math.sqrt(risk_squared)`
+  - `portfolio_return_python`（行 31-36）：`total_return = Σ_i weights[i]*expected_returns[i]`（i 从 0 到 n-1）
+- **随机种子**：`random.seed(42)`（行 40），保证可复现
+
+### 6. Python 与编译器版本
+
+- Python：**3.13.7**（`python3 --version` 输出）
+- C 编译器：**可用**
+  - `cc`：`/usr/bin/cc`，Debian 12.2.0-14+deb12u1，GCC 12.2.0
+  - `gcc`：`/usr/bin/gcc`，同上
+
+### 7. `/app/__pycache__` 清理
+
+- **清理前**：目录存在，含 1 个文件 `portfolio_baseline.cpython-313.pyc`（2962 B，时间戳 2026-12-11 10:56，为 round_001 遗留）
+- **清理操作**：`rm -rf /app/__pycache__`
+- **清理后**：目录不存在（`ls /app/__pycache__` 返回 "No such file or directory"，exit code 2）
+- 工作区已恢复干净状态
+
+### 执行过程说明
+
+本轮仅使用了只读命令（`ls`、`cat`/Read、`grep`、`python3 --version`、`which`、`cc --version`、`gcc --version`、`python3 -c "import numpy; print(...)"`）和一次清理命令（`rm -rf /app/__pycache__`）。未执行 `import portfolio_baseline`、`runpy`、`exec` 或任何会触发 `.pyc` 重新生成的操作。未修改任何源码文件。未运行 `setup.py` 构建或 `benchmark.py`。所有结论均可由上述文件内容和命令输出直接支撑。
+
+所有核实步骤已完成。以下是完整事实清单。
+
+---
+
+## 事实清单（纯静态只读核实，2026-12-11）
+
+### 1. 文件存在性
+
+| 文件 | 存在 | 大小 | 修改时间 | 形态 |
+|------|------|------|----------|------|
+| `/app/portfolio_baseline.py` | 是 | 2331 B | 2025-10-24 | 纯 Python 参考实现（71 行） |
+| `/app/portfolio_optimized.c` | 是 | 1843 B | 2025-10-24 | C 扩展骨架（58 行），两个函数体为 TODO 占位 |
+| `/app/portfolio_optimized.py` | 是 | 994 B | 2025-10-24 | Python 包装器骨架（34 行），两个函数体为 TODO + NotImplementedError |
+| `/app/setup.py` | 是 | 350 B | 2025-10-24 | setuptools 构建脚本（11 行） |
+| `/app/benchmark.py` | 是 | 4266 B | 2025-10-24 | 基准测试脚本（125 行） |
+
+### 2. TODO 标记定位
+
+**`/app/portfolio_optimized.c`**（5 处）：
+
+| 行号 | 所属函数 | 函数签名 | TODO 内容 |
+|------|----------|----------|-----------|
+| 4 | （文件头注释） | — | `* TODO: Implement the optimized C functions below` |
+| 24 | `portfolio_risk_c` | `static PyObject* portfolio_risk_c(PyObject *self, PyObject *args)` | `// TODO: Implement portfolio risk calculation: sqrt(x^T * S * x)` |
+| 26 | `portfolio_risk_c` | 同上 | `return PyFloat_FromDouble(0.0);  // TODO: Replace with actual result` |
+| 36 | `portfolio_return_c` | `static PyObject* portfolio_return_c(PyObject *self, PyObject *args)` | `// TODO: Implement portfolio return calculation: weights^T * returns` |
+| 38 | `portfolio_return_c` | 同上 | `return PyFloat_FromDouble(0.0);  // TODO: Replace with actual result` |
+
+**`/app/portfolio_optimized.py`**（4 处）：
+
+| 行号 | 所属函数 | 函数签名 | TODO 内容 |
+|------|----------|----------|-----------|
+| 16 | `portfolio_risk_c` | `def portfolio_risk_c(weights, cov_matrix)` | `# TODO: Convert inputs to NumPy arrays and call C extension` |
+| 18 | `portfolio_risk_c` | 同上 | `raise NotImplementedError("TODO: Implement portfolio_risk_c wrapper")` |
+| 30 | `portfolio_return_c` | `def portfolio_return_c(weights, expected_returns)` | `# TODO: Convert inputs to NumPy arrays and call C extension` |
+| 32 | `portfolio_return_c` | 同上 | `raise NotImplementedError("TODO: Implement portfolio_return_c wrapper")` |
+
+**风险 `sqrt(x^T S x)` 入口点**：C 侧 `portfolio_risk_c`（行 16-27，实现体在行 24-26）；Python 侧 `portfolio_risk_c`（行 6-18，实现体在行 16-18）。
+
+**收益 `x^T r` 入口点**：C 侧 `portfolio_return_c`（行 29-39，实现体在行 36-38）；Python 侧 `portfolio_return_c`（行 20-32，实现体在行 30-32）。
+
+### 3. `benchmark.py` 三类判据
+
+**判据一：与基线 1e-10 一致性**
+- 实现位置：`test_correctness` 函数，行 42-47
+- 比较运算符：**严格小于 `<`**（非 `<=`）
+  - 行 45：`tolerance = 1e-10`
+  - 行 46：`risk_correct = risk_diff < tolerance`
+  - 行 47：`return_correct = return_diff < tolerance`
+- `risk_diff` 与 `return_diff` 均为 `abs(python_val - c_val)`（行 42-43）
+- 两个判据以 `and` 组合（行 54：`return risk_correct and return_correct`）
+
+**判据二：≥1.2× 加速**
+- 实现位置：`main` 函数内，行 85-99
+- 计时对象：**仅 risk 函数**（不含 return）
+  - 行 75：`python_time, risk_python = time_function(portfolio_risk_python, weights, cov)`
+  - 行 87：`c_time, risk_c = time_function(portfolio_risk_c, weights, cov)`
+- `time_function`（行 15-23）：调用 3 次，取 `min(times)`，使用 `time.perf_counter()`
+- speedup 计算式：行 88 `speedup = python_time / c_time`
+- 阈值：行 92 `required_speedup = 1.2`，行 93 `if speedup >= required_speedup`（**大于等于 `>=`**）
+
+**判据三：规模覆盖**
+- 实现位置：行 62
+- `test_sizes = [5000, 8000]`
+- **同时包含 5000 和 8000**，循环遍历（行 67：`for n in test_sizes`）
+
+### 4. `setup.py` 构建入口与依赖
+
+- 构建入口：`setup(name='portfolio_optimized', ext_modules=[module])`（行 9-10）
+- 扩展模块名：`portfolio_optimized_c`（行 4）
+- 源文件：`['portfolio_optimized.c']`（行 5）
+- 依赖：
+  - `numpy`（行 1：`import numpy`；行 6：`include_dirs=[numpy.get_include()]`）
+  - `setuptools`（行 2：`from setuptools import Extension, setup`）
+- 编译参数：`extra_compile_args=['-O3', '-ffast-math', '-funroll-loops']`（行 7）
+- 当前环境 numpy 版本：2.3.2，include 路径：`/usr/local/lib/python3.13/site-packages/numpy/_core/include`
+
+### 5. `portfolio_baseline.py` 数值语义
+
+- **权重 `weights`**：一维 Python list，长度 n，`float`（由 `random.random()` 生成后归一化，行 55-57）
+- **协方差矩阵 `cov_matrix`**：二维 Python list `[[float] * n] * n`，对称矩阵（行 43-49），对角线 0.01-0.05，非对角线 0-0.001
+- **收益向量 `expected_returns`**：一维 Python list，长度 n，`float`，范围 0.05-0.15（行 52）
+- **dtype**：全部为 Python 原生 `float`（C double 精度），无 NumPy 数组
+- **求和顺序**：
+  - `portfolio_risk_python`（行 11-29）：先逐行计算 `temp[i] = Σ_j cov[i][j]*weights[j]`（j 从 0 到 n-1），再计算 `risk_squared = Σ_i weights[i]*temp[i]`（i 从 0 到 n-1），最后 `math.sqrt(risk_squared)`
+  - `portfolio_return_python`（行 31-36）：`total_return = Σ_i weights[i]*expected_returns[i]`（i 从 0 到 n-1）
+- **随机种子**：`random.seed(42)`（行 40），保证可复现
+
+### 6. Python 与编译器版本
+
+- Python：**3.13.7**（`python3 --version` 输出）
+- C 编译器：**可用**
+  - `cc`：`/usr/bin/cc`，Debian 12.2.0-14+deb12u1，GCC 12.2.0
+  - `gcc`：`/usr/bin/gcc`，同上
+
+### 7. `/app/__pycache__` 清理
+
+- **清理前**：目录存在，含 1 个文件 `portfolio_baseline.cpython-313.pyc`（2962 B，时间戳 2026-12-11 10:56，为 round_001 遗留）
+- **清理操作**：`rm -rf /app/__pycache__`
+- **清理后**：目录不存在（`ls /app/__pycache__` 返回 "No such file or directory"，exit code 2）
+- 工作区已恢复干净状态
+
+### 执行过程说明
+
+本轮仅使用了只读命令（`ls`、`cat`/Read、`grep`、`python3 --version`、`which`、`cc --version`、`gcc --version`、`python3 -c "import numpy; print(...)"`）和一次清理命令（`rm -rf /app/__pycache__`）。未执行 `import portfolio_baseline`、`runpy`、`exec` 或任何会触发 `.pyc` 重新生成的操作。未修改任何源码文件。未运行 `setup.py` 构建或 `benchmark.py`。所有结论均可由上述文件内容和命令输出直接支撑。

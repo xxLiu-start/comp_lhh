@@ -1,0 +1,10 @@
+当前任务状态:
+- 已完成: (无 verifier 审计事实，暂无可引用的已完成项)
+- 未完成:
+  - 两个交付计划文件尚未生成：`/app/task_file/output_data/plan_b1.jsonl`、`/app/task_file/output_data/plan_b2.jsonl`（output_data 目录当前无文件，待验证）。
+  - 尚未用权威成本模型 `/app/task_file/scripts/cost_model.py` 对任何计划做指标验证（待验证）。
+  - 输入数据规模与分布（请求数、prompt_len/gen_len 范围、对齐后 seq 唯一值数量）尚未量化（待验证）。
+- 阻塞/风险:
+  - 阈值非常紧（b1 cost 3.0e11、pad_ratio 0.055；b2 cost 4.8e10、pad_ratio 0.15），而 baseline 表现远差（b1 pad_ratio 1.4363、cost 2.4830e12）。成本模型中 decode 成本随批内 G_max 与 S_max 平方增长，且每 batch 有固定 overhead（1e7 cost / 8ms）与每 shape 编译成本，因此“请求数少的大批”与“大量小批”都是风险方向，需要数据分布才能定策略（待验证）。
+  - 跨两个 bucket 合计最多 8 个唯一 shape（seq_align,32,4096），shape 预算需在两桶间分配（待验证）。
+- 不可信/不可复用: (无)

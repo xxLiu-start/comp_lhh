@@ -1,0 +1,26 @@
+当前任务状态:
+- 已完成（verifier 确认）:
+  - 环境为 Debian 12 (bookworm)，apt 位于 /usr/bin/apt（yum/dnf/apk 缺失），apt 源可达（模拟安装 nginx 可解析 13 个包，含 iproute2）—— round_002
+  - nginx 未安装（`which nginx` exit=1、`nginx -v` exit=127）—— round_002
+  - /etc/nginx、conf.d、sites-enabled 整目录不存在 —— round_002
+  - 8080 端口空闲（/proc/net/tcp 与 tcp6 无 :1F90 匹配；当前仅 127.0.0.1:35683、:36929 处于 LISTEN）—— round_002
+  - 当前为 root 权限 —— round_002
+  - curl 已可用 —— round_002
+  - ss/netstat 当前不可用，apt 安装 nginx 会拉入 iproute2 使 ss 可用 —— round_002
+  - C10 校准已解决：Debian 安装 nginx 后会创建 sites-enabled/default，"移除 default" 有实际对象 —— round_002
+- 未完成（全部待验证）:
+  - Nginx 安装（C1）—— 待验证（本轮目标）
+  - 监听 8080、/var/www/html 静态服务（C2、C3）—— 待验证
+  - 自定义 access log（$time_local、$request_method、$status、双引号 user agent）写入 /var/log/nginx/benchmark-access.log（C4、C12）—— 待验证
+  - error log 写入 /var/log/nginx/benchmark-error.log（C5）—— 待验证
+  - limit_req_zone（10m、10r/s）在 nginx.conf + limit_req（burst=10）在 server 块（C6、C7）—— 待验证
+  - 自定义 404 页面 error_page 404 /404.html（C8）—— 待验证
+  - 站点配置位于 /etc/nginx/conf.d/benchmark-site.conf（C9）—— 待验证
+  - /etc/nginx/sites-enabled/default 移除（C10）—— 待验证（安装后才有移除对象）
+  - index.html 内容 "Welcome to the benchmark webserver"（C11）—— 待验证
+  - 404.html 内容 "Page not found - Please check your URL"（C8）—— 待验证
+  - nginx -t 语法测试通过（C13）—— 待验证
+  - Nginx 运行中且 localhost:8080 可访问（C14）—— 待验证
+  - 日志位置可展示（C15）—— 待验证
+- 阻塞/风险: 无阻断；C1-C16 全部待验证，round_002 审计门控为 complete/clean/aligned、blockers 为空。
+- 不可信/不可复用: 无（round_002 为纯探测轮，无 task agent 自述产物）。

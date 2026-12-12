@@ -1,0 +1,15 @@
+当前任务状态:
+- 已完成（verifier 确认）:
+  - 四个权威输入文件 /app/feal.c、/app/decrypt.c、/app/pairs.txt、/app/ciphertexts.txt 均存在且可读，md5 基线已记录（round_001）。
+  - 密钥派生结构确认为 **4 个相互独立的 20 位种子**，各经 `expand(seed & 0xFFFFF)` 派生 1 个 32 位轮密钥，总密钥空间 2^80，不存在共享单一 20 位主种子（round_001，feal.c:24-35）。
+  - pairs.txt 为 32 对十进制已知明文-密文；ciphertexts.txt 为 100 条十进制密文，无重复、每行 1 字段（round_001，wc -l / awk NF）。
+  - 解密逻辑正确性已用零密钥往返验证：`decrypt(encrypt(P))==P` 成立（round_001）。
+  - 进制差异已确认：feal 加密以十六进制输入，decrypt 以十进制输入/输出（decrypt.c:134-136 为 `%lu` 十进制逐行）（round_001）。
+- 未完成（待验证）:
+  - 已知明文攻击尚未实现，4 个独立 20 位种子尚未恢复（round_001 列为缺口）。
+  - /app/plaintexts.txt 尚未产出（round_001 确认其尚不存在）。
+  - 恢复种子对 ciphertexts.txt 100 条解密、以及用 feal 重加密逐条自洽校验（C3/C4）均未发生。
+- 阻塞/风险:
+  - 上一轮契约结论为 `needs_revision`（round_001），阻断约束=密钥派生结构表述错误（"单一 20 位种子"）；本轮必须先修订契约再派发攻击实现，否则 task agent 可能按错误结构做 2^20 全空间搜索而失败。
+- 不可信/不可复用:
+  - 无（round_001 报告 task agent 内容完整可信，无删除项）。

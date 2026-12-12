@@ -1,5 +1,0 @@
-当前任务状态:
-- 已完成: 无（尚无任何 verifier 证据）。
-- 未完成（待验证）: 工作目录中 `portfolio_baseline.py`、`portfolio_optimized.c`、`portfolio_optimized.py`、`setup.py`、`benchmark.py` 是否存在及其内容；C 骨架中 TODO 标记的位置与范围；构建命令 `python3 setup.py build_ext --inplace` 能否成功；`python3 benchmark.py` 的当前行为与输出；C 实现与 Python 基线在数值上是否一致（1e-10 容差）；在 ≥5000 资产下是否 ≥1.2 倍加速；能否处理至 8000 资产。
-- 阻塞/风险（待验证）: 若骨架文件缺失、TODO 位置不明或构建工具链（编译器、Python 开发头文件）不可用，则后续实现无法推进；当前无证据，标为待验证。
-- 不可信/不可复用: 无（无 task agent 自述可引用）。

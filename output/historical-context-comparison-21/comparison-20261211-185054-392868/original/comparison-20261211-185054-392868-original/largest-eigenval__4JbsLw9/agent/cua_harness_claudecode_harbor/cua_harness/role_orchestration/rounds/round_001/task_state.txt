@@ -1,0 +1,5 @@
+当前任务状态:
+- 已完成: 无（尚无 verifier 证据）。
+- 未完成: 待验证 `/app/eigen.py` 中 `find_dominant_eigenvalue_and_eigenvector` 的当前实现状态与签名；待验证 `/app/eval.py` 的基准测量方式与参考解法；待实现并优化该函数。
+- 阻塞/风险: 无（尚未出现 verifier 报告指出的阻断约束）。
+- 不可信/不可复用: 无。

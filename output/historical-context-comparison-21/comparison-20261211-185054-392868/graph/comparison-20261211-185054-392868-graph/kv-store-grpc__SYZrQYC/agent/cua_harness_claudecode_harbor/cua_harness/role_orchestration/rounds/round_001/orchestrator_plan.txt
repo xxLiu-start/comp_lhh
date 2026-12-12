@@ -1,0 +1,40 @@
+当前任务状态:
+- 已完成: 无（尚无任何 verifier 审计证据）。
+- 未完成: 全部原始要求均待推进——安装 grpcio/grpcio-tools、创建 /app/kv-store.proto、生成 pb2 文件、创建 /app/server.py、后台运行 server（待验证）。
+- 阻塞/风险: 无已知阻塞（待验证环境是否具备 Python 与 pip、网络是否可安装依赖）。
+- 不可信/不可复用: 无（无历史自述可复用）。
+
+任务契约:
+- 目标解释校准: 构建一个基于 gRPC 的简单 KV 存储服务端，用 Python dict 记录不同 string key 的 number 值，客户端通过 RPC 通信。交付物为: 系统级安装的 grpcio 1.73.0 与 grpcio-tools 1.73.0、/app/kv-store.proto（service KVStore，含 GetVal/SetVal 两个 RPC 及指定请求/响应消息与字段）、由 proto 生成的 {class name}_pb2.py 与 {class name}_pb2_grpc.py（置于 /app）、/app/server.py（类名 Server，端口 5328），以及后台持续运行的 server 进程。
+- 已验证环境事实: 无（第一轮，尚未有 verifier 或真实环境证据确认 /app 内容、Python/pip 可用性、已安装包版本）。
+- 待验证假设: /app 目录存在且可写；Python 与 pip 可用；网络可安装 grpcio 1.73.0；当前未安装该版本；尚未存在 kv-store.proto、server.py 及生成文件；端口 5328 未被占用。
+- 最终成功状态: grpcio 与 grpcio-tools 均为 1.73.0 且系统级可见；/app/kv-store.proto 内容满足 service/消息/字段定义；/app 下存在由该 proto 生成的两个 Python 文件；/app/server.py 存在且定义 Server 类并绑定端口 5328；server.py 进程在后台存活并可被非交互检查到。
+- 验收约束:
+  - C1 [blocking] 依赖版本与范围: 原题依据=“Install grpcio (1.73.0) and grpcio-tools (1.73.0) ... system-wide”; 必须成立=两包均安装且版本精确为 1.73.0，且为系统级（非仅当前 venv/用户级）; 验证方式=pip show / import 版本检查; 阻断条件=版本非 1.73.0 或未系统级安装。
+  - C2 [blocking] proto 文件名与路径: 原题依据=“Create a file /app/kv-store.proto”; 必须成立=文件精确位于 /app/kv-store.proto; 验证方式=读取该路径; 阻断条件=路径或文件名不符。
+  - C3 [blocking] service 与 RPC 定义: 原题依据=“service called KVStore ... GetVal ... SetVal”; 必须成立=proto 含 service KVStore，GetVal 接收 GetValRequest(key: string) 返回 GetValResponse(val: int)，SetVal 接收 SetValRequest(key: string, value: int) 返回 SetValResponse(val: int); 验证方式=读取 proto 内容比对字段与类型; 阻断条件=消息名/字段名/类型/返回类型不符或缺失。
+  - C4 [blocking] 生成文件存在且由 proto 产生: 原题依据=“Generate the Python code ... {class name}_pb2.py and {class name}_pb2_grpc.py ... place them in the /app directory”; 必须成立=/app 下存在对应两个生成文件且能由该 proto 编译得到; 验证方式=文件存在性 + 重新生成比对; 阻断条件=文件缺失、命名不符或并非由本 proto 生成。
+  - C5 [blocking] server.py 路径/类名/端口: 原题依据=“Create /app/server.py ... in a class called Server. You will use port 5328”; 必须成立=文件位于 /app/server.py，内含名为 Server 的类实现 KVStore 服务，使用 Python dict 存储，绑定端口 5328; 验证方式=读取代码确认类名、dict 存储与端口; 阻断条件=路径/类名/端口不符或未用 dict。
+  - C6 [blocking] 后台持续运行: 原题依据=“Run the server.py file and keep it running in the background”; 必须成立=server.py 进程在后台存活（非前台阻塞、非一次性退出）; 验证方式=进程/端口非交互检查; 阻断条件=进程未运行或已退出。
+  - C7 [blocking] 禁止捷径/不做多余: 原题依据=交付物清单为上述五项; 必须成立=不引入替代实现（如非 gRPC、非指定端口/路径/类名），不遗漏任一交付物; 验证方式=逐项比对; 阻断条件=任一交付物缺失或被替代。
+- 状态载体: 系统 Python 包环境（grpcio/grpcio-tools 版本）、/app/kv-store.proto、/app 下两个生成 .py 文件、/app/server.py、以及后台 server 进程/端口 5328 的运行时状态。
+- 权威输入闭包: 原始任务文本（文件名、service/消息/字段名与类型、端口 5328、类名 Server、包版本 1.73.0、system-wide、后台运行）；/app 目录真实状态；Python/pip 与网络环境真实状态。
+- 状态产生流程: 安装依赖 → 编写 proto → 用 grpcio-tools 生成 pb2 文件 → 编写 server.py → 后台启动 server 并保持存活。
+- 提交/持久化边界: 依赖持久化到系统包环境；proto、生成文件、server.py 持久化到 /app；server 运行态持久化为后台进程（本轮不要求写额外配置或提交到版本库）。
+- 候选选择与污染边界: 每轮只推进一个主状态变化；不得因某一步未完成而跳改后续交付物；生成文件必须来自本 proto，避免手写替代。
+- 可接受证据: verifier 对包版本、文件存在与内容、生成文件、server.py 代码、后台进程/端口的逐项非交互审计。
+- 不可接受捷径: 手写 pb2 文件冒充生成、用非 5328 端口、非 Server 类名、非 dict 存储、前台阻塞运行、版本不符、仅安装到临时 venv。
+
+依赖判断:
+- 目标状态: 系统 Python 环境中 grpcio 与 grpcio-tools 均为 1.73.0 且系统级可见，作为后续生成 pb2 与运行 server 的前置依赖状态。
+- 状态创建者: CLI
+- 已满足前置: 无（尚无 verifier 证据确认任何前置）。
+- 未满足前置: Python/pip 可用性与当前已安装版本未知；grpcio 1.73.0 与 grpcio-tools 1.73.0 尚未被确认为已安装（待验证）。
+- 本轮路由理由: 安装依赖是整条状态产生流程的最上游前置，且后续 proto 生成、server 运行都依赖它；当前没有任何 verifier 确认的已满足前置，故本轮先补齐该关键前置，不直接派最终交付任务。
+
+下一步: CLI任务
+任务: 在系统级 Python 环境中安装 grpcio 与 grpcio-tools，使二者版本均精确为 1.73.0 并可被系统 Python 导入；若已存在不同版本则修正到 1.73.0，完成后给出可复核的版本证据。
+验收标准: 版本查询（如 pip show 或 import 后读取 __version__）显示 grpcio==1.73.0 且 grpcio-tools==1.73.0，且为系统级安装。
+相关验证报告: 无（第一轮，尚无 verifier round 可引用）。
+相关已验证状态: 无（依赖安装状态待验证）。
+边界: 本轮主目标仅为依赖安装与版本确认，不创建 proto、不生成 pb2、不编写或启动 server.py；证据来源为包管理器/导入版本查询的真实输出；避免只装入临时 venv 或用户级目录，避免版本偏离 1.73.0。

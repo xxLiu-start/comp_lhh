@@ -1,0 +1,5 @@
+当前任务状态:
+- 已完成: 无（尚无任何 verifier 审计证据）。
+- 未完成: 在 /app 下交付可运行的二进制 `cli_tool`（调用形式 `./cli_tool weights.json image.png`，仅输出预测数字 0-9）、模型权重文件 `weights.json`、以及仅含预测数字的 `prediction.txt` —— 全部待验证。
+- 阻塞/风险: 无已知阻塞；但环境能力未知，若 /app 缺少可用的模型训练/推理运行时（Python+numpy/torch 等）且无法联网获取 MNIST 数据，则 `weights.json` 的权威来源可能受限，需先探明再决定路径。
+- 不可信/不可复用: 无（无 task agent 自述）。

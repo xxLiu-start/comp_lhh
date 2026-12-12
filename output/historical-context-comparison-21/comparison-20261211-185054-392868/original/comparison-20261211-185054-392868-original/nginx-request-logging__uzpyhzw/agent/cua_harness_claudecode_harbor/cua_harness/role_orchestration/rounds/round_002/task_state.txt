@@ -1,0 +1,26 @@
+当前任务状态:
+
+- 已完成:
+  - 环境探测（round_001 确认）：Nginx 未安装（`which nginx` rc=1、`nginx -v` rc=127、dpkg 无匹配）；包管理器为 apt（`/usr/bin/apt`、`/usr/bin/apt-get` 存在，无 dnf/yum/zypper/pacman/apk）；`/etc/nginx` 目录不存在；`/etc/nginx/conf.d` 与 `/etc/nginx/sites-enabled` 均不存在；8080 端口未占用（`/proc/net/tcp*` 无 `:1F90`，仅 127.0.0.1:36003 与 127.0.0.11:38091 在 LISTEN）；`/var/www/html` 与 `/var/log/nginx` 不存在。
+- 未完成（C1–C16 全部待验证，round_001 结论均为 unknown）:
+  - C1 Nginx 安装 —— 待验证（round_001 确认当前未安装）
+  - C2 监听 8080 且 localhost:8080 可达 —— 待验证
+  - C3 静态根 /var/www/html —— 待验证
+  - C4 访问日志字段（$time_local、$request_method、$status、双引号包裹的 $http_user_agent）与路径 /var/log/nginx/benchmark-access.log —— 待验证
+  - C5 错误日志 /var/log/nginx/benchmark-error.log —— 待验证
+  - C6 限流参数 10 rps/IP、burst 10、10MB zone —— 待验证
+  - C7 limit_req_zone 在 /etc/nginx/nginx.conf、limit_req 在 server block —— 待验证
+  - C8 自定义 404（error_page 404 /404.html）—— 待验证
+  - C9 server 配置在 /etc/nginx/conf.d/benchmark-site.conf —— 待验证
+  - C10 /etc/nginx/sites-enabled/default 已移除 —— 待验证
+  - C11 index.html 内容 "Welcome to the benchmark webserver" —— 待验证
+  - C12 404.html 内容 "Page not found - Please check your URL" —— 待验证
+  - C13 /etc/nginx/nginx.conf 自定义 log_format —— 待验证
+  - C14 nginx -t 通过 —— 待验证
+  - C15 Nginx 运行且 localhost:8080 正常响应 —— 待验证
+  - C16 /var/log/nginx/benchmark-access.log 存在并可展示 —— 待验证
+- 阻塞/风险:
+  - round_001 确认 apt 可用，安装路径无阻塞风险。
+  - 风险：Debian/Ubuntu 包安装后会自动生成 /etc/nginx/sites-enabled/default（C10 需显式删除）；/var/www/html 与 /var/log/nginx 是否随包创建需安装后确认，否则要手动 mkdir（round_001 建议）。
+  - 风险：round_001 指出 C4 的 UA 双引号与 C7 的 limit_req_zone 位置是评分高风险点，交付后必须逐条复核。
+- 不可信/不可复用: (无 task agent 自述，暂无)

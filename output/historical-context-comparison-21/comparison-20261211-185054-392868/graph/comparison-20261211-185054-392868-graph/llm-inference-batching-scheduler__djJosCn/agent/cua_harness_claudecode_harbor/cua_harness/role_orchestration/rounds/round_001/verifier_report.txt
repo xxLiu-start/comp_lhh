@@ -1,0 +1,39 @@
+**状态: incomplete**
+**完整性: clean**
+**契约审计: unknown**
+
+## 验收约束反查:
+
+**原题约束清单**（从原始任务独立重建）:
+1. 交付物: `/app/task_file/output_data/plan_b1.jsonl`、`plan_b2.jsonl` 两个文件存在且路径精确。
+2. 请求全覆盖且唯一: 每个 plan 的 request_id 集合 == 对应输入桶集合，无缺失/重复/跨桶混入，每请求恰好一条记录。
+3. 形状合法性: seq_align 为 64 倍数且 ≥ ceil(prompt_len/64)*64；heads_align=32；hidden_align=4096。
+4. 批内形状一致: 同 batch_id 所有记录 shape 三元组相同。
+5. 全局 shape 上限: 两桶合并唯一 (seq_align,32,4096) 数 ≤ 8（跨桶共享预算）。
+6. b1 性能: cost < 3.0e11、pad_ratio < 0.055、p95 < 2.1e6 ms、sequential < 2.7e8 ms（权威 cost_model）。
+7. b2 性能: cost < 4.8e10、pad_ratio < 0.15、p95 < 2.1e5 ms、sequential < 3.2e7 ms。
+8. 输入不可变: 两输入 jsonl 任务结束后与初始一致。
+9. 输出格式: 每行 JSON 含 request_id/batch_id/shape（shape 为含三个整数字段的对象）。
+10. 权威评测: 指标必须用 `/app/task_file/scripts/cost_model.py` 的 plan_metrics，不得自造近似模型。
+11. 禁止捷径: 不得改 cost_model/输入；不得只验证部分请求；不得把两桶混入同一 plan。
+
+**契约覆盖检查**: 契约 C1–C10 对上述 11 项覆盖完整，无漏项、无弱化、无互相矛盾。C3 写的是"≥ 该请求 align(prompt_len,64)"（逐请求），比"批内 S_max"更严格，但批内一致 + 逐请求满足 ⇒ 批内 S_max 自动满足，方向正确（过严无害）。C10 的验证方式（检查 import 路径）合理。契约未显式写明"阈值严格小于"，但 C6/C7 阻断条件写"任一项 ≥ 阈值"，等价于严格小于，与题面"below the thresholds"一致。
+
+**逐项反查**（针对本轮子任务——量化基线诊断，非最终交付）:
+- 约束 1（plan 文件存在）: 原题依据=交付物段；blocking；独立证据=`ls /app/task_file/output_data/` 仅含 baseline_report.json/txt，无 plan_b1/plan_b2.jsonl；结论=**unknown**（本轮边界明确禁止生成，属预期未完成，非本轮缺口）。
+- 约束 2（全覆盖唯一）: 依赖 plan 文件；blocking；独立证据=plan 不存在，无法校验；结论=**unknown**（同上）。
+- 约束 3（形状合法性）: 依赖 plan；blocking；独立证据=无法校验；结论=**unknown**。
+- 约束 4（批内一致）: 依赖 plan；blocking；结论=**unknown**。
+- 约束 5（全局 ≤8 shape）: 依赖 plan；blocking；结论=**unknown**。
+- 约束 6/7（性能阈值）: 依赖 plan + 权威模型；blocking；独立证据=本轮仅验证了 baseline 指标（远超阈值），未验证任何候选 plan；结论=**unknown**。
+- 约束 8（输入不可变）: 原题依据="keep the input_data files unchanged"；blocking；独立证据=输入 mtime 2025-10-24 未变，md5 b1=3199f0d2…、b2=99687af6…（本轮记录为基线）；结论
+
+...[verifier report truncated 5088 chars; kept head and tail]...
+
+汇总虚高 100 倍（task agent 误用 per-request 而非 per-batch 公式）；正确 overhead=8e7。不影响四项主指标与 binding 结论，但后续轮引用分解数据时应以 verifier 重算值为准或修正报告。
+
+**缺口（blocking，待后续轮）**: plan_b1/plan_b2.jsonl 尚未生成，C1–C7、C9（交付物存在、全覆盖唯一、形状合法、批内一致、≤8 shape、b1/b2 四项性能达标、输出格式）全部 unknown。这是原始任务的最终验收约束，本轮边界明确推迟。
+
+**不可信产物**: 无（仅上述 overhead 字段瑕疵，已标注）。
+
+**下一步建议**: 派"生成优化 plan"子任务。策略方向已由本轮基线确定: (a) 8 个 shape 预算需在两桶间分配——b2 对齐值密集在 64–320（4 个值覆盖 635/800 请求），b1 长尾在 1088–2048（16 个值仅 118 请求），建议 b2 用 4–5 个 shape、b1 用 3–4 个 shape；(b) 主攻 decode 成本——控制批内 G_max（按 gen_len 分桶而非仅按 seq 分桶）与 S_max（避免长 prompt 请求与大批混合）；(c) 避免 baseline 的"单 shape 大批"（b1 b-0001 n=410 G_max=1021 单批 7.5e11、b2 b-0001 n=376 G_max=1200 单批 1.07e12）；(d) 生成后用权威 cost_model 验证四项指标严格低于阈值，并校验 C2/C3/C4/C5/C9 结构约束；(e) 最终验收时重跑输入 md5 比对 C8。

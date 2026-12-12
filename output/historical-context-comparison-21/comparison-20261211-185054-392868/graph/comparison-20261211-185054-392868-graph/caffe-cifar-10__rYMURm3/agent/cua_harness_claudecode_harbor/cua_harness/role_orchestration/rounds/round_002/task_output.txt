@@ -1,0 +1,69 @@
+/app/caffe 不存在，需要克隆。先检查 git 和网络可用性。
+
+GitHub 可达。现在克隆 BVLC/caffe 仓库并切换到 v1.0 tag。
+
+克隆完成。现在切换到 v1.0 tag 并验证。
+
+Tag 名称是 `1.0` 而不是 `v1.0`。让我检查该 tag 对应的 commit。
+
+Tag `1.0` 对应 commit `eeebdab16155d34ff8f5f42137da7df4d1c7eab0`，与 round_001 确认的 `eeebdab` 一致。现在 checkout 到该 tag。
+
+成功 checkout 到 tag `1.0` (commit `eeebdab1`)。现在验证所有验收标准。
+
+所有验收标准已验证通过。让我汇总确认：
+
+任务完成。以下是执行报告：
+
+## 执行过程
+
+1. **确认 /app/caffe 不存在**：`ls /app/caffe` 返回 "No such file or directory"。
+2. **确认 GitHub 可达**：`curl -sI https://github.com/BVLC/caffe` 返回 HTTP 200。
+3. **克隆仓库**：`git clone https://github.com/BVLC/caffe.git /app/caffe`，成功完成。
+4. **切换到 1.0 tag**：发现该仓库的 tag 名称是 `1.0`（非 `v1.0`），执行 `git checkout 1.0`，HEAD 定位到 commit `eeebdab16155d34ff8f5f42137da7df4d1c7eab0`。
+
+## 验收标准验证
+
+| 标准 | 结果 |
+|------|------|
+| /app/caffe 存在且为 git 仓库 | ✅ `git rev-parse --git-dir` → `.git` |
+| 版本标识确认为 1.0.0 | ✅ `git describe --tags` → `1.0`；commit `eeebdab1`（即 `eeebdab`）；`CMakeLists.txt` 中 `CAFFE_TARGET_VERSION "1.0.0"`；`Makefile` 中 `DYNAMIC_VERSION 1.0.0` |
+| 源码结构完整 | ✅ `Makefile.config.example`、`src/`（含 `caffe/`、`gtest/`）、`examples/cifar10/`（含 20 个文件）均存在 |
+| BVLC 原始仓库 | ✅ remote origin = `https://github.com/BVLC/caffe.git` |
+| 未改动源码 | ✅ `git status --short` 输出为空，working tree clean |
+
+## 产物路径
+
+- `/app/caffe/` — BVLC Caffe 1.0.0 完整源码树（git 仓库，detached HEAD at tag `1.0`，commit `eeebdab1`）
+
+## 备注
+
+- 该仓库的 tag 实际名称是 `1.0` 而非 `v1.0`，但 round_001 中记录的 "tag v1.0" 应指的就是这个 tag（commit 完全匹配 `eeebdab`）。
+- 未执行任何构建、依赖安装、数据下载或训练操作，严格在边界内。
+
+任务完成。以下是执行报告：
+
+## 执行过程
+
+1. **确认 /app/caffe 不存在**：`ls /app/caffe` 返回 "No such file or directory"。
+2. **确认 GitHub 可达**：`curl -sI https://github.com/BVLC/caffe` 返回 HTTP 200。
+3. **克隆仓库**：`git clone https://github.com/BVLC/caffe.git /app/caffe`，成功完成。
+4. **切换到 1.0 tag**：发现该仓库的 tag 名称是 `1.0`（非 `v1.0`），执行 `git checkout 1.0`，HEAD 定位到 commit `eeebdab16155d34ff8f5f42137da7df4d1c7eab0`。
+
+## 验收标准验证
+
+| 标准 | 结果 |
+|------|------|
+| /app/caffe 存在且为 git 仓库 | ✅ `git rev-parse --git-dir` → `.git` |
+| 版本标识确认为 1.0.0 | ✅ `git describe --tags` → `1.0`；commit `eeebdab1`（即 `eeebdab`）；`CMakeLists.txt` 中 `CAFFE_TARGET_VERSION "1.0.0"`；`Makefile` 中 `DYNAMIC_VERSION 1.0.0` |
+| 源码结构完整 | ✅ `Makefile.config.example`、`src/`（含 `caffe/`、`gtest/`）、`examples/cifar10/`（含 20 个文件）均存在 |
+| BVLC 原始仓库 | ✅ remote origin = `https://github.com/BVLC/caffe.git` |
+| 未改动源码 | ✅ `git status --short` 输出为空，working tree clean |
+
+## 产物路径
+
+- `/app/caffe/` — BVLC Caffe 1.0.0 完整源码树（git 仓库，detached HEAD at tag `1.0`，commit `eeebdab1`）
+
+## 备注
+
+- 该仓库的 tag 实际名称是 `1.0` 而非 `v1.0`，但 round_001 中记录的 "tag v1.0" 应指的就是这个 tag（commit 完全匹配 `eeebdab`）。
+- 未执行任何构建、依赖安装、数据下载或训练操作，严格在边界内。

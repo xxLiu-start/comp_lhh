@@ -1,0 +1,53 @@
+The local package index is stale — several .deb files 404 (nginx 1.22.1-9+deb12u2, libcap2, etc. have been superseded upstream). Refreshing the index and retrying:
+
+安装完成，验收标准全部满足。
+
+## 真实执行过程
+
+1. **首次安装失败**：`apt-get install -y nginx` 报 5 个 404（nginx 1.22.1-9+deb12u2、libcap2-bin、libpam-cap、libbpf1 等）——本地包索引过期，上游已发布更新版本（deb12u12 等）。
+2. **修复并重试**：`apt-get update` 刷新索引（bookworm main + security），再 `apt-get install -y nginx` 成功。实际安装 13 个包：nginx 1.22.1-9+deb12u12、nginx-common、iproute2 6.1.0-3 及依赖（libcap2-bin、libbpf1、libpam-cap 等）。
+3. **安装日志证据**：`Setting up nginx (1.22.1-9+deb12u12)`、`Setting up iproute2 (6.1.0-3)` 均正常完成。debconf 的 frontend 警告（TERM 未设置，回退到 Teletype）无碍；`policy-rc.d denied execution of start` 说明服务未被启动——符合边界要求。
+
+## 只读验证结果
+
+| 检查项 | 结果 |
+|---|---|
+| `nginx -v` | `nginx version: nginx/1.22.1` ✅ |
+| `/etc/nginx` | 存在，含完整标准结构（nginx.conf、conf.d、sites-available、sites-enabled、modules-*、snippets 等）✅ |
+| `/etc/nginx/conf.d` | 存在（空目录，Debian 默认）✅ |
+| `/etc/nginx/sites-enabled/default` | 存在，符号链接 → `/etc/nginx/sites-available/default`（为后续 C10 移除就绪）✅ |
+| `command -v ss` | `/usr/bin/ss` ✅ |
+
+## 边界遵守
+
+未写任何配置文件、未创建 /var/www/html 或静态文件、未移除 sites-enabled/default、未启动/重载 nginx、未运行 `nginx -t`。未使用替代包管理器或手动二进制。
+
+## 剩余问题
+
+无。唯一插曲是首次安装因索引过期 404，已通过 `apt-get update`（apt 源内操作，round_001 已确认源可达）解决，未越界。
+
+安装完成，验收标准全部满足。
+
+## 真实执行过程
+
+1. **首次安装失败**：`apt-get install -y nginx` 报 5 个 404（nginx 1.22.1-9+deb12u2、libcap2-bin、libpam-cap、libbpf1 等）——本地包索引过期，上游已发布更新版本（deb12u12 等）。
+2. **修复并重试**：`apt-get update` 刷新索引（bookworm main + security），再 `apt-get install -y nginx` 成功。实际安装 13 个包：nginx 1.22.1-9+deb12u12、nginx-common、iproute2 6.1.0-3 及依赖（libcap2-bin、libbpf1、libpam-cap 等）。
+3. **安装日志证据**：`Setting up nginx (1.22.1-9+deb12u12)`、`Setting up iproute2 (6.1.0-3)` 均正常完成。debconf 的 frontend 警告（TERM 未设置，回退到 Teletype）无碍；`policy-rc.d denied execution of start` 说明服务未被启动——符合边界要求。
+
+## 只读验证结果
+
+| 检查项 | 结果 |
+|---|---|
+| `nginx -v` | `nginx version: nginx/1.22.1` ✅ |
+| `/etc/nginx` | 存在，含完整标准结构（nginx.conf、conf.d、sites-available、sites-enabled、modules-*、snippets 等）✅ |
+| `/etc/nginx/conf.d` | 存在（空目录，Debian 默认）✅ |
+| `/etc/nginx/sites-enabled/default` | 存在，符号链接 → `/etc/nginx/sites-available/default`（为后续 C10 移除就绪）✅ |
+| `command -v ss` | `/usr/bin/ss` ✅ |
+
+## 边界遵守
+
+未写任何配置文件、未创建 /var/www/html 或静态文件、未移除 sites-enabled/default、未启动/重载 nginx、未运行 `nginx -t`。未使用替代包管理器或手动二进制。
+
+## 剩余问题
+
+无。唯一插曲是首次安装因索引过期 404，已通过 `apt-get update`（apt 源内操作，round_001 已确认源可达）解决，未越界。

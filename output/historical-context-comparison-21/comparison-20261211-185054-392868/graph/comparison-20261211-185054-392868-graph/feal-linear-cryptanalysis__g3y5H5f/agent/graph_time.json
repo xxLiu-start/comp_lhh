@@ -1,0 +1,19 @@
+{
+  "wall_elapsed_seconds": 2712.681567438878,
+  "graph_overhead_seconds": 912.2588384794071,
+  "task_elapsed_seconds": 1800.422728959471,
+  "agent_execution_seconds": 1800.422728959471,
+  "end_to_end_seconds": 2712.681567438878,
+  "graph_maintenance_seconds": 889.4321707570925,
+  "graph_retrieval_seconds": 22.82665512058884,
+  "graph_utility_seconds": 1.260172575712204e-05,
+  "graph_overhead_by_kind": {
+    "maintenance": 889.4321707570925,
+    "retrieval": 22.82665512058884,
+    "utility": 1.260172575712204e-05
+  },
+  "task_timeout_seconds": 1800.0,
+  "time_accounting": "exclude_graph",
+  "budget_elapsed_seconds": 1800.422728959471,
+  "graph_root": "/data0/liuxule/project/LHH/llh/LongHorizon-Harness/runtime/historical_context/terminal-bench-2.0-inspect/feal-linear-cryptanalysis/2bee6d55-be21-4236-a59e-d1714cf414b3"
+}

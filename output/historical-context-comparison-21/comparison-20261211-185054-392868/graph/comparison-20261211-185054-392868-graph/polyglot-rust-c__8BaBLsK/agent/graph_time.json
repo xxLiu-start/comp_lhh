@@ -1,0 +1,19 @@
+{
+  "wall_elapsed_seconds": 1348.9505498828366,
+  "graph_overhead_seconds": 448.47049575392157,
+  "task_elapsed_seconds": 900.4800541289151,
+  "agent_execution_seconds": 900.4800541289151,
+  "end_to_end_seconds": 1348.9505498828366,
+  "graph_maintenance_seconds": 438.7663831776008,
+  "graph_retrieval_seconds": 9.704100250266492,
+  "graph_utility_seconds": 1.2326054275035858e-05,
+  "graph_overhead_by_kind": {
+    "maintenance": 438.7663831776008,
+    "retrieval": 9.704100250266492,
+    "utility": 1.2326054275035858e-05
+  },
+  "task_timeout_seconds": 900.0,
+  "time_accounting": "exclude_graph",
+  "budget_elapsed_seconds": 900.4800541289151,
+  "graph_root": "/data0/liuxule/project/LHH/llh/LongHorizon-Harness/runtime/historical_context/terminal-bench-2.0-inspect/polyglot-rust-c/15c2ad8f-c2a7-4f4e-99fe-25029e4a047d"
+}

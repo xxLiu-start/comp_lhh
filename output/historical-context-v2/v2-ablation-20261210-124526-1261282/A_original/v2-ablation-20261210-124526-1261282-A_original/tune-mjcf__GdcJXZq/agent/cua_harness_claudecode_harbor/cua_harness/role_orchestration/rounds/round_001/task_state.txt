@@ -1,6 +1,0 @@
-当前任务状态:
-- 已完成: 无（尚无 verifier 审计证据）。
-- 未完成: 待验证。/app/model.xml 尚不存在（Glob 仅见 model_ref.xml、eval.py）；需由 CLI 子任务创建。
-- 阻塞/风险: 待验证。model_ref.xml 通过 `<extension>` 依赖 `mujoco.elasticity.cable` 插件；原始任务称"无需寻找插件、将用全新 MuJoCo 安装测试 model.xml"，故 model.xml 必须不依赖任何插件即可被加载并仿真。当前环境是否已安装该插件、`python eval.py` 能否直接跑通（含 mujoco/numpy 可用性）均待验证。
-- 不可信/不可复用: 无。
-- 已读环境事实（编排器直接读取，非 verifier 审计，最终须 verifier 确认）: eval.py 以相对路径 `model.xml`/`model_ref.xml` 从 /app 运行；正确性测试用随机种子抖动 qpos 后各仿真 2.0s（步数 `int(2.0/timestep)`），比较 FULLPHYSICS 状态需 `np.allclose(atol=1e-5)` 且无 NaN/Inf；速度测试取 20 次运行均值，要求 `act_time_pctg <= 0.6`。model_ref.xml 为 cable 复合体（41 段、`count="41 1 1"`）+ slider，含 connect 等式、contact exclude、motor actuator。

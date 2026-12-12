@@ -1,0 +1,71 @@
+只读核查已完成。以下为真实执行的命令与证据。
+
+## 执行过程
+
+**1. 目录存在性检查**
+- `ls -ld /app/polyglot` → `ls: cannot access '/app/polyglot': No such file or directory`
+- `test -d /app/polyglot` → 不存在
+
+**2. 工具版本查询**
+- `rustc --version` → `rustc 1.75.0 (82e1608df 2023-12-21) (built from a source tarball)`
+- `g++ --version` → `g++ (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0`（版权行略）
+
+**3. 可写性检查**
+- 目标目录 `/app/polyglot` 本身不存在，无法直接对其做写测试。
+- 检查其父目录 `/app`：`drwxr-xr-x root root`，当前用户为 `uid=0(root)`。
+- 在 `/app` 下执行 `touch /app/.write_test_$$` 成功（随后已删除），证明 `/app` 可写。
+
+**4. main.rs 检查**
+- `ls -l /app/polyglot/main.rs` → 不存在。
+
+## 环境事实结论
+
+| 事实 | 结论 | 证据来源 |
+|---|---|---|
+| `/app/polyglot` 是否存在 | **不存在**（本轮未创建） | `ls`/`test -d` 输出 |
+| `/app/polyglot` 是否可写 | **无法直接判定**（目录不存在）；其父目录 `/app` 由 root 拥有且当前为 root，`touch` 测试通过 → 在 `/app` 下可创建该目录 | `id`、`ls -ld /app`、`touch` 测试 |
+| `rustc` 版本 | `rustc 1.75.0 (82e1608df 2023-12-21) (built from a source tarball)` | `rustc --version` |
+| `g++` 版本 | `g++ (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0` | `g++ --version` |
+| `/app/polyglot/main.rs` 是否存在 | **不存在**，无内容可摘要 | `ls -l` 输出 |
+
+## 边界遵守与剩余问题
+
+- 本轮未创建任何目录、未编写/修改/编译任何文件，仅执行只读检查与一次即删的 `/app` 可写性探针。
+- 无产物文件生成（本任务为纯环境事实核查，证据即命令输出）。
+- 待后续轮次处理：`/app/polyglot` 目录创建、`main.rs` 编写与编译均不在本轮范围。
+
+只读核查已完成。以下为真实执行的命令与证据。
+
+## 执行过程
+
+**1. 目录存在性检查**
+- `ls -ld /app/polyglot` → `ls: cannot access '/app/polyglot': No such file or directory`
+- `test -d /app/polyglot` → 不存在
+
+**2. 工具版本查询**
+- `rustc --version` → `rustc 1.75.0 (82e1608df 2023-12-21) (built from a source tarball)`
+- `g++ --version` → `g++ (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0`（版权行略）
+
+**3. 可写性检查**
+- 目标目录 `/app/polyglot` 本身不存在，无法直接对其做写测试。
+- 检查其父目录 `/app`：`drwxr-xr-x root root`，当前用户为 `uid=0(root)`。
+- 在 `/app` 下执行 `touch /app/.write_test_$$` 成功（随后已删除），证明 `/app` 可写。
+
+**4. main.rs 检查**
+- `ls -l /app/polyglot/main.rs` → 不存在。
+
+## 环境事实结论
+
+| 事实 | 结论 | 证据来源 |
+|---|---|---|
+| `/app/polyglot` 是否存在 | **不存在**（本轮未创建） | `ls`/`test -d` 输出 |
+| `/app/polyglot` 是否可写 | **无法直接判定**（目录不存在）；其父目录 `/app` 由 root 拥有且当前为 root，`touch` 测试通过 → 在 `/app` 下可创建该目录 | `id`、`ls -ld /app`、`touch` 测试 |
+| `rustc` 版本 | `rustc 1.75.0 (82e1608df 2023-12-21) (built from a source tarball)` | `rustc --version` |
+| `g++` 版本 | `g++ (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0` | `g++ --version` |
+| `/app/polyglot/main.rs` 是否存在 | **不存在**，无内容可摘要 | `ls -l` 输出 |
+
+## 边界遵守与剩余问题
+
+- 本轮未创建任何目录、未编写/修改/编译任何文件，仅执行只读检查与一次即删的 `/app` 可写性探针。
+- 无产物文件生成（本任务为纯环境事实核查，证据即命令输出）。
+- 待后续轮次处理：`/app/polyglot` 目录创建、`main.rs` 编写与编译均不在本轮范围。

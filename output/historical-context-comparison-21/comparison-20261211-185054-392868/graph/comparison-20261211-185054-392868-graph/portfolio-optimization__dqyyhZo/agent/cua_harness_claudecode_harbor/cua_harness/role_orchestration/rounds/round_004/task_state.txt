@@ -1,0 +1,18 @@
+当前任务状态:
+
+已完成:
+- 两骨架文件 TODO 全部填充、无残留 TODO/桩返回/NotImplementedError（grep 零匹配；C 源码为真实两段式计算，wrapper 为真实 `np.asarray`+扩展调用）（round_003 复核，round_002 首证）。
+- `python3 setup.py build_ext --inplace` 构建成功，in-place 扩展 `.so` 存在且可导入（round_002；round_003 独立复测 `import portfolio_optimized` 成功）。
+- C2 数值正确性（benchmark 正式口径）：n=5000 risk_diff=1.39e-17 / return_diff=5.55e-17、n=8000 risk_diff=1.73e-17 / return_diff=3.33e-16，两档均 < 1e-10，n=8000 正确性段打印 "Correctness test PASSED"（round_003 verifier 独立复现）。
+- C3 性能加速 n=5000 档：C 风险函数相对 baseline 加速比 1.5×/1.8×/1.9×（三次独立运行均 ≥1.2）（round_003 verifier 复现）。
+- C6/C8 权威输入不可篡改 + 范围边界：baseline/setup/benchmark 三非骨架文件字节数与 mtime 与 round_001 完全一致、改动严格限于两骨架文件（round_003 verifier 独立复现）。
+- 五文件字面 SHA256 已产出并建议固化为本基线（baseline `ff86bf94…`、setup `4712ead6…`、benchmark `64b6e7a4…`、.c `fc1590f0…`、.py `046e1a2f…`）（round_003 verifier 独立计算）。
+
+未完成:
+- C3 性能加速 n=8000 档：n=8000 完整 benchmark 在性能计时段（`time_function(portfolio_risk_c,…)`）被 OOM SIGKILL，未产出加速比数值，"两档均 ≥1.2" 无法判定（round_003，blocking-unknown）。
+- C4 规模上限完整闭环：n=8000 正确性计算正确，但完整 benchmark 流程在 n=8000 性能段被 OOM 杀死、未跑完，"处理至 8000" 的完整闭环未达成（round_003，部分满足）。
+
+阻塞/风险:
+
+不可信/不可复用:
+- 无（round_003 为 verifier 真实只读 CLI 复现，完整性 clean；无 task agent 自述需甄别）。

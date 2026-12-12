@@ -1,6 +1,0 @@
-当前任务状态:
-- 已完成（verifier 确认）: 五个文件存在性与大小已核实（round_001）；C 骨架 5 处 TODO 位置与接口（`portfolio_risk_c`/`portfolio_return_c`、`"O!O!"` 入参、PyFloat 返回、模块名 `portfolio_optimized_c`）已确认（round_001）；`benchmark.py` 判定口径（tolerance=1e-10、`time_function` 3 次取 min、required_speedup=1.2、test_sizes=[5000,8000]、speedup 仅基于 risk 路径）已确认（round_001）；工具链 gcc/cc、Python 3.13 头文件、numpy 2.3.2 可用（round_001）。
-- 已完成（round_002 独立 CLI 实测确认）: C 两函数体已实现为真实 C 计算（非 `0.0` 占位），wrapper 已 `import portfolio_optimized_c` 并调用两入口，接口签名与 round_001 一致，`grep TODO` 仅剩第 4 行 header 注释、`grep NotImplementedError` 无命中（C1 verified）；`python3 setup.py build_ext --inplace` 退出码 0、生成 in-place `.so`（32552B，导出 `PyInit_portfolio_optimized_c`）（C5 verified）；`python3 benchmark.py` 退出码 0、`ALL TESTS PASSED!`——5000 资产 risk diff 3.47e-18 / return diff 5.55e-17 / Speedup 1.8x，8000 资产 risk diff 6.94e-18 / return diff 3.33e-16 / Speedup 1.8x，均满足 1e-10 容差、≥1.2x 加速（risk 路径）、8000 可运行（C2/C3/C4 verified）；权威输入 `portfolio_baseline.py`(2331B)/`setup.py`(350B)/`benchmark.py`(4266B) 字节数与内容均与 round_001 一致，未被篡改（C6 verified）；C 函数体与 wrapper 为真实 C 路径、无硬编码/口径缩小/计时造假（C7 verified）。
-- 未完成（待验证）: 无——C1–C7 全部 blocking 约束均已被 round_002 独立实测 confirmed。
-- 阻塞/风险: 无。round_002 明确"缺口: 无，无阻断约束"。
-- 不可信/不可复用: 无——round_002 为只读 CLI 独立重跑（重跑 build 与 benchmark、逐位对拍小样例），非 task agent 自述，证据可信。

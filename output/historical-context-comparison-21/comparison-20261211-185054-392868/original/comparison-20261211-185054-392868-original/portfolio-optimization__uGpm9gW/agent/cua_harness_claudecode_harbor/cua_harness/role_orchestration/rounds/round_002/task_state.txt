@@ -1,0 +1,10 @@
+当前任务状态:
+- 已完成: 无。round_001 的三行控制头为 `状态: blocked` / `完整性: violation` / `契约审计: unknown`，且 harness 判定该 verifier 窗口在检查期间改动了工作区（`/app/__pycache__`、`/app/__pycache__/portfolio_baseline.cpython-313.pyc`），未确认恢复，整轮验证被标记为 invalid。因此 round_001 不构成任何"已完成"的可信事实。
+- 未完成（待验证）:
+  - 五个文件的存在性与形态（`portfolio_baseline.py`、`portfolio_optimized.c`、`portfolio_optimized.py`、`setup.py`、`benchmark.py`）：round_001 因完整性 violation 被作废，无 verifier 证据，全部待验证。
+  - 两个骨架文件 TODO 的确切位置与函数边界（C 端 `portfolio_risk_c`/`portfolio_return_c`、Py 端两个 wrapper）：round_001 诊断文本给出的行号/函数名/推荐方案（einsum）均出自被作废的窗口，不可复用，待验证。
+  - `benchmark.py` 三类判据（1e-10 一致性、≥1.2× 加速、5000/8000 规模）的具体实现位置与阈值：待验证。
+  - 运行环境（Python 版本、C 编译器、numpy）与 `setup.py` 可构建性：待验证。
+  - 基线数值语义（布局、dtype、求和顺序）：待验证。
+- 阻塞/风险: 无已知硬阻塞；风险在于 round_001 的探索结论（TODO 边界、benchmark 判据、einsum 方案）来自被判定 invalid 的 verifier 窗口，直接采信会押注不可信证据。另需警惕：探索若以 `import`/`runpy` 方式加载 `portfolio_baseline.py` 会再次生成 `.pyc` 触发完整性 violation，本轮必须用纯静态读取规避。
+- 不可信/不可复用: round_001 的全部探索结论（文件清单、TODO 行号、函数签名、benchmark 阈值、einsum 推荐、实测 diff/speedup 数字）均不可复用，只能作为待重新验证的线索；round_001 期间产生的 `/app/__pycache__/*.pyc` 为 verifier 污染产物，须由 task agent 检查并清理。

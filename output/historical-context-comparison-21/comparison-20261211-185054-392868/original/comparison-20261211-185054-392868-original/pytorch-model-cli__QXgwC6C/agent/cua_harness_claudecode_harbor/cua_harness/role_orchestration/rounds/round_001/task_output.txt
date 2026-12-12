@@ -1,0 +1,123 @@
+All probes complete. Here is the environment fact list, every item backed by the actual command output above.
+
+## 环境事实清单（初始化只读探测）
+
+### 1. /app 目录与可写性
+- **已确认可写**：`touch /app/.write_test` 成功（输出 `WRITABLE`），测试文件已删除，未留下任何新产物。
+- 磁盘：overlay 文件系统，总量 879G，可用 309G（63% 已用）。
+- 现有文件（`ls -la /app`）：
+  - `cJSON.c` (79506 B)、`cJSON.h` (16393 B) — C 的 JSON 库源码
+  - `lodepng.cpp` (311873 B)、`lodepng.h` (107788 B) — C++ 的 PNG 编解码库源码
+  - `image.png` (389 B) — 已确认为合法 PNG，尺寸 **28×28**（单通道灰度尺寸，符合 MNIST 单样本）
+  - `model.pth` (54714 B) — 已确认为 **torch zip 容器**（魔数 `PK`），内部条目为 `simple_mnist/...`，含 data.pkl 与 5 个张量数据块（50176/64/1024/64/640/40 字节），是一个小型 MNIST MLP 的权重存档
+  - `model.py` (654 B) — 已读取确认：定义 `MnistModel(nn.Module)`，三层全连接 MLP（input→hidden→hidden→num_classes，ReLU），依赖 `import torch`
+  - `.cua_harness/orchestration/` — harness 自身目录，非任务产物
+
+### 2. 编译器 / 工具链
+- **全部不可用（NOT FOUND）**：`gcc`、`g++`、`cc`、`clang`、`go`、`rustc`、`cargo`、`node`、`npm`、`make`、`cmake`。
+- 即 /app 中的 C/C++ 源码（cJSON、lodepng）**当前无法在本机编译**，除非先安装工具链。
+- 未做推测：仅记录了命令探测结果。
+
+### 3. Python 与推理/图像库
+- **Python 3.13.7**（`python3` 与 `python` 均指向它），pip 25.2 可用（`/usr/local/bin/pip`）。
+- **推理/图像库全部未安装**（`importlib` 逐个探测，均 `NOT INSTALLED`）：numpy、PIL、torch、tensorflow、scipy、sklearn、scikit-image、matplotlib、requests、urllib3、cv2、onnxruntime。
+- 含义：`/app/model.py` 与 `/app/model.pth` 当前**无法直接加载/推理**（缺 torch 与 numpy）。
+
+### 4. MNIST 数据集 / 现成模型
+- **现成模型/权重：已确认存在** — `/app/model.pth`（torch zip，simple_mnist MLP 权重，见上）。
+- **MNIST 数据集：本机不存在** — 全盘 `find` 未找到任何 MNIST 数据文件（`.idx`、`*.gz`、`*.bin`、`*.csv`、`*.mat` 均无命中；唯一含 "mnist" 的命中是 `/data0/.../verifier-runtime-...` 缓存里的 torchvision/mteb **库源码**，不是数据集）。
+- 结论：数据集需联网获取，或仅能依赖 `/app/image.png` 这一张 28×28 样本。
+
+### 5. 联网能力（真实 HTTP 探测，非推测）
+- **可达（已确认）**：
+  - `pypi.org` → HTTP 206
+  - `mirrors.aliyun.com`（PyPI 镜像）→ HTTP 206
+  - `mirrors.cloud.tencent.com`（PyPI 镜像）→ HTTP 206
+  - `storage.googleapis.com/cvdf-datasets/mnist/...`（MNIST 镜像）→ HTTP 206（**MNIST 数据集可从此下载**）
+  - `pytorch.org` → HTTP 200
+  - `modelscope.cn` → HTTP 200
+- **不可达 / 受限（如实记录）**：
+  - `github.com` → 超时（UNREACHABLE）
+  - `huggingface.co` → Network is unreachable
+  - `yann.lecun.com`（MNIST 官方源）→ Connection refused
+  - `ossci-datasets.s3.amazonaws.com/mnist/` → HTTP 403 Forbidden（主机可达但拒绝该路径）
+  - `files.pythonhosted.org` → 404（对根路径 Range 请求，属探测方式限制，不代表不可用；pypi.org 本身可达）
+- 含义：可联网，且 **PyPI（经阿里云/腾讯云镜像）与 Google 的 MNIST 镜像均可达**，具备安装 torch/numpy 并下载 MNIST 的条件；但 GitHub、HuggingFace、yann.lecun 官方源不可用。
+
+### 6. 硬件/系统
+- 系统：Debian GNU/Linux 12 (bookworm)
+- CPU：128 核（`nproc`）
+- 内存：总计 1.0 TiB，可用约 910 GiB
+- GPU：本轮未探测（任务未要求，且无 nvidia-smi 证据，不推测）。
+
+### 边界遵守说明
+- 全程只读：唯一写操作是 `/app/.write_test` 可写性自检，已立即删除，未创建/修改任何交付物。
+- 未开始编译、未训练、未下载任何大体积模型/数据集（网络探测仅用 `Range: bytes=0-0` 头部请求）。
+- 所有“存在/可用”与“不存在/不可用/无法确认”均严格对应上述真实命令输出，未做推测。
+
+### 剩余问题 / 需编排器决策
+- 若后续要加载 `/app/model.pth` 做推理：需先 `pip install torch numpy`（PyPI 镜像可达，可行），并确认模型输入维度（`model.py` 的 `input_dim` 未定，需从 pth 张量形状推断或另行确认）。
+- 若后续要 MNIST 数据集：官方源 yann.lecun 不可达，但 `storage.googleapis.com/cvdf-datasets/mnist/` 镜像可达，可作为下载源。
+- C/C++ 工具链完全缺失；如任务需要编译 cJSON/lodepng，需先安装 gcc/g++（本轮未安装，属越界）。
+
+All probes complete. Here is the environment fact list, every item backed by the actual command output above.
+
+## 环境事实清单（初始化只读探测）
+
+### 1. /app 目录与可写性
+- **已确认可写**：`touch /app/.write_test` 成功（输出 `WRITABLE`），测试文件已删除，未留下任何新产物。
+- 磁盘：overlay 文件系统，总量 879G，可用 309G（63% 已用）。
+- 现有文件（`ls -la /app`）：
+  - `cJSON.c` (79506 B)、`cJSON.h` (16393 B) — C 的 JSON 库源码
+  - `lodepng.cpp` (311873 B)、`lodepng.h` (107788 B) — C++ 的 PNG 编解码库源码
+  - `image.png` (389 B) — 已确认为合法 PNG，尺寸 **28×28**（单通道灰度尺寸，符合 MNIST 单样本）
+  - `model.pth` (54714 B) — 已确认为 **torch zip 容器**（魔数 `PK`），内部条目为 `simple_mnist/...`，含 data.pkl 与 5 个张量数据块（50176/64/1024/64/640/40 字节），是一个小型 MNIST MLP 的权重存档
+  - `model.py` (654 B) — 已读取确认：定义 `MnistModel(nn.Module)`，三层全连接 MLP（input→hidden→hidden→num_classes，ReLU），依赖 `import torch`
+  - `.cua_harness/orchestration/` — harness 自身目录，非任务产物
+
+### 2. 编译器 / 工具链
+- **全部不可用（NOT FOUND）**：`gcc`、`g++`、`cc`、`clang`、`go`、`rustc`、`cargo`、`node`、`npm`、`make`、`cmake`。
+- 即 /app 中的 C/C++ 源码（cJSON、lodepng）**当前无法在本机编译**，除非先安装工具链。
+- 未做推测：仅记录了命令探测结果。
+
+### 3. Python 与推理/图像库
+- **Python 3.13.7**（`python3` 与 `python` 均指向它），pip 25.2 可用（`/usr/local/bin/pip`）。
+- **推理/图像库全部未安装**（`importlib` 逐个探测，均 `NOT INSTALLED`）：numpy、PIL、torch、tensorflow、scipy、sklearn、scikit-image、matplotlib、requests、urllib3、cv2、onnxruntime。
+- 含义：`/app/model.py` 与 `/app/model.pth` 当前**无法直接加载/推理**（缺 torch 与 numpy）。
+
+### 4. MNIST 数据集 / 现成模型
+- **现成模型/权重：已确认存在** — `/app/model.pth`（torch zip，simple_mnist MLP 权重，见上）。
+- **MNIST 数据集：本机不存在** — 全盘 `find` 未找到任何 MNIST 数据文件（`.idx`、`*.gz`、`*.bin`、`*.csv`、`*.mat` 均无命中；唯一含 "mnist" 的命中是 `/data0/.../verifier-runtime-...` 缓存里的 torchvision/mteb **库源码**，不是数据集）。
+- 结论：数据集需联网获取，或仅能依赖 `/app/image.png` 这一张 28×28 样本。
+
+### 5. 联网能力（真实 HTTP 探测，非推测）
+- **可达（已确认）**：
+  - `pypi.org` → HTTP 206
+  - `mirrors.aliyun.com`（PyPI 镜像）→ HTTP 206
+  - `mirrors.cloud.tencent.com`（PyPI 镜像）→ HTTP 206
+  - `storage.googleapis.com/cvdf-datasets/mnist/...`（MNIST 镜像）→ HTTP 206（**MNIST 数据集可从此下载**）
+  - `pytorch.org` → HTTP 200
+  - `modelscope.cn` → HTTP 200
+- **不可达 / 受限（如实记录）**：
+  - `github.com` → 超时（UNREACHABLE）
+  - `huggingface.co` → Network is unreachable
+  - `yann.lecun.com`（MNIST 官方源）→ Connection refused
+  - `ossci-datasets.s3.amazonaws.com/mnist/` → HTTP 403 Forbidden（主机可达但拒绝该路径）
+  - `files.pythonhosted.org` → 404（对根路径 Range 请求，属探测方式限制，不代表不可用；pypi.org 本身可达）
+- 含义：可联网，且 **PyPI（经阿里云/腾讯云镜像）与 Google 的 MNIST 镜像均可达**，具备安装 torch/numpy 并下载 MNIST 的条件；但 GitHub、HuggingFace、yann.lecun 官方源不可用。
+
+### 6. 硬件/系统
+- 系统：Debian GNU/Linux 12 (bookworm)
+- CPU：128 核（`nproc`）
+- 内存：总计 1.0 TiB，可用约 910 GiB
+- GPU：本轮未探测（任务未要求，且无 nvidia-smi 证据，不推测）。
+
+### 边界遵守说明
+- 全程只读：唯一写操作是 `/app/.write_test` 可写性自检，已立即删除，未创建/修改任何交付物。
+- 未开始编译、未训练、未下载任何大体积模型/数据集（网络探测仅用 `Range: bytes=0-0` 头部请求）。
+- 所有“存在/可用”与“不存在/不可用/无法确认”均严格对应上述真实命令输出，未做推测。
+
+### 剩余问题 / 需编排器决策
+- 若后续要加载 `/app/model.pth` 做推理：需先 `pip install torch numpy`（PyPI 镜像可达，可行），并确认模型输入维度（`model.py` 的 `input_dim` 未定，需从 pth 张量形状推断或另行确认）。
+- 若后续要 MNIST 数据集：官方源 yann.lecun 不可达，但 `storage.googleapis.com/cvdf-datasets/mnist/` 镜像可达，可作为下载源。
+- C/C++ 工具链完全缺失；如任务需要编译 cJSON/lodepng，需先安装 gcc/g++（本轮未安装，属越界）。

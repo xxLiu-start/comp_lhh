@@ -1,0 +1,181 @@
+# 本轮执行报告
+
+## 1. 提升前 `memory.max` 记录
+- 读取 `/sys/fs/cgroup/memory.max` → **4294967296 字节 = 4 GB**（与 round_003 诊断一致）
+
+## 2. 提升 `memory.max` 尝试 — **失败，cgroup 不可写**
+- 直接写入：`echo max > /sys/fs/cgroup/memory.max` → `Read-only file system`（exit 1）
+- 尝试 `mount -o remount,rw /sys/fs/cgroup` → `permission denied`（exit 32）
+- 原因：`/sys/fs/cgroup` 以 `ro,nosuid,nodev,noexec,relatime,nsdelegate,memory_recursiveprot` 挂载，且容器 CapEff=`00000000a80425fb` 缺少 `CAP_SYS_ADMIN`，无法 remount 或修改 cgroup 资源上限
+- 提升后 `memory.max` 仍为 **4294967296（4 GB）**，未形成 ≥8 GB 对照
+
+## 3. `python3 -u benchmark.py` 完整跑 — **n=8000 性能段仍 OOM，exit 137**（连跑两次复现）
+
+**Run 1**（日志 `/tmp/benchmark_round5.log`）：
+```
+Testing portfolio size: 5000 assets
+Python baseline time: 2570.2 ms
+Risk - Python: 0.022532625110, C: 0.022532625110, diff: 1.39e-17
+Return - Python: 0.100448895074, C: 0.100448895074, diff: 5.55e-17
+Correctness test PASSED
+C optimized time: 1476.0 ms
+Speedup: 1.7x
+Performance requirement met! (1.7x >= 1.2x)
+
+Testing portfolio size: 8000 assets
+Python baseline time: 7135.5 ms
+Risk - Python: 0.022465880336, C: 0.022465880336, diff: 1.73e-17
+Return - Python: 0.099218237386, C: 0.099218237386, diff: 3.33e-16
+Correctness test PASSED
+EXIT_CODE=137
+```
+
+**Run 2**（日志 `/tmp/benchmark_round5_run2.log`）：
+```
+Testing portfolio size: 5000 assets
+Python baseline time: 2387.4 ms
+Risk - Python: 0.022532625110, C: 0.022532625110, diff: 1.39e-17
+Return - Python: 0.100448895074, C: 0.100448895074, diff: 5.55e-17
+Correctness test PASSED
+C optimized time: 1331.4 ms
+Speedup: 1.8x
+Performance requirement met! (1.8x >= 1.2x)
+
+Testing portfolio size: 8000 assets
+Python baseline time: 5563.8 ms
+Risk - Python: 0.022465880336, C: 0.022465880336, diff: 1.73e-17
+Return - Python: 0.099218237386, C: 0.099218237386, diff: 3.33e-16
+Correctness test PASSED
+EXIT_CODE=137
+```
+
+**未出现 `BENCHMARK SUMMARY`**——进程在 n=8000 正确性段通过后、C 性能段计时前被 OOM killer 杀掉。
+
+**OOM 硬证据**（`/sys/fs/cgroup/memory.events`）：
+- Run 1 后：`oom 10 / oom_kill 9 / max 869`
+- Run 2 后：`oom 11 / oom_kill 10 / max 893`（每次运行各 +1 次 OOM kill）
+- `memory.peak = 4294971392` ≈ 4 GB 上限，证实进程触顶后被杀
+- 主机侧 `MemAvailable ≈ 953 GB`，排除宿主机内存不足，根因确为 cgroup 4 GB 上限
+
+## 4. 验收标准逐项核对
+
+| 验收项 | 结果 |
+|---|---|
+| 提升后 `memory.max` ≥ 8 GB 且与 4 GB 形成对照 | **未达成**——cgroup 只读 + 无 CAP_SYS_ADMIN，无法提升 |
+| `python3 -u benchmark.py` 完整跑完并打印 BENCHMARK SUMMARY | **未达成**——n=8000 性能段 OOM，exit 137，无 SUMMARY |
+| n=8000 性能段不再 OOM（无 exit 137） | **未达成**——两次复现均 exit 137，`oom_kill` 计数各 +1 |
+| n=5000 与 n=8000 两档 `risk_diff`/`return_diff` 均 < 1e-10 | **达成**——n=5000：1.39e-17 / 5.55e-17；n=8000：1.73e-17 / 3.33e-16 |
+| n=5000 与 n=8000 两档 C 风险函数加速比均 ≥ 1.2 | **部分达成**——n=5000 为 1.7x / 1.8x（≥1.2）；**n=8000 加速比无真实数值**（OOM 前被杀，无法以 n=5000 数字替代） |
+| 五文件 SHA256 与 round_003 基线逐值一致 | **达成**——见下 |
+
+## 5. 五文件 SHA256 复核（执行前 + 执行后两次均一致，未篡改任何源文件）
+```
+ff86bf940cb78cfc212c6788a04e81ab0a33ce995591608d114004b96b17d174  portfolio_baseline.py   (基线 ff86bf94…)
+4712ead66edc6684c45880954e83d8b9a915bdaf0b60ebb0ee895a5b740a4c09  setup.py                (基线 4712ead6…)
+64b6e7a40f79ed90a550bc15249ebc09babda14efe04a85a3cf54acd7fb4819f  benchmark.py            (基线 64b6e7a4…)
+fc1590f0dc89ae3e2415a23cc0390a49730a29b488cae9f04be4091372a76741  portfolio_optimized.c   (基线 fc1590f0…)
+046e1a2f9b175b46879472ff0cae54dbe4549d6a8291e9927b575343dcd1cbcd  portfolio_optimized.py  (基线 046e1a2f…)
+```
+`.so` 扩展文件 mtime 仍为 Dec 11 14:00，未重新构建。
+
+## 6. 产物路径
+- `/tmp/benchmark_round5.log` — Run 1 完整输出
+- `/tmp/benchmark_round5_run2.log` — Run 2 完整输出
+- `/sys/fs/cgroup/memory.events` — OOM 计数（oom 11 / oom_kill 10 / max 893）
+- `/sys/fs/cgroup/memory.peak` — 4294971392（≈4 GB 上限）
+
+## 7. 剩余问题（需编排器处置）
+1. **`memory.max` 不可调**：容器 cgroup2 只读挂载且缺 CAP_SYS_ADMIN，本轮无法在容器内提升。需要编排器从宿主侧（或带 `--cap-add SYS_ADMIN` / `--security-opt seccomp=unconfined` + 可写 cgroup 的新容器）将 `memory.max` 提升至 ≥8 GB 后重跑本任务，才能拿到 n=8000 完整 benchmark 与 BENCHMARK SUMMARY。
+2. **n=8000 加速比无真实数值**：受硬边界约束（不得以 n=5000 加速达标替代 n=8000 数字证据），本轮不报告 n=8000 加速比，如实保留 OOM 复现证据。
+3. **round_004 标记的 C3/C4 n=8000 环境依赖仍未解除**：本轮复现确认 4 GB cgroup 上限下 n=8000 性能段必然 OOM（`oom_kill` 计数随运行次数递增），与 round_003 根因诊断一致。
+
+# 本轮执行报告
+
+## 1. 提升前 `memory.max` 记录
+- 读取 `/sys/fs/cgroup/memory.max` → **4294967296 字节 = 4 GB**（与 round_003 诊断一致）
+
+## 2. 提升 `memory.max` 尝试 — **失败，cgroup 不可写**
+- 直接写入：`echo max > /sys/fs/cgroup/memory.max` → `Read-only file system`（exit 1）
+- 尝试 `mount -o remount,rw /sys/fs/cgroup` → `permission denied`（exit 32）
+- 原因：`/sys/fs/cgroup` 以 `ro,nosuid,nodev,noexec,relatime,nsdelegate,memory_recursiveprot` 挂载，且容器 CapEff=`00000000a80425fb` 缺少 `CAP_SYS_ADMIN`，无法 remount 或修改 cgroup 资源上限
+- 提升后 `memory.max` 仍为 **4294967296（4 GB）**，未形成 ≥8 GB 对照
+
+## 3. `python3 -u benchmark.py` 完整跑 — **n=8000 性能段仍 OOM，exit 137**（连跑两次复现）
+
+**Run 1**（日志 `/tmp/benchmark_round5.log`）：
+```
+Testing portfolio size: 5000 assets
+Python baseline time: 2570.2 ms
+Risk - Python: 0.022532625110, C: 0.022532625110, diff: 1.39e-17
+Return - Python: 0.100448895074, C: 0.100448895074, diff: 5.55e-17
+Correctness test PASSED
+C optimized time: 1476.0 ms
+Speedup: 1.7x
+Performance requirement met! (1.7x >= 1.2x)
+
+Testing portfolio size: 8000 assets
+Python baseline time: 7135.5 ms
+Risk - Python: 0.022465880336, C: 0.022465880336, diff: 1.73e-17
+Return - Python: 0.099218237386, C: 0.099218237386, diff: 3.33e-16
+Correctness test PASSED
+EXIT_CODE=137
+```
+
+**Run 2**（日志 `/tmp/benchmark_round5_run2.log`）：
+```
+Testing portfolio size: 5000 assets
+Python baseline time: 2387.4 ms
+Risk - Python: 0.022532625110, C: 0.022532625110, diff: 1.39e-17
+Return - Python: 0.100448895074, C: 0.100448895074, diff: 5.55e-17
+Correctness test PASSED
+C optimized time: 1331.4 ms
+Speedup: 1.8x
+Performance requirement met! (1.8x >= 1.2x)
+
+Testing portfolio size: 8000 assets
+Python baseline time: 5563.8 ms
+Risk - Python: 0.022465880336, C: 0.022465880336, diff: 1.73e-17
+Return - Python: 0.099218237386, C: 0.099218237386, diff: 3.33e-16
+Correctness test PASSED
+EXIT_CODE=137
+```
+
+**未出现 `BENCHMARK SUMMARY`**——进程在 n=8000 正确性段通过后、C 性能段计时前被 OOM killer 杀掉。
+
+**OOM 硬证据**（`/sys/fs/cgroup/memory.events`）：
+- Run 1 后：`oom 10 / oom_kill 9 / max 869`
+- Run 2 后：`oom 11 / oom_kill 10 / max 893`（每次运行各 +1 次 OOM kill）
+- `memory.peak = 4294971392` ≈ 4 GB 上限，证实进程触顶后被杀
+- 主机侧 `MemAvailable ≈ 953 GB`，排除宿主机内存不足，根因确为 cgroup 4 GB 上限
+
+## 4. 验收标准逐项核对
+
+| 验收项 | 结果 |
+|---|---|
+| 提升后 `memory.max` ≥ 8 GB 且与 4 GB 形成对照 | **未达成**——cgroup 只读 + 无 CAP_SYS_ADMIN，无法提升 |
+| `python3 -u benchmark.py` 完整跑完并打印 BENCHMARK SUMMARY | **未达成**——n=8000 性能段 OOM，exit 137，无 SUMMARY |
+| n=8000 性能段不再 OOM（无 exit 137） | **未达成**——两次复现均 exit 137，`oom_kill` 计数各 +1 |
+| n=5000 与 n=8000 两档 `risk_diff`/`return_diff` 均 < 1e-10 | **达成**——n=5000：1.39e-17 / 5.55e-17；n=8000：1.73e-17 / 3.33e-16 |
+| n=5000 与 n=8000 两档 C 风险函数加速比均 ≥ 1.2 | **部分达成**——n=5000 为 1.7x / 1.8x（≥1.2）；**n=8000 加速比无真实数值**（OOM 前被杀，无法以 n=5000 数字替代） |
+| 五文件 SHA256 与 round_003 基线逐值一致 | **达成**——见下 |
+
+## 5. 五文件 SHA256 复核（执行前 + 执行后两次均一致，未篡改任何源文件）
+```
+ff86bf940cb78cfc212c6788a04e81ab0a33ce995591608d114004b96b17d174  portfolio_baseline.py   (基线 ff86bf94…)
+4712ead66edc6684c45880954e83d8b9a915bdaf0b60ebb0ee895a5b740a4c09  setup.py                (基线 4712ead6…)
+64b6e7a40f79ed90a550bc15249ebc09babda14efe04a85a3cf54acd7fb4819f  benchmark.py            (基线 64b6e7a4…)
+fc1590f0dc89ae3e2415a23cc0390a49730a29b488cae9f04be4091372a76741  portfolio_optimized.c   (基线 fc1590f0…)
+046e1a2f9b175b46879472ff0cae54dbe4549d6a8291e9927b575343dcd1cbcd  portfolio_optimized.py  (基线 046e1a2f…)
+```
+`.so` 扩展文件 mtime 仍为 Dec 11 14:00，未重新构建。
+
+## 6. 产物路径
+- `/tmp/benchmark_round5.log` — Run 1 完整输出
+- `/tmp/benchmark_round5_run2.log` — Run 2 完整输出
+- `/sys/fs/cgroup/memory.events` — OOM 计数（oom 11 / oom_kill 10 / max 893）
+- `/sys/fs/cgroup/memory.peak` — 4294971392（≈4 GB 上限）
+
+## 7. 剩余问题（需编排器处置）
+1. **`memory.max` 不可调**：容器 cgroup2 只读挂载且缺 CAP_SYS_ADMIN，本轮无法在容器内提升。需要编排器从宿主侧（或带 `--cap-add SYS_ADMIN` / `--security-opt seccomp=unconfined` + 可写 cgroup 的新容器）将 `memory.max` 提升至 ≥8 GB 后重跑本任务，才能拿到 n=8000 完整 benchmark 与 BENCHMARK SUMMARY。
+2. **n=8000 加速比无真实数值**：受硬边界约束（不得以 n=5000 加速达标替代 n=8000 数字证据），本轮不报告 n=8000 加速比，如实保留 OOM 复现证据。
+3. **round_004 标记的 C3/C4 n=8000 环境依赖仍未解除**：本轮复现确认 4 GB cgroup 上限下 n=8000 性能段必然 OOM（`oom_kill` 计数随运行次数递增），与 round_003 根因诊断一致。

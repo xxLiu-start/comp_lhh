@@ -1,6 +1,0 @@
-当前任务状态:
-- 已完成: 无（尚无 verifier 审计证据）。
-- 未完成: 待验证。`/app/model.xml` 不存在（round_001 独立 `test -f` 确认）；需由调优子任务创建并满足 C3/C4/C5/C6。
-- 阻塞/风险: 待验证。round_001 完整性为 `violation`（verifier 检查期间产生 `/app/__pycache__/eval.cpython-313.pyc`，未确认还原）——本轮 verifier 必须确认 `__pycache__` 已清理且 `model_ref.xml`/`eval.py` 逐字节未变，否则该轮证据不可信。
-- 不可信/不可复用: round_001 的**控制头**（`blocked`/`violation`/`unknown`）不可作为最终路由依据；但其**只读独立测量**（mujoco/numpy 可用、`model_ref.xml` 可加载可仿真 157 DOF/timestep 0.002、参考 2.0s 基线 20 次均值 ≈0.53–0.57s、eval.py 当前唯一失败为 `model.xml` 缺失、`model_ref.xml` md5 `689e286d0a8b9c57ffcae91f6a86644d` 与 `eval.py` md5 `5e5141a986d76791a9ba2680d27937fb` 未变）可作为可信基线复用，前提是本轮 verifier 确认工作区已还原。
-- 已读环境事实（round_001 只读测量，须本轮 verifier 复核工作区还原后生效）: 参考模型可加载可仿真；参考 2.0s 仿真 20 次均值 ≈0.53–0.57s，故 C4 的 60% 目标对应调优模型须 ≲0.31–0.34s；`python eval.py` 当前唯一失败原因是 `/app/model.xml` 不存在（eval.py:17 ValueError），非插件/环境问题。

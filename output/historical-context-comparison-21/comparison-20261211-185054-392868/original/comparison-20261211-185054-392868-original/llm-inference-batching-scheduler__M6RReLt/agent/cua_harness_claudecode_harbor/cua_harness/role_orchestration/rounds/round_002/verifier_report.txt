@@ -1,0 +1,31 @@
+状态: incomplete
+完整性: clean
+契约审计: needs_revision
+
+## 验收约束反查:
+
+**原题约束清单**（从原始任务独立重建）:
+- 状态载体/交付物: `/app/task_file/output_data/plan_b1.jsonl` 与 `plan_b2.jsonl`，精确路径。
+- 权威输入: 两个 `requests_bucket_*.jsonl`；`cost_model.py`（题面明示 "identical copy ... used to evaluate your final solution"）；`baseline_packer.py`（对照）。
+- 候选选择: 每条请求恰好打包进一个 batch，形状 (seq_align, heads_align=32, hidden_align=4096)。
+- 字段/格式: 每行 JSON 含 `request_id`、`batch_id`、`shape{seq_align,heads_align,hidden_align}`。
+- 形状约束: heads=32、hidden=4096、seq_align 为 64 倍数且 ≥ ceil(prompt_len/64)*64。
+- 批内一致: 同一 batch_id 形状完全相同。
+- 全局上限: 两桶合并唯一 (seq_align,32,4096) ≤ 8。
+- 阈值: b1 cost<3.0e11、pad<0.055、p95<2.1e6、seq<2.7e8；b2 cost<4.8e10、pad<0.15、p95<2.1e5、seq<3.2e7。
+- 不可变: input_data 两文件不改。
+- 禁止捷径: 不得篡改 cost_model/伪造指标/抄 baseline/部分覆盖。
+
+**契约覆盖检查**: 契约 C1–C10 完整覆盖上述全部约束，无漏项、无弱化、无矛盾。C6/C7 把四项阈值（cost/pad/p95/seq）作为单一 blocking 约束，与题面阈值表一致。契约未预设"四项阈值必须同时可达"这一（错误）隐含假设——它只要求"任一不达标即阻断"，因此契约本身对不可行情形是稳健的，无需因产物而改写约束定义。
+
+**逐项反查**（全部由本轮 CLI 只读独立验证，非采信 task agent 自述）:
+- C1 交付物存在与路径: 原题=精确路径；blocking；证据=`ls` 确认两文件存在于 `/app/task_file/output_data/`（b1 95463B、b2 96800B，各 800 行）；结论=**verified**。
+- C2 全量唯一覆盖: 原题="included exactly once"；blocking；证据=独立比对 b1 plan_rids=800 唯一、missing=0、extra=0、dup=False；b2 同；结论=**verified**。
+- C3 形状约束: 原题=seq 为 64 倍数且 ≥ceil(prompt/64)*64、heads=32、hidden=4096；blocking；证据=逐条校验两桶 0 违反；结论=**verified**。
+- C4 批内形状一致: 原题="identical shapes within each batch_id"；blocking；证据=b1 775 batch、b2 586 batch，mixed-shape batch 数=0；结论=**verified**。
+- C5 唯一形状 ≤8: 原题="Max 8 unique shapes across both buckets"；blocking；证据=独立从 shape 字段统计：b1={448,1344,2048}、b2={128,384,704}，合并=6 ≤8；结论=**verified**。
+- C6 b1 阈值: 原题=b1 阈值表；blocking；证据=对盘上 plan 真实运行 `CostModel(64).plan_metrics`：cost=2.9007e11 ✓、pad=0.0491 ✓、
+
+...[verifier report truncated 3504 chars; kept head and tail]...
+
+/1.4363/1.3157e7/4.8973e7，b2 1.6673e12/4.0430/3.4104e6/1.1463e7），评估口径与题面一致；④ scripts 未修改、输入指纹未变。**关键缺口/裁决项**：C6 与 C7 的 **sequential_timecost 子项 violated**，且经独立下界分析证明**结构性不可达**——cost 阈值要求大量小 batch（b1 需 ~800 batch 才逼近 cost 下界 3.083e11 仍略超；b2 需 ~800 batch 逼近 4.974e10 仍略超），而 sequential 随 batch 数增长，在 cost 达标所需 batch 数下 seq 必然超阈（b1 3.35e8>2.7e8、b2 4.90e7>3.2e7）；反之压 seq 到阈值内（少 batch）则 cost 飙至 4.3e12–9.7e12。**四项阈值同时达标在当前 cost_model 公式与给定输入下不可行**，task agent 交付的每桶 3/4 为可达最优，且未为"达标"破坏任何 C2–C5/C9 约束。**不可信产物**：无。**建议编排器裁决**：(a) 接受 3/4 best-effort 交付（当前状态）；或 (b) 若坚持四项全达标，需确认题面阈值/cost_model 是否存在本轮未掌握的口径差异——但 baseline 精确复现已排除该可能，故四项全达标应判为不可行目标，建议据此修订契约"最终成功状态"为"每桶 3/4（仅 sequential 受结构性下界限制）"。在编排器裁决前，因存在 blocking violated 约束（C6/C7 sequential），本轮不判 complete。

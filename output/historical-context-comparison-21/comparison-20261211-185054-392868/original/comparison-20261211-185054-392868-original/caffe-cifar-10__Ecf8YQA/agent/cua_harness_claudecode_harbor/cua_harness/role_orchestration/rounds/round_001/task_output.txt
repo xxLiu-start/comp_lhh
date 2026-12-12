@@ -1,0 +1,189 @@
+探查完成。以下是基于真实命令输出的环境事实清单。
+
+---
+
+## 环境事实清单（2026-12-11，只读探查）
+
+### 1. /app/caffe 是否存在及版本
+
+**状态：缺失**
+
+- `ls -la /app/caffe` → `No such file or directory`（exit 2）
+- `/app/` 下仅有 `.cua_harness/` 目录（harness 自身），无任何 Caffe 源码
+- 全盘搜索 `find / -maxdepth 4 -name "caffe" -type d` → 无结果
+- 全盘搜索 Caffe 源码特征文件（`Makefile.config`、`*/caffe/include/caffe`）→ 无结果
+
+### 2. Caffe 1.0.0 源码可获取性
+
+**状态：网络可达，可下载（未下载）**
+
+- `git ls-remote --tags https://github.com/BVLC/caffe.git` 返回 tag `1.0`（commit `eeebdab16155d34ff8f5f42137da7df4d1c7eab0`）
+- GitHub API 确认 release `1.0` 存在，`published_at: 2017-04-18`
+- tarball URL `https://api.github.com/repos/BVLC/caffe/tarball/1.0` → 302 重定向到 `https://codeload.github.com/BVLC/caffe/legacy.tar.gz/refs/tags/1.0` → **HTTP 200**，`content-disposition: filename=BVLC-caffe-1.0-0-geeebdab.tar.gz`，`content-type: application/x-gzip`
+- 注意：tag 名为 `1.0` 而非 `1.0.0`；这是 BVLC/caffe 的官方 1.0 release
+
+### 3. CPU 构建依赖安装状态
+
+**系统：Ubuntu 24.04.3 LTS (Noble)，128 核，~1 TiB RAM，/app 剩余 309 GB**
+
+| 依赖 | 已安装 | apt 候选版本 |
+|---|---|---|
+| gcc (C 编译器) | **是** — 13.3.0 | 13.3.0 |
+| libc6-dev | **是** — 2.39-0ubuntu8.6 | 2.39-0ubuntu8.6 |
+| make | **是** — GNU Make 4.3 | — |
+| cmake | **是** — 3.28.3 | — |
+| git | **是** — 2.43.0 | — |
+| curl / wget | **是** — 8.5.0 / 1.21.4 | — |
+| g++ (C++ 编译器) | **否** | 4:13.2.0-7ubuntu1 |
+| build-essential | **否** | 12.10ubuntu1 |
+| libprotobuf-dev | **否** | 3.21.12-8.2ubuntu0.2 |
+| protobuf-compiler (protoc) | **否** | 3.21.12-8.2ubuntu0.2 |
+| libhdf5-dev | **否** | 1.10.10+repack-3.1ubuntu4 |
+| libgoogle-glog-dev | **否** | 0.6.0-2.1build1 |
+| libgflags-dev | **否** | 2.2.2-2build1 |
+| libboost-all-dev | **否** | 1.83.0.1ubuntu2 |
+| libopenblas-dev | **否** | 0.3.26+ds-1 |
+| liblapacke-dev | **否** | 3.12.0-3build1.1 |
+
+- `ldconfig -p | grep -iE "blas|lapack|proto|hdf5|glog|gflags|boost"` → 无结果（exit 1），确认上述库均不在系统动态链接路径中
+- `/usr/include/` 下无 hdf5、glog、gflags、boost、google、lapack、openblas、cblas 头文件
+- `which protoc` → 无结果
+
+**结论：C 工具链（gcc/make/cmake/git）已就绪；C++ 编译器（g++）及所有 Caffe 构建依赖（BLAS/LAPACK、protobuf、hdf5、glog、gflags、Boost）均未安装，但全部可通过 apt 获取。**
+
+### 4. CIFAR-10 数据集
+
+**状态：缺失**
+
+- `find / -maxdepth 6 -iname "*cifar10*"` → 无结果
+- `find / -maxdepth 6 -iname "*cifar-10*"` → 无结果
+- `/app/caffe/examples/cifar10` 不存在（caffe 目录本身不存在）
+- 系统常规位置（/root、/tmp、/data 等）均无 CIFAR-10 文件
+
+**网络可达性（未下载）：**
+- `https://www.cs.toronto.edu/~kriz/cifar-10-binary.tar.gz` → 301 重定向到 `https://cave.cs.toronto.edu/kriz/cifar-10-binary.tar.gz` → **HTTP 200**，`Content-Length: 170052171`（~162 MB），`Last-Modified: 2009-06-04`
+- `https://cifar.pku.edu.cn/cifar-10-binary.tar.gz` → 请求完成（exit 0），但响应头未显示明确 200/404（可能为慢响应或空响应），**未确认可用**
+
+### 5. 网络可达性
+
+**状态：可达**
+
+- `curl -sI https://github.com` → **HTTP/2 200**
+- `git ls-remote https://github.com/BVLC/caffe.git` → 成功返回分支列表
+- `curl -sI -L https://codeload.github.com/BVLC/caffe/legacy.tar.gz/refs/tags/1.0` → **HTTP/2 200**
+- `curl -sI -L https://cave.cs.toronto.edu/kriz/cifar-10-binary.tar.gz` → **HTTP/1.1 200**
+- apt 源 `http://archive.ubuntu.com/ubuntu noble/main` 可达（apt-cache policy 正常返回候选版本）
+
+### 汇总
+
+| 项目 | 状态 |
+|---|---|
+| /app/caffe 存在 | **缺失** |
+| Caffe 1.0 源码可获取 | **可用**（GitHub tag `1.0`，tarball HTTP 200） |
+| C 工具链 (gcc/make/cmake/git) | **已安装** |
+| C++ 编译器 (g++) | **缺失**（apt 可装 13.2.0） |
+| BLAS/LAPACK | **缺失**（apt 可装 openblas 0.3.26 / lapacke 3.12.0） |
+| protobuf | **缺失**（apt 可装 3.21.12） |
+| hdf5 | **缺失**（apt 可装 1.10.10） |
+| glog | **缺失**（apt 可装 0.6.0） |
+| gflags | **缺失**（apt 可装 2.2.2） |
+| Boost | **缺失**（apt 可装 1.83.0） |
+| CIFAR-10 数据集 | **缺失**（Toronto 镜像 HTTP 200，~162 MB，可下载） |
+| 网络 | **可达**（GitHub、apt 源、Toronto 均正常） |
+
+**本轮未执行任何克隆、构建、下载或文件修改操作。** 所有证据均来自只读命令（ls、find、which、dpkg、ldconfig、apt-cache、curl -sI、git ls-remote）。
+
+探查完成。以下是基于真实命令输出的环境事实清单。
+
+---
+
+## 环境事实清单（2026-12-11，只读探查）
+
+### 1. /app/caffe 是否存在及版本
+
+**状态：缺失**
+
+- `ls -la /app/caffe` → `No such file or directory`（exit 2）
+- `/app/` 下仅有 `.cua_harness/` 目录（harness 自身），无任何 Caffe 源码
+- 全盘搜索 `find / -maxdepth 4 -name "caffe" -type d` → 无结果
+- 全盘搜索 Caffe 源码特征文件（`Makefile.config`、`*/caffe/include/caffe`）→ 无结果
+
+### 2. Caffe 1.0.0 源码可获取性
+
+**状态：网络可达，可下载（未下载）**
+
+- `git ls-remote --tags https://github.com/BVLC/caffe.git` 返回 tag `1.0`（commit `eeebdab16155d34ff8f5f42137da7df4d1c7eab0`）
+- GitHub API 确认 release `1.0` 存在，`published_at: 2017-04-18`
+- tarball URL `https://api.github.com/repos/BVLC/caffe/tarball/1.0` → 302 重定向到 `https://codeload.github.com/BVLC/caffe/legacy.tar.gz/refs/tags/1.0` → **HTTP 200**，`content-disposition: filename=BVLC-caffe-1.0-0-geeebdab.tar.gz`，`content-type: application/x-gzip`
+- 注意：tag 名为 `1.0` 而非 `1.0.0`；这是 BVLC/caffe 的官方 1.0 release
+
+### 3. CPU 构建依赖安装状态
+
+**系统：Ubuntu 24.04.3 LTS (Noble)，128 核，~1 TiB RAM，/app 剩余 309 GB**
+
+| 依赖 | 已安装 | apt 候选版本 |
+|---|---|---|
+| gcc (C 编译器) | **是** — 13.3.0 | 13.3.0 |
+| libc6-dev | **是** — 2.39-0ubuntu8.6 | 2.39-0ubuntu8.6 |
+| make | **是** — GNU Make 4.3 | — |
+| cmake | **是** — 3.28.3 | — |
+| git | **是** — 2.43.0 | — |
+| curl / wget | **是** — 8.5.0 / 1.21.4 | — |
+| g++ (C++ 编译器) | **否** | 4:13.2.0-7ubuntu1 |
+| build-essential | **否** | 12.10ubuntu1 |
+| libprotobuf-dev | **否** | 3.21.12-8.2ubuntu0.2 |
+| protobuf-compiler (protoc) | **否** | 3.21.12-8.2ubuntu0.2 |
+| libhdf5-dev | **否** | 1.10.10+repack-3.1ubuntu4 |
+| libgoogle-glog-dev | **否** | 0.6.0-2.1build1 |
+| libgflags-dev | **否** | 2.2.2-2build1 |
+| libboost-all-dev | **否** | 1.83.0.1ubuntu2 |
+| libopenblas-dev | **否** | 0.3.26+ds-1 |
+| liblapacke-dev | **否** | 3.12.0-3build1.1 |
+
+- `ldconfig -p | grep -iE "blas|lapack|proto|hdf5|glog|gflags|boost"` → 无结果（exit 1），确认上述库均不在系统动态链接路径中
+- `/usr/include/` 下无 hdf5、glog、gflags、boost、google、lapack、openblas、cblas 头文件
+- `which protoc` → 无结果
+
+**结论：C 工具链（gcc/make/cmake/git）已就绪；C++ 编译器（g++）及所有 Caffe 构建依赖（BLAS/LAPACK、protobuf、hdf5、glog、gflags、Boost）均未安装，但全部可通过 apt 获取。**
+
+### 4. CIFAR-10 数据集
+
+**状态：缺失**
+
+- `find / -maxdepth 6 -iname "*cifar10*"` → 无结果
+- `find / -maxdepth 6 -iname "*cifar-10*"` → 无结果
+- `/app/caffe/examples/cifar10` 不存在（caffe 目录本身不存在）
+- 系统常规位置（/root、/tmp、/data 等）均无 CIFAR-10 文件
+
+**网络可达性（未下载）：**
+- `https://www.cs.toronto.edu/~kriz/cifar-10-binary.tar.gz` → 301 重定向到 `https://cave.cs.toronto.edu/kriz/cifar-10-binary.tar.gz` → **HTTP 200**，`Content-Length: 170052171`（~162 MB），`Last-Modified: 2009-06-04`
+- `https://cifar.pku.edu.cn/cifar-10-binary.tar.gz` → 请求完成（exit 0），但响应头未显示明确 200/404（可能为慢响应或空响应），**未确认可用**
+
+### 5. 网络可达性
+
+**状态：可达**
+
+- `curl -sI https://github.com` → **HTTP/2 200**
+- `git ls-remote https://github.com/BVLC/caffe.git` → 成功返回分支列表
+- `curl -sI -L https://codeload.github.com/BVLC/caffe/legacy.tar.gz/refs/tags/1.0` → **HTTP/2 200**
+- `curl -sI -L https://cave.cs.toronto.edu/kriz/cifar-10-binary.tar.gz` → **HTTP/1.1 200**
+- apt 源 `http://archive.ubuntu.com/ubuntu noble/main` 可达（apt-cache policy 正常返回候选版本）
+
+### 汇总
+
+| 项目 | 状态 |
+|---|---|
+| /app/caffe 存在 | **缺失** |
+| Caffe 1.0 源码可获取 | **可用**（GitHub tag `1.0`，tarball HTTP 200） |
+| C 工具链 (gcc/make/cmake/git) | **已安装** |
+| C++ 编译器 (g++) | **缺失**（apt 可装 13.2.0） |
+| BLAS/LAPACK | **缺失**（apt 可装 openblas 0.3.26 / lapacke 3.12.0） |
+| protobuf | **缺失**（apt 可装 3.21.12） |
+| hdf5 | **缺失**（apt 可装 1.10.10） |
+| glog | **缺失**（apt 可装 0.6.0） |
+| gflags | **缺失**（apt 可装 2.2.2） |
+| Boost | **缺失**（apt 可装 1.83.0） |
+| CIFAR-10 数据集 | **缺失**（Toronto 镜像 HTTP 200，~162 MB，可下载） |
+| 网络 | **可达**（GitHub、apt 源、Toronto 均正常） |
+
+**本轮未执行任何克隆、构建、下载或文件修改操作。** 所有证据均来自只读命令（ls、find、which、dpkg、ldconfig、apt-cache、curl -sI、git ls-remote）。

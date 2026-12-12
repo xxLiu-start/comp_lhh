@@ -1,0 +1,42 @@
+状态: complete
+完整性: clean
+契约审计: aligned
+
+审计事实与证据:
+
+**当前子任务边界（C2/C3：创建 /app/kv-store.proto）逐项验证：**
+
+1. **C2 路径/文件名** — `/app/kv-store.proto` 存在（367 字节，mtime 13:53，root）。`ls -la /app/` 显示目录仅含 `.cua_harness` 与 `kv-store.proto`，无 server.py、无 pb2 文件、无多余产物。路径精确匹配。verified。
+
+2. **C3 service/RPC/消息/字段** — 读取 proto 原文并独立用 `python3 -m grpc_tools.protoc --proto_path=/app --python_out=... --grpc_python_out=...` 重新生成到临时目录验证：
+   - exit=0，无语法错误，可被 protoc（libprotoc 31.0）正确解析。
+   - 生成物为 `kv_store_pb2.py` + `kv_store_pb2_grpc.py`（protoc 将文件名 `-` 规范化为 `_`，属预期行为）。
+   - 通过反射确认：service 名 `KVStore`，methods `['GetVal','SetVal']`；`GetValRequest` 字段 `key`（type 9=string）；`GetValResponse` 字段 `val`（type 5=int32）；`SetValRequest` 字段 `key`（string）、`value`（int32）；`SetValResponse` 字段 `val`（int32）。消息名、字段名、类型逐项与 C3 一致。verified。
+   - 关于 "int" 类型：proto3 无裸 `int`，`int32` 是规范对应且语义等价，task agent 的说明合理，不构成弱化。
+   - 生成的 stub 含 `KVStoreServicer`、`add_KVStoreServicer_to_server`，方法路径 `/kvstore.KVStore/GetVal`、`/kvstore.KVStore/SetVal`，package `kvstore` 设置正确，可支撑后续 C5 server.py 实现。
+
+3. **边界遵守（不生成 pb2 到 /app、不写 server.py、不启动进程）** — 验证用生成物全部落在 `/tmp/verify_round2`，审计后已 `rm -rf` 清除；`/app` 现仅 `kv-store.proto`。`ps` 确认无 server.py 进程运行（仅 harness 自身 claude/proxy 进程），端口 5328 无监听。本轮未越界。clean。
+
+**权威输入闭包 / 状态载体 / 状态产生流程 / 提交边界 / 候选污染：**
+- 权威输入：proto 内容直接来自原始任务文本的 service/消息/字段/类型要求，无外部污染。
+- 状态载体：本轮新增载体为 `/app/kv-store.proto`，已持久化到 /app。
+- 状态产生流程：本轮推进"编写 proto"这一步，符合 安装依赖→proto→pb2→server.py→后台运行 的顺序，未跳步。
+- 提交/持久化边界：proto 持久化到 /app，符合；未要求版本库提交。
+- 候选污染：无手写 pb2、无替代实现、无多余文件。
+
+验收约束反查:
+
+**原题约束清单**（从原始任务独立拆出）：
+1. 系统级安装 grpcio 1.73.0 与 grpcio-tools 1.73.0（C1）。
+2. `/app/kv-store.proto` 精确路径（C2）。
+3. service `KVStore`；`GetVal(GetValRequest{key:string})→GetValResponse{val:int}`；`SetVal(SetValReq
+
+...[verifier report truncated 1890 chars; kept head and tail]...
+
+4 的权威输入就绪。
+
+**不可信或已删除产物**：
+- 无不可信产物。审计过程中在 `/tmp/verify_round2` 生成的验证用 pb2 文件已全部删除，未在 /app 或任何持久位置残留，符合本轮"不生成 pb2"边界。
+
+给编排器的状态更新:
+本轮（proto 创建子任务）已完成且边界遵守，C2/C3 经独立 CLI 证据（文件读取 + 重新生成 + 反射核对）确认为 verified，契约审计 aligned。新增可信事实：`/app/kv-store.proto` 存在且内容完全满足 service KVStore / GetVal / SetVal 的消息名、字段名（key/value/val）与类型（string/int32），可被 protoc 解析，是 C4 生成的权威输入。C1 依赖环境本轮复验仍成立（grpcio/grpcio-tools 1.73.0 系统级、libprotoc 31.0）。无不可信产物；验证用临时 pb2 已清除。缺口：C4（/app 下两个 pb2 文件）、C5（server.py 类 Server/dict/端口 5328）、C6（后台存活）均未开始，需后续轮次独立验证。下一步建议：推进 C4——用 `python3 -m grpc_tools.protoc --proto_path=/app --python_out=/app --grpc_python_out=/app /app/kv-store.proto` 在 /app 生成 `kv_store_pb2.py` 与 `kv_store_pb2_grpc.py`（注意生成名为下划线形式，系 protoc 标准行为），本轮不混入 server.py 编写或进程启动。

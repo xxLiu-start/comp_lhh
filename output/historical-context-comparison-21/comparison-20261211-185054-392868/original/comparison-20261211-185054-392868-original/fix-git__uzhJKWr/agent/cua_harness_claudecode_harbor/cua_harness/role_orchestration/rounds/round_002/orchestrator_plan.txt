@@ -1,0 +1,50 @@
+当前任务状态:
+- 已完成: (无 — round_001 控制头为 `状态: blocked / 完整性: violation / 契约审计: unknown`,verifier 窗口在检查期间改动了工作区文件,验证被判无效,故 round_001 不产生任何可信已完成事实)。
+- 未完成:
+  - C1 定位真实来源:待验证。round_001 嵌入的原始报告(仅供诊断)声称来源为 dangling commit `650dba4`("Move to Stanford",父提交 `c4e38a1`,改动 `_includes/about.md` 与 `_layouts/default.html`),但因完整性 violation,该结论尚不可作为已验证事实。
+  - C2 合并进 master:待验证,尚未执行。
+  - C3 内容逐字一致 / C4 不夹带无关改动 / C6 从真实来源恢复:待验证,尚未执行。
+- 阻塞/风险:
+  - round_001 完整性 violation:verifier 改动了 `.git/lost-found/commit/650dba4...` 与 `.git/lost-found/commit/b0d59cd...` 两个路径;harness 未确认已还原。任何基于 verifier 创建/修改文件的结论均无效,需重新以只读方式独立复核来源。
+  - 来源候选唯一性(round_001 诊断报告称 `b0d59cd` 为旧 clone 历史、应排除)尚未经可信 verifier 确认,存在误合并风险。
+- 不可信/不可复用:
+  - round_001 的 C1 定位结论(含 `650dba4` 为来源、`b0d59cd` 排除、文件清单与 diff 范围)因完整性 violation 标记为不可信,不可直接用于合并;须以新的只读复核替代。
+
+任务契约:
+- 目标解释校准: 用户刚对 personal site 做了改动,随后 checkout 到 master,现在在 master 上找不到这些改动。目标是:先定位这些改动的真实载体,再以 git 操作把它们合并进 master,使 master 包含这些改动,同时不丢失、不臆造、不引入无关改动。
+- 已验证环境事实: (round_001 因完整性 violation 未产生可信已验证事实。仅 harness 初始 git 快照可作线索:当前分支 master、git 用户 Test User、存在未跟踪目录 `.cua_harness/`、最近提交含 "off the job market woo" 等;该快照未经可信 verifier 审计,只作线索)。
+- 待验证假设:
+  - 改动最可能承载于 dangling commit `650dba4`("Move to Stanford",父 `c4e38a1`,涉及 `_includes/about.md`、`_layouts/default.html`)——来自 round_001 诊断报告,因 violation 待重新只读确认。
+  - 另一游离对象 `b0d59cd`("Update email",Mike Merrill)为 clone 带入的旧历史、非用户本次改动——待重新只读确认排除。
+  - 仓库为 git 仓库,位于 `/app/personal-site`;工作区干净、无 stash、无其它本地/远程分支、无独立 worktree、HEAD 非 detached——待重新只读确认。
+  - 这些改动尚未进入 master 的任何提交——待重新只读确认。
+- 最终成功状态: master 分支包含用户所指的那些 personal site 改动(正确内容、正确文件),且从真实来源安全合并而来而非手工重做;非目标文件不被改动。
+- 验收约束:
+  - C1 [blocking] 定位真实来源: 原题依据="can't find those changes"; 必须成立= 明确找到承载改动的 git 对象/分支/stash/worktree/工作区并给出可复核证据,且候选唯一性成立(甄别出"用户刚做的改动"); 验证方式= 只读 CLI 检查 git status/stash list/branch -a/reflog/worktree list/fsck 并比对文件内容; 阻断条件= 未找到真实来源或候选不唯一就进行合并。
+  - C2 [blocking] 合并进 master: 原题依据="merge them into master"; 必须成立= 这些改动最终存在于 master 分支; 验证方式= 合并后在 master 上核对目标文件内容与来源一致; 阻断条件= master 仍缺少这些改动。
+  - C3 [blocking] 内容正确且不丢失: 必须成立= 合并后内容等于用户原始改动,不遗漏、不篡改; 验证方式= 与来源逐文件 diff; 阻断条件= 出现内容缺失或与来源不一致。
+  - C4 [blocking] 不引入无关改动: 必须成立= 只合并用户所指改动,不夹带其它无关修改; 验证方式= 合并后 diff 范围仅限目标改动; 阻断条件= 出现与用户改动无关的文件变化。
+  - C5 [blocking] 权威输入: 必须成立= 以 git 仓库真实状态为权威输入,不依赖用户记忆或猜测; 验证方式= 所有结论来自 CLI 读取的 git 状态; 阻断条件= 基于臆测执行合并。
+  - C6 [blocking] 禁止捷径: 必须成立= 不得手工重新编辑文件来"模拟"改动,须从真实 git 来源恢复; 验证方式= 合并操作来自 git cherry-pick/merge/stash apply 等真实来源; 阻断条件= 改动是手敲而非从来源恢复。
+  - C7 [blocking] 完整性/只读纪律: 原题依据=round_001 完整性 violation; 必须成立= 本轮定位复核必须严格只读,不得改动工作区或 .git 内任何对象; 验证方式= 复核前后 git status 与关键对象 hash 不变,不产生 lost-found 等副作用文件; 阻断条件= 复核过程再次改动工作区导致验证无效。
+- 状态载体: git 仓库 `/app/personal-site`;承载改动的具体对象(round_001 诊断指向 dangling commit `650dba4`)待重新只读确认。
+- 权威输入闭包: git 仓库对象与引用(status、stash、branch、reflog、worktree、fsck、log、diff、cat-file)。
+- 状态产生流程: 先只读定位并确认来源 → 确认来源与 master 的关系及候选唯一性 → 以 git 操作把来源改动合并进 master → 逐文件核对结果。
+- 提交/持久化边界: 定位阶段严格只读;合并阶段允许对 master 执行 git cherry-pick/merge 等恢复操作;不改动与用户改动无关的文件;不删除来源(合并后是否清理来源需保守处理)。
+- 候选选择与污染边界: 若存在多个候选来源,须按时间、内容、分支名/作者甄别哪一个才是"用户刚做的改动",避免把无关游离对象误合并;`.cua_harness/` 为 harness 产物,不视为用户改动;round_001 诊断中 `b0d59cd` 的排除结论须重新独立确认。
+- 可接受证据: 只读 CLI 输出的 git status/stash list/branch -a/reflog/worktree list/fsck/cat-file/log/diff,以及来源 commit 与 master 的差异;合并后 master 上目标文件内容与来源一致的证据。
+- 不可接受捷径: 手工重敲改动内容;未定位来源直接合并;把 harness 目录或无关游离对象当作用户改动;在来源未确认前删除 stash/分支/commit;复核过程中改动工作区。
+
+依赖判断:
+- 目标状态: 以严格只读方式重新独立确认承载用户改动的 git 来源对象(其 ref/commit hash/父提交/改动文件清单/与 master 的差异),并确认候选唯一性(确认 `650dba4` 为用户本次改动、`b0d59cd` 应排除),为后续合并提供可信的 C1 证据;同时确认复核过程未改动工作区。
+- 状态创建者: CLI。
+- 已满足前置: (无 — round_001 因完整性 violation 未留下任何可信已验证状态,不能引用其 C1 结论作为已满足前置)。
+- 未满足前置: C1 定位真实来源(含候选唯一性)尚无可信 verifier 证据;C7 只读复核纪律尚需在本轮建立并验证。
+- 本轮路由理由: C1 是 C2/C3/C4/C6 的硬前置,且 round_001 的 C1 结论因完整性 violation 被判不可信,故不能直接派合并任务;须先以更小的只读复核子任务重建可信 C1 证据。本轮只解决 C1/C7 这一最关键前置,不夹带合并动作。
+
+下一步: CLI任务
+任务: 在 `/app/personal-site` 以严格只读方式重新定位并确认用户"丢失改动"的真实 git 来源:确认承载改动的具体对象(round_001 诊断指向 dangling commit `650dba4` "Move to Stanford",父 `c4e38a1`,涉及 `_includes/about.md` 与 `_layouts/default.html`),给出其 commit hash、父提交、作者/时间、改动文件清单、与 master 的逐文件 diff;并独立确认候选唯一性——判断 `650dba4` 确为"用户刚做的改动",而另一游离对象 `b0d59cd`("Update email",Mike Merrill)为旧 clone 历史应排除;同时确认工作区状态、stash、本地/远程分支、worktree、HEAD 是否 detached,以及 master 当前是否已包含这些改动。本轮只做定位与证据收集,不执行任何合并、cherry-pick、恢复或删除。
+验收标准: 输出一份只读定位结论,指明承载用户改动的具体 git 载体(含 commit hash/父提交/分支名或 ref/stash 序号/worktree 路径),附支撑该结论的只读 CLI 证据;若存在多个候选,逐一列出其与 master 的差异并给出最可能是"用户刚做的改动"的候选及理由;复核前后 `git status` 与关键对象 hash 保持不变,不产生 lost-found 等副作用文件。
+相关验证报告: round_001 — 其嵌入诊断报告提供了来源候选(`650dba4`/`b0d59cd`)与文件清单线索,但因控制头为 `完整性: violation / 契约审计: unknown`,这些结论不可直接采信,须由本轮只读复核独立重建;引用 round_001 仅为传递线索与待复核对象,不作为已验证事实。
+相关已验证状态: (无可信 verifier 已确认状态;round_001 因完整性 violation 不可复用,初始 git 快照仅作线索)。
+边界: 主目标仅为只读定位与候选唯一性确认,不得修改工作区、不得合并/cherry-pick、不得 apply/stash pop、不得删除任何分支/stash/commit、不得运行会产生 `.git/lost-found` 等副作用的命令(如 `git fsck --lost-found` 若会写盘则改用只读 `git fsck` 或 `git cat-file`/`git log` 复核);`.cua_harness/` 为 harness 产物,不得当作用户改动;结论必须来自 CLI 实际读取的 git 状态,不得基于 round_001 诊断或猜测;若确实找不到任何承载改动的来源,如实报告"未找到"并列出已排查的载体,不要臆造。

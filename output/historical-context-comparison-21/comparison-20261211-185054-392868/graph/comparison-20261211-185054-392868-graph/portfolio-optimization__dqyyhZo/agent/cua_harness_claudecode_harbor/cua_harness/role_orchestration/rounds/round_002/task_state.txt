@@ -1,0 +1,26 @@
+当前任务状态:
+
+已完成:
+- 文件布局确认：`/app` 下 `benchmark.py`、`portfolio_baseline.py`、`portfolio_optimized.c`、`portfolio_optimized.py`、`setup.py` 全部存在且可读（round_001）。
+- baseline 数学与输出形态确认：`portfolio_risk_python` 为嵌套循环 `sqrt(x^T S x)`（先 `S*x` 再点积）、`portfolio_return_python` 为 `x^T r`，均返回 Python 数值、不写文件；`generate_test_data(n)` 用 `random.seed(42)` 固定可复现（round_001）。
+- C 骨架 TODO 定位确认：`portfolio_optimized.c` 模块名 `portfolio_optimized_c`，`portfolio_risk_c`/`portfolio_return_c` 均为恒返回 0.0 的桩，用 `PyArg_ParseTuple "O!O!"` + `PyArray_Type` 要求传入真 ndarray（round_001）。
+- wrapper TODO 定位确认：`portfolio_optimized.py` 两个函数当前抛 `NotImplementedError`，未 import C 扩展，需自行把 Python list 转 ndarray 再调 C 扩展（round_001）。
+- `setup.py` 构建配置确认：扩展名 `portfolio_optimized_c`，源文件 `portfolio_optimized.c`，include numpy，`extra_compile_args=['-O3','-ffast-math','-funroll-loops']`（round_001）。
+- `benchmark.py` 判定口径确认：复用 baseline `generate_test_data`；`test_sizes=[5000,8000]`；`time_function` 取 3 次 `perf_counter` 最小值；加速比仅针对风险函数（`portfolio_risk_python` vs `portfolio_risk_c`）；收益函数不参与加速比但参与 1e-10 正确性比对（round_001）。
+- 工具链可用确认：Python 3.13.7、gcc 12.2.0、numpy 2.3.2、setuptools 78.1.1（round_001）。
+- 五文件 SHA256 基线已记录，可用于后续改动范围/权威输入不可篡改校验（round_001）。
+
+未完成:
+- C 骨架与 wrapper 的 TODO 填充（`portfolio_optimized.c`、`portfolio_optimized.py`）——待验证（尚未实现）。
+- `python3 setup.py build_ext --inplace` 构建成功并产出可导入 in-place 扩展——待验证。
+- 数值正确性：C 风险/收益与 baseline 在 1e-10 容差内一致——待验证。
+- 性能：≥5000 资产上 C 风险函数比 baseline 快 ≥1.2×——待验证。
+- 规模：n=8000 时构建/运行成功且结果在容差内——待验证。
+- 改动范围限于骨架文件、baseline/setup/benchmark 判定语义未被篡改——待验证（需实现后以 SHA256 复核）。
+
+阻塞/风险:
+- `-ffast-math`（round_001 已记录于 setup.py）可能改变浮点累加顺序/精度，威胁 1e-10 边界；缓解方向为保持与 baseline 一致的累加语义并在实现后实测 `risk_diff`/`return_diff`——待验证。
+- wrapper 必须把 Python list 转 ndarray（benchmark 直接传 list），否则 C 侧 `"O!"`+`PyArray_Type` 解析失败——待验证（实现时需覆盖）。
+
+不可信/不可复用:
+- 无（round_001 为只读勘察，完整性 clean，无 task agent 自述需甄别）。

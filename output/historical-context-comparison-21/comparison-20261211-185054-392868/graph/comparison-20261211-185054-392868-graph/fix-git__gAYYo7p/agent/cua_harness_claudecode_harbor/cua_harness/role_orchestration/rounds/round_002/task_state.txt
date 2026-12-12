@@ -1,0 +1,6 @@
+当前任务状态:
+- 已完成: 无（尚无 verifier 审计确认任何原始要求）。
+- 未完成: (a) 定位用户"丢失"的更改；(b) 将其合并进 master。均待验证。
+- 阻塞/风险: round_1 为 blocked / 完整性 violation / 契约 unknown，且 evidence_level=surrogate——它未产生任何真实 git 审计，属于无效/空审计，不能作为已完成事实。风险：更改可能位于其它分支、stash、detached HEAD、reflog 或工作区；具体载体未定，存在把错误候选当"那些更改"的风险。
+- 不可信/不可复用: 无 task agent 自述可采信。
+- 编排器自身只读取证（非 verifier 审计，仅作线索、待 round_2 复核）: /app/personal-site 的 `.git/logs/HEAD` reflog 显示 用户在 detached HEAD（`c4e38a1`，即 master 的 HEAD~1）上做了提交 `650dba4` "Move to Stanford"，随后 `checkout` 回 master（现 `d7d3e4b`）；`.git/ORIG_HEAD`=`b0d59cd`（clone 初始）；无 `.git/stash`、无 `MERGE_HEAD`、唯一 ref 为 master。据此最强候选=孤儿提交 `650dba4`。

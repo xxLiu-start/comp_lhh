@@ -1,8 +1,0 @@
-{
-  "benchmark_valid": true,
-  "infrastructure_failures": {},
-  "model_score": "use_original_harbor_result",
-  "raw_scores_modified": false,
-  "model_connection_failure": null,
-  "stopped_for_infrastructure": false
-}

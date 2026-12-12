@@ -1,0 +1,17 @@
+当前任务状态:
+- 已完成（verifier 确认）: 无。
+- 未完成:
+  - C5 性能未达标：`find_dominant_eigenvalue_and_eigenvector` 当前实现与 eval.py 的 `ref_solution` 逐行相同（np.linalg.eig + argmax(abs)），两次独立计时下均未“稳定更快”（round_001）。
+  - 任务契约需修订：round_001 契约审计为 `unknown`，且验收约束反查指出 C5 未记录 eval.py 的 `test_speedup` 仅打印中位数、无断言/比较，C6 未记录 eval 实际只测偶数阶 [2,4,6,8,10]（round_001）。
+  - 需实现真正加速的主特征对算法（power iteration / 直接 LAPACK / 其它），同时保持 C2/C3/C4/C6（round_001 建议）。
+- 阻塞/风险:
+  - 完整性违规：round_001 的 verifier 被判定只读违规——它改动了 `/app/__pycache__/eval.cpython-313.pyc` 且恢复未确认，故该轮 `complete/clean` 报告无效；凡基于 verifier 创建/修改文件的结论一律不可信（round_001）。
+  - 性能验收依赖外部 harness 或 verifier 独立计时，`test_speedup` 本身不强制；若外部 harness 硬性强制加速，当前实现必失败（round_001）。
+  - 篡改检测基线：eigen.py 642 字节、eval.py 2246 字节，md5/mtime 已记录（mtime 2025-09-13）（round_001）。
+- 不可信/不可复用:
+  - round_001 中由 verifier 自身改动/创建文件所支撑的结论（含其 `complete/clean` 状态）不可复用；仅其只读诊断内容（签名、计时口径、实现逐行相同、环境版本）可作为参考事实。
+  - task agent 尚无自述，无不可信产物。
+- 待验证:
+  - 真实加速实现能否在 eval.py 中位计时口径下稳定快于参考（round_001 后未实现，待验证）。
+  - 加速实现是否仍满足 allclose 特征方程、最大幅值、复数/非对称、1x1..10x10 全域（待验证）。
+  - `/app/__pycache__/eval.cpython-313.pyc` 是否已被恢复/清理、eval.py 是否保持未篡改（待验证）。

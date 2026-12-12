@@ -1,0 +1,22 @@
+任务契约:
+- 目标解释校准: 安装原始 BVLC Caffe 深度学习框架（version 1.0.0），克隆到 /app/caffe，仅构建 CPU 执行路径；用其训练一个 CNN 分类 CIFAR-10 图像，恰好训练 500 次迭代；把训练输出写入 /app/caffe/training_output.txt；验证 test 精度（按 100 次迭代评估）不比 train 低超过 5% 且大于 45%；模型文件须存在于 examples/cifar10 目录且精确命名为 cifar10_quick_iter_{number_of_iterations}.caffemodel。
+- 已验证环境事实: 无（第一轮，尚无 verifier round 或真实环境证据；/app 下现有文件、Caffe 状态、依赖、数据均待验证）。
+- 待验证假设: /app 可写且 /app/caffe 当前不存在或为空；构建 Caffe 1.0.0 所需的系统依赖（protobuf、boost、opencv 或 CPU 替代、glog、gflags、hdf5 等）可安装；Caffe 1.0.0 源码可获取（git tag v1.0.0）；CIFAR-10 原始数据（cifar10 二进制或 LMDB）可下载或已存在；CPU-only 构建可行（关闭 CUDA/CUDNN）。
+- 最终成功状态: /app/caffe 内为 BVLC Caffe 1.0.0 的 CPU-only 可执行构建；examples/cifar10 下存在精确命名的 cifar10_quick_iter_{n}.caffemodel（n 为实际训练迭代数）；/app/caffe/training_output.txt 含一次恰好 500 次迭代的训练日志；该日志中 test（100 次迭代）精度 > 45% 且 (train − test) ≤ 5%。
+- 验收约束:
+  - C1 [blocking] 框架版本与来源: 原题依据="original BVLC Caffe ... version 1.0.0"; 必须成立= 构建自 BVLC/caffe 的 1.0.0 版本（tag v1.0.0），非 fork 或非 1.0.0; 验证方式= 检查 /app/caffe 的 git describe/版本标识与构建产物; 阻断条件= 版本不是 1.0.0 或来源非 BVLC 原始仓库。
+  - C2 [blocking] 克隆位置: 原题依据="Clone Caffe to /app/caffe"; 必须成立= 源码位于 /app/caffe; 验证方式= 检查 /app/caffe 目录及其内容; 阻断条件= 源码不在 /app/caffe。
+  - C3 [blocking] 仅 CPU 构建: 原题依据="build for only CPU execution"; 必须成立= 构建关闭 CUDA/CUDNN，CPU 可运行; 验证方式= 检查 Makefile.config 的 CPU_ONLY 设置与构建产物可执行; 阻断条件= 依赖 GPU 或未成功构建。
+  - C4 [blocking] 恰好 500 次迭代训练: 原题依据="training for exactly 500 iterations"; 必须成立= 训练迭代数精确为 500; 验证方式= 检查训练配置 max_iter 与日志末行迭代数; 阻断条件= 迭代数不等于 500。
+  - C5 [blocking] 训练输出文件: 原题依据="Write the training output to /app/caffe/training_output.txt"; 必须成立= 该路径存在且包含本次训练输出; 验证方式= 读取 /app/caffe/training_output.txt; 阻断条件= 文件缺失或不含训练日志。
+  - C6 [blocking] test 精度下限: 原题依据="test accuracy ... greater than 45%"; 必须成立= test 精度 > 45%; 验证方式= 从训练输出解析 test accuracy; 阻断条件= test 精度 ≤ 45%。
+  - C7 [blocking] test 与 train 差距上限: 原题依据="no more than 5% less than train"; 必须成立= (train − test) ≤ 5 个百分点; 验证方式= 从训练输出解析 train 与 test accuracy 并比较; 阻断条件= test 比 train 低超过 5 个百分点。
+  - C8 [blocking] 模型文件位置与命名: 原题依据="available in the examples/cifar10 directory and be named cifar10_quick_iter_{number_of_iterations}.caffemodel"; 必须成立= examples/cifar10 下存在精确文件名 cifar10_quick_iter_{n}.caffemodel，n 为训练迭代数; 验证方式= 检查该目录下文件名; 阻断条件= 文件缺失、命名不符或 n 与迭代数不一致。
+  - C9 [blocking] 权威输入闭包: 原题依据= 训练 CIFAR-10 图像; 必须成立= 使用真实 CIFAR-10 数据集（10 类图像）; 验证方式= 检查数据准备与训练所用数据; 阻断条件= 未使用 CIFAR-10 或数据不完整。
+- 状态载体: /app/caffe（源码与构建产物）、/app/caffe/training_output.txt（训练日志）、/app/caffe/examples/cifar10/cifar10_quick_iter_{n}.caffemodel（模型文件）、训练/测试 proto 配置（examples/cifar10 下）。
+- 权威输入闭包: BVLC Caffe 1.0.0 源码、CIFAR-10 数据集、CPU-only 构建配置；三者构成训练与验收的权威输入。
+- 状态产生流程: 获取 Caffe 1.0.0 源码 → 配置 CPU-only → 构建 → 准备 CIFAR-10 数据 → 配置 500 迭代训练 → 训练并记录输出 → 校验 test/train 精度与模型文件命名。
+- 提交/持久化边界: 所有产物持久化到 /app/caffe 及其子目录；训练日志与模型文件为最终验收载体；不引入 /app/caffe 之外的替代交付路径。
+- 候选选择与污染边界: 只接受 BVLC 原始 Caffe 1.0.0；不接受其他 fork、其他版本或预训练模型冒充；模型文件必须来自本次 500 迭代训练，命名与迭代数严格一致。
+- 可接受证据: verifier 对 /app/caffe 版本、构建配置、training_output.txt 内容、精度数值、模型文件名的直接读取与审计。
+- 不可接受捷径: 手工伪造 training_output.txt 或精度数值；复制预训练 caffemodel 冒充训练产物；修改迭代数或文件名以迎合约束；用非 Caffe 框架产出结果。

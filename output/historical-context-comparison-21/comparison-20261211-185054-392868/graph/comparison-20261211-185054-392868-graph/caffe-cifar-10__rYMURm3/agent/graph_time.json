@@ -1,0 +1,19 @@
+{
+  "wall_elapsed_seconds": 2724.697285133414,
+  "graph_overhead_seconds": 1524.2133573489264,
+  "task_elapsed_seconds": 1200.4839277844876,
+  "agent_execution_seconds": 1200.4839277844876,
+  "end_to_end_seconds": 2724.697285133414,
+  "graph_maintenance_seconds": 1489.1901625934988,
+  "graph_retrieval_seconds": 35.0231881281361,
+  "graph_utility_seconds": 6.627291440963745e-06,
+  "graph_overhead_by_kind": {
+    "maintenance": 1489.1901625934988,
+    "retrieval": 35.0231881281361,
+    "utility": 6.627291440963745e-06
+  },
+  "task_timeout_seconds": 1200.0,
+  "time_accounting": "exclude_graph",
+  "budget_elapsed_seconds": 1200.4839277844876,
+  "graph_root": "/data0/liuxule/project/LHH/llh/LongHorizon-Harness/runtime/historical_context/terminal-bench-2.0-inspect/caffe-cifar-10/3d8bc3d3-c8d5-4616-b805-393113fd9507"
+}

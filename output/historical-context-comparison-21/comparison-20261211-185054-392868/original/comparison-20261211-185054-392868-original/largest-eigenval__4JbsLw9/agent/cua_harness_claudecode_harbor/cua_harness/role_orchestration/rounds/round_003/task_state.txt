@@ -1,0 +1,15 @@
+当前任务状态:
+- 已完成:
+  - 权威输入已重建并经 verifier 确认（round_002，状态 complete / 完整性 clean / 契约审计 aligned）：`/app/eigen.py` 19 行，`def find_dominant_eigenvalue_and_eigenvector(A: np.ndarray)` 位于 eigen.py:4，返回 `(eigenvalues[idx], eigenvectors[:, idx])`，md5 `6aee62f1a42667994acdaf50c64bc6f0`；`/app/eval.py` 67 行，`ref_solution` 位于 eval.py:14-16，eval.py:31 存在 `assert np.allclose(A @ eigenvec, eigenval * eigenvec)`；计时口径 N=100、每次调用重新生成标准正态非对称矩阵（`np.random.normal(size=(size,size)).astype(np.float64)`）、`time.perf_counter()` 仅包函数调用、`np.median`、sizes=[2,4,6,8,10]、`test_speedup` 仅 print 无 assert 比较；环境 Python 3.13.7 / numpy 2.3.0 可导入。
+  - C1 入口位置与可调用性 verified（round_002 独立只读确认）。
+  - C6 权威输入闭包 verified（round_002 独立只读确认 eval.py 参考解法与计时口径）。
+- 未完成:
+  - C5 性能 violated（round_002 确认）：当前实现 eigen.py:17-19 与 eval.py ref_solution（eval.py:14-16）逐行同构，即 baseline 本身，中位数计时下不可能快于同构参考，需结构性优化。
+  - C2 特征方程 allclose 正确性 unknown（round_002 只读未执行函数，需运行验证）。
+  - C3 dominant=模最大 unknown（round_002 确认 `idx = np.argmax(np.abs(eigenvalues))` 语义取模最大，但未独立执行验证）。
+  - C4 输入域/复特征对 unknown（round_002 确认 eval.py 用标准正态非对称矩阵构造，但未独立执行验证复特征对处理）。
+- 阻塞/风险:
+  - round_002 已消除 round_001 的完整性 violation（round_001 曾改动 `/app/__pycache__`），round_002 完整性 clean，`/app/eigen.py`、`/app/eval.py` 本身未被 verifier 改动，权威输入可信。
+  - 计时噪声 ~1e-6 秒级，"持续快于"需结构性优化（如幂迭代、避免完整 eig 分解），噪声级差异不构成"持续快于"（round_002 明确）。
+- 不可信/不可复用:
+  - round_001 全部审计结论（完整性 violation，其基于 verifier 创建/修改文件的结论均无效）。

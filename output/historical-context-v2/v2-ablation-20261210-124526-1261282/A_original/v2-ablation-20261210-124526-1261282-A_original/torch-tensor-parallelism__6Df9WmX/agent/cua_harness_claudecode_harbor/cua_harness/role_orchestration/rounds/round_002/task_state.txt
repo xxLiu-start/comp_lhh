@@ -1,7 +1,0 @@
-当前任务状态:
-- 已完成: 无（尚无 verifier 确认的最终交付物或可运行分布式验证）。
-- 未完成: 交付物 `/app/parallel_linear.py` 不存在（round_001 已确认 /app 顶层除 `.cua_harness/` 外无任何文件）。
-- 未完成: `ColumnParallelLinear` 与 `RowParallelLinear` 两个类的实现（待验证）。
-- 未完成: 权重/偏置切分、前向输出（all_gather / all_reduce 等价）与梯度正确性（待验证）。
-- 阻塞/风险: `master_weight` 形状约定 `[out_features, in_features]` 及列/行切分维度尚未被 verifier 或测试钉死（round_001 列为缺口，待验证）。
-- 不可信/不可复用: 无（round_001 为真实 CLI 探测，证据可信，且零交付污染）。

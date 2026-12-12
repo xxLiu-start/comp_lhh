@@ -1,0 +1,78 @@
+任务契约:
+
+目标解释校准:
+- 在 Linux 环境搭建一个 Nginx 站点，监听 8080，静态根 /var/www/html，带详细访问日志、错误日志、限流、自定义 404，最终 localhost:8080 可访问。
+- 配置载体固定：server 配置在 /etc/nginx/conf.d/benchmark-site.conf；limit_req_zone 与自定义 log_format 在 /etc/nginx/nginx.conf；默认站点通过移除 /etc/nginx/sites-enabled/default 关闭。
+- "minimize the number of commands" 是执行风格偏好，不放宽任何路径/文件名/内容/字段等硬约束。
+
+已验证环境事实（均来自 round_001）:
+- Nginx 未安装；包管理器为 apt（apt/apt-get 可用）。
+- /etc/nginx、/etc/nginx/conf.d、/etc/nginx/sites-enabled 均不存在。
+- 8080 端口未占用。
+- /var/www/html、/var/log/nginx 不存在。
+- 安装后 Debian 包会自动生成 /etc/nginx 骨架及 sites-enabled/default（round_001 建议，待安装后确认）。
+
+待验证假设:
+- apt 安装 nginx 有网络与权限（round_001 确认 apt 存在，但未实际安装验证）。
+- 安装后 /var/www/html 与 /var/log/nginx 是否随包创建（round_001 提示需确认，否则手动 mkdir）。
+- 安装后 /etc/nginx/nginx.conf 的 http 段结构（include conf.d、include sites-enabled、现有 log_format）需读取确认。
+- 无 systemd 时 nginx 的启动方式（直接 `nginx` 命令 vs service）。
+
+最终成功状态:
+- Nginx 已安装且运行，监听 8080
+- localhost:8080 返回 index.html 内容 "Welcome to the benchmark webserver"
+- 访问请求写入 /var/log/nginx/benchmark-access.log，字段含 $time_local、$request_method、$status、双引号包裹的 $http_user_agent
+- 错误日志写入 /var/log/nginx/benchmark-error.log
+- 限流生效：limit_req_zone 定义在 /etc/nginx/nginx.conf（10MB zone、10r/s/IP），limit_req 在 server block（burst 10）
+- 请求不存在的页面返回自定义 404.html 内容 "Page not found - Please check your URL"
+- server 配置在 /etc/nginx/conf.d/benchmark-site.conf
+- /etc/nginx/sites-enabled/default 已移除
+- nginx -t 通过
+
+验收约束:
+- C1 [blocking] Nginx 安装: 原题依据=步骤1; 必须成立=nginx 可执行且版本可查; 验证方式=which nginx / nginx -v; 阻断条件=未安装
+- C2 [blocking] 监听 8080: 原题依据=步骤2; 必须成立=server 监听 8080 且 localhost:8080 可达; 验证方式=ss -ltnp / curl -s localhost:8080; 阻断条件=未监听或不可达
+- C3 [blocking] 静态根 /var/www/html: 原题依据=步骤2; 必须成立=root 指向 /var/www/html 且目录存在; 验证方式=检查 conf 与 ls /var/www/html; 阻断条件=路径不符或缺失
+- C4 [blocking] 访问日志字段与路径: 原题依据=步骤2; 必须成立=log_format 含 $time_local、$request_method、$status、"$http_user_agent"（UA 双引号包裹），access_log 指向 /var/log/nginx/benchmark-access.log; 验证方式=读 conf 并对一次请求后 grep 日志; 阻断条件=字段缺失/未双引号/路径不符
+- C5 [blocking] 错误日志路径: 原题依据=步骤2; 必须成立=error_log 指向 /var/log/nginx/benchmark-error.log; 验证方式=读 conf 并确认文件生成; 阻断条件=路径不符
+- C6 [blocking] 限流参数: 原题依据=步骤2; 必须成立=10 req/s per IP、burst 10、10MB zone; 验证方式=读 limit_req_zone/limit_req 参数; 阻断条件=参数不符
+- C7 [blocking] 限流位置: 原题依据=步骤2; 必须成立=limit_req_zone 在 /etc/nginx/nginx.conf，limit_req 在 server block（benchmark-site.conf）; 验证方式=分别 grep 两个文件; 阻断条件=位置不符
+- C8 [blocking] 自定义 404: 原题依据=步骤2; 必须成立=error_page 404 指向 /404.html 且访问不存在路径返回该页; 验证方式=读 conf + curl 不存在路径; 阻断条件=未配置或返回默认 404
+- C9 [blocking] server 配置文件名: 原题依据=步骤2; 必须成立=配置在 /etc/nginx/conf.d/benchmark-site.conf; 验证方式=ls + 读该文件; 阻断条件=文件不存在或位置不符
+- C10 [blocking] 移除默认站点: 原题依据=步骤2; 必须成立=/etc/nginx/sites-enabled/default 不存在; 验证方式=ls 该路径; 阻断条件=仍存在
+- C11 [blocking] index.html 内容: 原题依据=步骤4; 必须成立=/var/www/html/index.html 内容为 "Welcome to the benchmark webserver"; 验证方式=cat + curl; 阻断条件=内容不符
+- C12 [blocking] 404.html 内容: 原题依据=步骤5; 必须成立=/var/www/html/404.html 内容为 "Page not found - Please check your URL"; 验证方式=cat; 阻断条件=内容不符
+- C13 [blocking] nginx.conf 自定义 log_format: 原题依据=步骤6; 必须成立=/etc/nginx/nginx.conf 中存在自定义 log_format; 验证方式=grep log_format; 阻断条件=缺失
+- C14 [blocking] 配置语法测试: 原题依据=步骤7; 必须成立=nginx -t 通过; 验证方式=运行 nginx -t; 阻断条件=报错
+- C15 [blocking] 服务运行并验证: 原题依据=步骤8; 必须成立=Nginx 运行且 localhost:8080 正常响应; 验证方式=进程检查 + curl; 阻断条件=未运行或不响应
+- C16 [blocking] 展示访问日志位置: 原题依据=步骤9; 必须成立=/var/log/nginx/benchmark-access.log 存在并可展示; 验证方式=ls/cat 该文件; 阻断条件=不存在
+
+状态载体:
+- /etc/nginx/nginx.conf（log_format、limit_req_zone）
+- /etc/nginx/conf.d/benchmark-site.conf（server block、access/error log、limit_req、error_page、root、listen）
+- /var/www/html/index.html、/var/www/html/404.html
+- /var/log/nginx/benchmark-access.log、/var/log/nginx/benchmark-error.log
+- /etc/nginx/sites-enabled/default（需移除）
+- Nginx 进程与 8080 监听状态
+
+权威输入闭包:
+- 原始任务中给定的精确路径、文件名、日志字段、限流参数、页面文案
+- round_001 确认的环境真实状态（nginx 未安装、apt 可用、/etc/nginx 不存在、8080 空闲、/var/www/html 与 /var/log/nginx 不存在）
+
+状态产生流程:
+- 探测环境（round_001 已完成）→ 安装 nginx → 写 nginx.conf（log_format + limit_req_zone）→ 写 benchmark-site.conf → 建目录与页面文件 → 移除默认站点 → nginx -t → 启动/重载 → curl 验证 8080 与 404 → 展示日志
+
+提交/持久化边界:
+- 所有配置与文件写入磁盘为持久状态；Nginx 需以运行进程形式存在；不要求打包/导出，仅要求 localhost:8080 可访问且日志落盘
+
+候选选择与污染边界:
+- 本轮仅安装 nginx，不写最终 conf、不建页面文件、不删默认站点，防止在未确认安装后骨架结构前污染可验证状态
+
+可接受证据:
+- verifier 对命令输出的自然语言审计：nginx 安装状态、nginx -v 版本、安装后 /etc/nginx 骨架结构、/var/www/html 与 /var/log/nginx 是否随包创建、sites-enabled/default 是否自动生成
+
+不可接受捷径:
+- 不安装 nginx 而用其他 server 顶替
+- 不写真实 log_format/limit_req_zone 而仅口头声称
+- 修改原始任务给定的路径/文件名/文案以迁就环境
+- 跳过 nginx -t 直接启动

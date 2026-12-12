@@ -1,0 +1,21 @@
+当前任务状态:
+
+已完成:
+- 两骨架文件 TODO 全部填充、无残留 TODO/桩返回/NotImplementedError（grep 零匹配；C 源码为真实两段式实现，wrapper 为真实 `np.asarray` + C 扩展调用）（round_002）。
+- C 风险/收益实现严格对齐 baseline 累加语义（先 `S*x` 再点积、i/j 升序），`-ffast-math` 边界风险已按缓解方向处理（round_002）。
+- `python3 setup.py build_ext --inplace` 构建成功，in-place 扩展 `.so` 存在且可导入（verifier 独立复测）（round_002）。
+- wrapper 完成 list→ndarray 转换，覆盖 benchmark 直传 list 路径（round_002）。
+- verifier 独立诊断：n=100 risk_diff=0.0 / return_diff=2.78e-17；n=5000 risk_diff=1.39e-17 / return_diff=5.55e-17，均 < 1e-10（round_002）。
+- baseline/setup/benchmark 三文件 SHA256 与 mtime 复核确认未篡改，改动范围严格限于两骨架文件（round_002）。
+
+未完成:
+- C3 性能加速：n=5000 与 n=8000 上 C 风险函数比 baseline 快 ≥1.2×——待验证（round_002 按边界未运行 benchmark，无实测加速比）。
+- C4 规模上限：n=8000 构建/运行成功且结果在 1e-10 容差内——待验证（round_002 仅诊断到 n=5000，n=8000 未测）。
+- C2 正式口径：benchmark 的 `risk_diff`/`return_diff` 在 n=5000/8000 两档均 < 1e-10——待验证（round_002 为独立诊断而非 benchmark 判定）。
+- 五文件 SHA256 终核（含两骨架文件与扩展产物）——待验证。
+
+阻塞/风险:
+- 无（round_002 完整性 clean、契约 aligned、blockers 为空；C3/C4 为 blocking-unknown 但属正式判定范围，非本轮实现缺口）。
+
+不可信/不可复用:
+- 无（round_002 为真实完成，无 task agent 自述需甄别）。

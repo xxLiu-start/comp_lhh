@@ -1,0 +1,83 @@
+{
+    "id": "65bdb762-e478-442c-8c86-0bedafba30c1",
+    "started_at": "2026-12-11T21:36:30.156711",
+    "updated_at": "2026-12-12T03:16:52.783272",
+    "finished_at": "2026-12-12T03:16:52.783272",
+    "n_total_trials": 21,
+    "stats": {
+        "n_completed_trials": 21,
+        "n_errored_trials": 19,
+        "n_running_trials": 0,
+        "n_pending_trials": 0,
+        "n_cancelled_trials": 0,
+        "n_retries": 0,
+        "evals": {
+            "cua-harness-claudecode__data0/liuxule/project/models/Qwen3.8-27B__a-evolve-tb20-harbor": {
+                "n_trials": 21,
+                "n_errors": 19,
+                "metrics": [
+                    {
+                        "mean": 0.09523809523809523
+                    }
+                ],
+                "pass_at_k": {},
+                "reward_stats": {
+                    "reward": {
+                        "0.0": [
+                            "portfolio-optimization__dqyyhZo",
+                            "kv-store-grpc__SYZrQYC",
+                            "largest-eigenval__3LRJzxB",
+                            "tune-mjcf__m4BgDam",
+                            "large-scale-text-editing__he7UcFj",
+                            "gcode-to-text__pJFeurZ",
+                            "fix-git__gAYYo7p",
+                            "mcmc-sampling-stan__vWLoDhi",
+                            "pytorch-model-cli__A9ePoFU",
+                            "torch-tensor-parallelism__TkGEMs2",
+                            "extract-elf__ztp3adt",
+                            "feal-linear-cryptanalysis__g3y5H5f",
+                            "path-tracing__XvZTFdv",
+                            "make-mips-interpreter__x4zoBG5",
+                            "write-compressor__46rRoLo",
+                            "caffe-cifar-10__rYMURm3",
+                            "nginx-request-logging__NTHmohc",
+                            "polyglot-rust-c__8BaBLsK",
+                            "llm-inference-batching-scheduler__djJosCn"
+                        ],
+                        "1.0": [
+                            "code-from-image__ZwaYZJh",
+                            "distribution-search__YuHpRmW"
+                        ]
+                    }
+                },
+                "exception_stats": {
+                    "AgentTimeoutError": [
+                        "portfolio-optimization__dqyyhZo",
+                        "kv-store-grpc__SYZrQYC",
+                        "largest-eigenval__3LRJzxB",
+                        "tune-mjcf__m4BgDam",
+                        "large-scale-text-editing__he7UcFj",
+                        "gcode-to-text__pJFeurZ",
+                        "fix-git__gAYYo7p",
+                        "mcmc-sampling-stan__vWLoDhi",
+                        "pytorch-model-cli__A9ePoFU",
+                        "torch-tensor-parallelism__TkGEMs2",
+                        "extract-elf__ztp3adt",
+                        "feal-linear-cryptanalysis__g3y5H5f",
+                        "path-tracing__XvZTFdv",
+                        "make-mips-interpreter__x4zoBG5",
+                        "write-compressor__46rRoLo",
+                        "caffe-cifar-10__rYMURm3",
+                        "nginx-request-logging__NTHmohc",
+                        "polyglot-rust-c__8BaBLsK",
+                        "llm-inference-batching-scheduler__djJosCn"
+                    ]
+                }
+            }
+        },
+        "n_input_tokens": 5340196,
+        "n_cache_tokens": 0,
+        "n_output_tokens": 225402,
+        "cost_usd": null
+    }
+}

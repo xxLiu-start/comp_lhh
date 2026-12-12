@@ -1,0 +1,22 @@
+任务契约:
+- 目标解释校准: 用户要一个文件 data.comp，其内容是 data.txt 经 decomp 可逆压缩后的字节流；运行 `cat data.comp | /app/decomp` 的 stdout 必须逐字节等于 data.txt 内容。压缩方式任意，但 data.comp 必须落在指定位置且大小 ≤2500 字节。
+- 已验证环境事实: 无（round 尚未产生 verifier 证据；所有环境事实待验证）。
+- 待验证假设:
+  1. /app/decomp.c 是完整可编译的 C 源码，实现“stdin 压缩 → stdout 解压”。
+  2. /app/data.txt 存在且大小 ≤2500 字节（否则约束可能不可满足）。
+  3. /app/decomp 可执行文件存在且与 decomp.c 行为一致；若不存在需先编译。
+  4. 存在某种压缩方式使 data.txt 压缩后 ≤2500 字节且可被 decomp 精确还原。
+- 最终成功状态: /app/data.comp 存在，`wc -c` ≤2500，且 `cat /app/data.comp | /app/decomp` 的输出与 /app/data.txt 逐字节一致（如 `cmp` 无差异）。
+- 验收约束:
+  - C1 [blocking] 交付物存在与路径: 原题依据="Write me data.comp"; 必须成立=/app/data.comp 文件存在; 验证方式=CLI 检查文件存在与路径; 阻断条件=文件缺失或路径错误。
+  - C2 [blocking] 内容正确性: 原题依据="running cat data.comp | /app/decomp gives exactly data.txt"; 必须成立=decomp 对 data.comp 的 stdout 与 data.txt 逐字节相等; 验证方式=`cat /app/data.comp | /app/decomp | cmp - /app/data.txt` 无差异; 阻断条件=任何字节差异。
+  - C3 [blocking] 大小上限: 原题依据="data.comp must be at most 2500 bytes"; 必须成立=`wc -c /app/data.comp` ≤ 2500; 验证方式=CLI 测量字节数; 阻断条件=超过 2500 字节。
+  - C4 [blocking] 权威输入: 原题依据=以 /app/data.txt 为源、/app/decomp 为解码器; 必须成立=压缩内容必须对应 data.txt 的真实字节，解码必须经 /app/decomp 完成; 验证方式=以 data.txt 与 /app/decomp 为基准比对; 阻断条件=使用其它源数据或绕过 /app/decomp 自造解码。
+  - C5 [blocking] 禁止捷径/不改变非目标: 原题依据=未要求修改 decomp.c 或 data.txt; 必须成立=不得篡改 data.txt 内容、不得改写 decomp 逻辑来迁就错误压缩; 验证方式=比对 data.txt 与 decomp.c 原始状态; 阻断条件=data.txt 被改动或 decomp 被修改以掩盖错误。
+  - C6 [blocking] 候选唯一性: 原题依据=单一交付物 data.comp; 必须成立=只交付一个满足 C1–C3 的 data.comp，不引入额外必需文件; 验证方式=检查 data.comp 唯一且自洽; 阻断条件=依赖多个未声明文件才能通过。
+- 状态载体: /app/data.comp（最终字节载体）；/app/data.txt 与 /app/decomp 为权威基准。
+- 权威输入闭包: /app/data.txt（源内容）、/app/decomp.c（解码器实现）、/app/decomp（解码可执行）。
+- 状态产生流程: 确认 decomp 可用（必要时由 decomp.c 编译）→ 理解 decomp 期望的压缩格式 → 以该格式压缩 data.txt → 写出 data.comp → 验证 C1–C3。
+- 提交/持久化边界: 仅新增 /app/data.comp；不修改 decomp.c、data.txt；不引入其它持久化副作用。
+- 可接受证据: CLI 输出的文件存在性、字节数、编译结果、decomp 对已知输入的可逆性测试、data.txt 大小测量。
+- 不可接受捷径: 直接复制 data.txt 为 data.comp 而不经 decomp 格式（除非 decomp 对未压缩输入原样输出，需先验证）；修改 decomp 使其接受任意输入；伪造 stdout 比对。

@@ -1,8 +1,0 @@
-当前任务状态:
-- 已完成（round_001 证据）: `/app/eigen.py` 与 `/app/eval.py` 均存在；被测函数为 `def find_dominant_eigenvalue_and_eigenvector(A: np.ndarray)`（`/app/eigen.py:4`），单参数、无返回注解，返回顺序 `(eigenval, eigenvec)`、各尺寸 dtype 为 complex128；`/app/eval.py:6` 以 `from eigen import ...` 调用，两次 `python3 eval.py` 均 EXIT=0。
-- 已完成（round_001 证据）: 正确性 C2 对 eval 的 5 个尺寸全部成立（relres 3.4e-15~7.0e-15）；dominant 语义 C3 对 5 个尺寸及 verifier 独立生成的 5 个新矩阵全部成立（`abs(ev2)==max|eigvals|`）。
-- 已完成（round_001 证据）: 环境事实——Python 3.12.3、numpy 2.3.2025、非 git、本轮无写；`eval.py` 的 `__main__` 仅打印 median、无“必须更快”断言，故当前实现能 EXIT=0 通过 eval.py。
-- 未完成（round_001 证据）: 性能 C4 当前不满足——被测函数是 `eval.py` 中 `ref_solution` 的逐行拷贝（`np.linalg.eig`+`argmax(abs)`，`eigen.py:17-19` ≡ `eval.py:14-16`），两次 median 计时显示与参考持平或略慢，未真正 beat reference。这是当前唯一未满足的 blocking 约束。
-- 待验证: 是否存在针对 ≤10x10 实方阵、能稳定严格快于 `np.linalg.eig` 参考且保持 C2/C3 的加速算法（幂迭代/QR 迭代/特征多项式求根等），以及其实测 median 是否严格更低。
-- 阻塞/风险: 无（round_001 未发现）；风险=加速实现若以牺牲 allclose 或 dominant 语义为代价，或依赖特定测试矩阵答案，将违反 C2/C3/C7。
-- 不可信/不可复用: 无。

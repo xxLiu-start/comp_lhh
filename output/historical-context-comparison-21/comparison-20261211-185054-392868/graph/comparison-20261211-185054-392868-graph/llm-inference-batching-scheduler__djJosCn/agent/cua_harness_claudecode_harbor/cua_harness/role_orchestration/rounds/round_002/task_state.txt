@@ -1,0 +1,16 @@
+当前任务状态:
+- 已完成:
+  - 输入数据规模与分布已量化：每桶 800 个唯一 request_id（b1 前缀 `r`、b2 前缀 `alt`），prompt_len/gen_len 的 min/max/mean/分位数与 64 对齐直方图均已记录（round_001 executor + auditor）。
+  - 对齐后 seq 唯一值已量化：b1 有 24 个（64..2048）、b2 有 11 个（64..704）、两桶并集 27 个，远超 8-shape 预算，必须做 shape 合并（round_001 executor + auditor）。
+  - 权威成本模型行为已确认：`cost_model.py` 的 `plan_metrics(requests, plan)` 中 cost 与 p95 同源，均由每批 `G_max`（decode 步数）× `S_max`（对齐 seq）驱动；batch overhead（8e7/批）与 shape compile（b1 7.1e9 / b2 0.77e9）合计 <1%，非绑定；sequential 阈值极松（b1 用 18%、b2 用 36%）；pad_ratio 超阈 26x/27x 但绝对 pad token 小（round_001 auditor）。
+  - baseline 指标复现：与题给表在 0.004% 内一致（b1 cost 2.483024e12 / pad 1.4363 / p95 1.315657e7 / seq 4.897283e7；b2 cost 1.667270e12 / pad 4.0430 / p95 3.410410e6 / seq 1.146258e7），证明本地 cost_model 与评测副本一致（round_001 executor）。
+  - 输入 md5 基线已记录，input_data 与 scripts 在 round_001 未被修改（round_001 executor + auditor）。
+- 未完成:
+  - 两个交付计划文件尚未生成：`/app/task_file/output_data/plan_b1.jsonl`、`plan_b2.jsonl`（round_001 auditor 明确 `plan files not generated`；Glob 确认 output_data 仅有 baseline_report.json/.txt）。
+  - 尚未用权威成本模型对任何优化计划做四项指标验证（C6/C7 待验证）。
+  - 结构约束 C2–C5、C9 对任何 plan 均未验证（待验证）。
+- 阻塞/风险:
+  - 阈值紧且 cost 与 p95 同源于 `G_max×S_max`：baseline 最差批 b1 b-0001（S=128, G=1021, n=410, 7.54e11）、b2 b-0001（S=192, G=1200, n=376, 1.068e12 占桶 64%）说明"把长 gen_len 请求混入大批"是主风险；需按 gen_len 分桶压 G_max、按 seq_align 分桶压 S_max，同时避免单 shape 巨批（round_001 auditor）。
+  - 跨两桶合计最多 8 个唯一 shape，shape 预算需两桶共享分配（auditor 建议 b2 4–5 个、b1 3–4 个），任何单桶策略不得独占全部 8 个（round_001 auditor）。
+  - 8-shape 上限与 27 个对齐值冲突，shape 合并必然引入额外 pad，需在 pad_ratio 阈值（b1 0.055 / b2 0.15）内权衡（round_001 auditor）。
+- 不可信/不可复用: (无)

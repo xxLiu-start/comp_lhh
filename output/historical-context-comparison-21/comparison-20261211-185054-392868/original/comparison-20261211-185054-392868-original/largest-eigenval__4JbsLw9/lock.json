@@ -1,0 +1,144 @@
+{
+    "schema_version": 1,
+    "task": {
+        "name": "largest-eigenval",
+        "type": "local",
+        "digest": "sha256:594b635bc6b645d6217f11853c0de18c647beba1f3ff9b5a7e955e1152de6e13",
+        "source": "a-evolve-tb20-harbor",
+        "path": "/data0/liuxule/project/LHH/LongHorizon-Harness/eval/TB-harness/datasets/a-evolve-tb20-harbor/largest-eigenval"
+    },
+    "install_only": false,
+    "timeout_multiplier": 1.0,
+    "agent": {
+        "import_path": "historical_context_harbor_agent:GraphHistoricalHarborAgent",
+        "model_name": "/data0/liuxule/project/models/Qwen3.8-27B",
+        "skills": [],
+        "override_setup_timeout_sec": 18000.0,
+        "extra_allowed_hosts": [
+            "172.17.0.1"
+        ],
+        "include_logs": [
+            "cua_harness_claudecode_harbor/**"
+        ],
+        "kwargs": {
+            "harness_model": "/data0/liuxule/project/models/Qwen3.8-27B",
+            "verifier_model": "/data0/liuxule/project/models/Qwen3.8-27B",
+            "max_rounds": 25,
+            "episode_timeout_sec": 4200,
+            "cli_task_timeout_sec": 1800,
+            "orchestrator_timeout_sec": 600,
+            "verifier_timeout_sec": 600,
+            "max_turns": 200,
+            "orchestrator_max_turns": 200,
+            "verifier_max_turns": 200,
+            "max_tokens": 65536,
+            "temperature": 0.6,
+            "top_p": 0.95,
+            "top_k": 20,
+            "llm_call_kwargs": {
+                "extra_body": {
+                    "thinking": {
+                        "type": "disabled"
+                    },
+                    "chat_template_kwargs": {
+                        "enable_thinking": false
+                    }
+                }
+            },
+            "dashscope_wait_timeout_sec": 90,
+            "historical_context_options": {
+                "enabled": false,
+                "root": "/data0/liuxule/project/LHH/llh/LongHorizon-Harness/runtime/historical_context",
+                "maintenance": true,
+                "retrieval": true,
+                "manager": true,
+                "auditor": true,
+                "max_expansion_depth": 2,
+                "default_expansion_depth": 1,
+                "max_candidates": 48,
+                "max_anchors": 64,
+                "manager_budget": "auto",
+                "auditor_budget": "auto",
+                "context_window": 1000000,
+                "output_reserve": 4096,
+                "retrieval_failure": "mandatory_only",
+                "maintenance_timeout_seconds": 900,
+                "retrieval_timeout_seconds": 900,
+                "graph_max_output_tokens": 4096,
+                "version": "v3",
+                "construction": true,
+                "active_retrieval": true,
+                "active_retrieval_strategy": "active",
+                "cross_role_retrieval": true,
+                "utility_auditor": false,
+                "retrieval_cache": false,
+                "max_retrieval_rounds": 5,
+                "max_tool_calls": 12,
+                "active_max_expansion_depth": 3,
+                "active_timeout_seconds": 900,
+                "active_max_output_tokens": 4096,
+                "safety_margin": 256,
+                "tokenizer_path": "/data0/liuxule/project/models/Qwen3.8-27B/tokenizer.json",
+                "require_exact_tokens": true,
+                "max_source_retries": 2,
+                "max_operation_repairs": 1,
+                "context_chunk_lines": 80,
+                "context_chunk_chars": 6000,
+                "context_chunk_batch_size": 4,
+                "context_candidate_limit": 10,
+                "context_neighbor_limit": 8
+            },
+            "historical_context_benchmark": "terminal-bench-2.0-inspect",
+            "historical_context_exclude_graph_time": false,
+            "offline_claude_binary": true,
+            "verifier_system_root": "/data0/liuxule/project/LHH/LongHorizon-Harness/.cache/verifier-runtime-095"
+        },
+        "env": {
+            "ANTHROPIC_API_KEY": "${ANTHROPIC_API_KEY:-local}",
+            "ANTHROPIC_BASE_URL": "${ANTHROPIC_BASE_URL}",
+            "CUA_HARNESS_CLAUDE_CODE_VERSION": "${CLAUDE_CODE_VERSION:-2.1.176}",
+            "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+            "CLAUDE_CODE_MAX_OUTPUT_TOKENS": "****",
+            "LH_HARNESS_PROXY_OPENAI_BRIDGE": "0",
+            "LH_HARNESS_PROXY_BEARER_AUTH": "${LLH_LOCAL_BEARER_AUTH:-0}"
+        },
+        "mcp_servers": []
+    },
+    "skills": [],
+    "environment": {
+        "type": "docker",
+        "force_build": false,
+        "delete": true,
+        "cpu_enforcement_policy": "auto",
+        "memory_enforcement_policy": "auto",
+        "extra_docker_compose": [
+            "/data0/liuxule/project/LHH/LongHorizon-Harness/training/docker_claude_offline.yaml",
+            "/data0/liuxule/project/LHH/LongHorizon-Harness/training/docker_verifier_runtime.yaml",
+            "/data0/liuxule/project/LHH/LongHorizon-Harness/training/docker_verifier_package_pool.yaml"
+        ],
+        "kwargs": {},
+        "extra_allowed_hosts": []
+    },
+    "extra_docker_compose": [
+        {
+            "path": "/data0/liuxule/project/LHH/LongHorizon-Harness/training/docker_claude_offline.yaml",
+            "digest": "sha256:017f8b9236abd3bd6bb7625075c0a6cc06edc6a7142d58f6f034cc4e7c03fa6a"
+        },
+        {
+            "path": "/data0/liuxule/project/LHH/LongHorizon-Harness/training/docker_verifier_runtime.yaml",
+            "digest": "sha256:aa5fa3598f467ed3fcd7892911005bc3568163252b071d2a56b455bfa0d2f863"
+        },
+        {
+            "path": "/data0/liuxule/project/LHH/LongHorizon-Harness/training/docker_verifier_package_pool.yaml",
+            "digest": "sha256:157ae92539a953a73016dbe6485743717cfdf5b7712dc2b3df437980c05d8ac1"
+        }
+    ],
+    "verifier": {
+        "env": {
+            "LLH_VERIFIER_RUNTIME": "/data0/liuxule/project/LHH/LongHorizon-Harness/.cache/verifier-runtime-095",
+            "LLH_VERIFIER_SUPPORT": "/data0/liuxule/project/LHH/LongHorizon-Harness/training/verifier_runtime_support",
+            "BASH_ENV": "/data0/liuxule/project/LHH/LongHorizon-Harness/training/verifier_runtime_support/activate"
+        },
+        "disable": false
+    }
+}

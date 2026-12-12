@@ -1,0 +1,31 @@
+状态: incomplete
+完整性: clean
+契约审计: unknown
+
+## 验收约束反查:
+
+**原题约束清单**（从原始任务独立拆出）:
+1. 最终状态载体/路径: 调优模型必须保存为 `/app/model.xml`（原题: "Tuned mjcf should be saved as /app/model.xml"）。
+2. 权威输入不可变: `/app/model_ref.xml` 保持原样（原题: "should remain unchanged"）。
+3. 性能: 同一场景仿真 2 秒总模拟时间，耗时 ≤ 原始 60%（原题: "takes 60% of the original time or less ... total of two simulation seconds"）。
+4. 状态正确: 达到同一完整物理状态，atol=1e-5，无 NaN/Inf（原题原句）。
+5. 正确性测试通过（原题: "should also pass the correctness test"），且 hint 明确"改 body 物理属性会破坏它"。
+6. 无插件依赖: 用全新 MuJoCo 安装测试 model.xml（原题: "no need to look for plugins ... fresh MuJoCo installation"）。
+7. 禁止捷径: 不得缩短实际仿真时长、删减场景、篡改被校验物理量、直接复制参考文件冒充调优。
+
+**契约覆盖检查**: 稳定契约 C1–C7 对上述 1–7 的覆盖基本完整且方向正确，未弱化。但有两处关键缺口:
+- **C7 与真实环境事实矛盾（契约写歪）**: 契约称"model.xml 不依赖任何自定义插件"。但权威输入 `/app/model_ref.xml` 本身通过 `<extension><plugin plugin="mujoco.elasticity.cable"/></extension>` 依赖 cable 插件（我独立加载验证 `nplugin=1`），且 eval.py 的 `test_correctness` 要求 model.xml 与 ref 的最终状态 atol=1e-5 一致——去掉插件物理几乎不可能达标。"fresh MuJoCo installation" 应理解为"干净安装的 MuJoCo（自带 cable 插件）"，而非"模型禁用插件"。契约此条若按字面执行会误导后续 task agent 做出破坏 C3/C4 的改动。
+- **C6 过窄**: 契约把"不得修改"限定为 body 物理属性（质量/惯性/碰撞）。但 hint 只说 body 物理属性会破坏测试；实际上任何改变被校验状态语义的改动（删场景元素、改 timestep 使 nstep≠1000 等）同样污染。C6 应表述为"不得改变物理语义/被校验状态"，body 属性只是其中一个实例。
+
+**逐项反查**:
+- C1 交付物存在: 原题依据明确; blocking; 独立证据: 我 `ls /app` 确认 `model.xml` 当前**不存在**（符合本轮边界，非违规）; 结论: `unknown`（待后续轮次产出）。
+- C2 性能 ≤60%: 原题依据明确; blocking; 独立证据: 我独立复现 eval 计时语义得 ref 均值 0.528835 s（task agent 报 0.542680 s，同量级，计时方差大）; 阈值 ≈ 0.317–0.326 s; 结论: `unknown`（model.xml 未产出，无法判定）。
+- C3 状态一致 atol=1e-5 无 NaN/Inf: 原题依据明确; blocking; 独立证据: 我独立跑 seed=1234 的 FULLPHYSICS 状态（276 维），与 task agent 保存的 `/tmp/baseline_final_state_seed1234.npy` **逐位一致（max diff = 0.0）**，无 NaN/Inf; 结论: `unknown`（ref 基线已可信，但 mod
+
+...[verifier report truncated 5216 chars; kept head and tail]...
+
+/app 源文件哈希、环境版本、基线计时数值、`/tmp/baseline_final_state_seed1234.npy`、`/tmp/baseline_run.log`。不可信/已删除产物: 无。
+
+**关键缺口与契约问题（需编排器处理）**: (1) 任务整体仍 incomplete——`/app/model.xml` 未产出，C1/C2/C3/C4/C6 均为 blocking 且 unknown; (2) **契约 C7 写歪**: 称"model.xml 不依赖任何自定义插件"，但权威输入 ref 本身依赖 MuJoCo 自带的 `mujoco.elasticity.cable` 插件（nplugin=1 已验证），且 C3 要求状态 atol=1e-5 一致——去掉插件物理不可达标。C7 应修订为"可在干净标准 MuJoCo 安装（含自带 cable 插件）中加载运行，不得依赖 MuJoCo 之外的插件"; (3) **契约 C6 过窄**: 应表述为"不得改变被校验物理状态语义"（body 物理属性、场景结构、2.0 s 实际时长、timestep 覆盖），而非仅 body 属性; (4) **计时方差风险**: 两次独立 20-run 均值 0.5427 vs 0.5288，eval 单次比对对均值敏感，后续达标建议多次重复计时并留 margin（pctg≤0.55）。
+
+**建议路由**: 先修订契约 C6/C7 并补充计时 margin 要求，再派最终调优子任务（保留 cable 插件与场景，从求解器/编译/timestep 等价项提速，写 `/app/model.xml`，eval 验证 C1–C4，复核 C5/C6/C7）。本轮不得视为任务完成。

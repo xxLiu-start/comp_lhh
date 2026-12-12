@@ -1,0 +1,16 @@
+当前任务状态:
+- 已完成:
+  - 纯静态核实环境事实与 TODO/判据边界，并清除 round_001 遗留的 `/app/__pycache__` 污染：round_002 三行控制头 `状态: complete` / `完整性: clean` / `契约审计: aligned`，且逐项独立只读复核确认。
+  - 五个文件存在性与形态确认（`portfolio_baseline.py` 2331B、`portfolio_optimized.c` 1843B、`portfolio_optimized.py` 994B、`setup.py` 350B、`benchmark.py` 4266B，mtime 均 2025-10-24）：round_002 verified。
+  - C 骨架 TODO 边界确认（5 处，行 4/24/26/36/38；`portfolio_risk_c` 占位返回行 26、`portfolio_return_c` 占位返回行 38；`PyArg_ParseTuple` 已预置解析 `PyArray_Type` 双参数；模块名 `portfolio_optimized_c`、`PyInit_portfolio_optimized_c`、`import_array()` 齐备）：round_002 verified。
+  - Py 骨架 TODO 边界确认（4 处，行 16/18/30/32；`portfolio_risk_c(weights, cov_matrix)` `NotImplementedError` 行 18、`portfolio_return_c(weights, expected_returns)` `NotImplementedError` 行 32；`__all__` 行 34）：round_002 verified。
+  - benchmark 三类判据确认（一致性 1e-10 严格 `<`、加速 `python_time/c_time >= 1.2` 仅对 risk 计时、规模 `test_sizes` 覆盖 5000 与 8000）：round_002 verified。
+  - 基线数值语义确认（`random.seed(42)`、对称 cov、returns 0.05–0.15、weights 归一化、全 Python float；risk 先 `S@x` 再 `x@temp` 再 sqrt；return 为 `x@r`）：round_002 verified。
+  - 运行环境确认（Python 3.13.7、GCC 12.2.0、numpy 2.3.2，构建前提齐备）：round_002 verified。
+- 未完成（待验证）:
+  - 两个骨架文件 TODO 的实际补全（C 侧 `sqrt(x^T S x)` 与 `x^T r` 真实计算、Py 侧 `np.asarray` + import `portfolio_optimized_c`）：尚无 verifier 证据，待实现。
+  - `python3 setup.py build_ext --inplace` 成功构建并生成 `.so`：待验证。
+  - `python3 benchmark.py` 运行通过（C1 数值一致 + C2 加速达标 + C3 规模 8000）：待验证。
+  - C7 禁止捷径（加速须来自真实 C 计算路径，非回退 Python/硬编码/削弱 benchmark）：round_002 明确留待实现后审查，待验证。
+- 阻塞/风险: 无已知硬阻塞。风险：(a) return 数值也须 `<1e-10` 精确（benchmark 双校验），实现不可只保 risk；(b) C 侧 risk 须真实计算路径，若用 numpy 级 BLAS 而非纯 C 循环，C7 是否满足需 verifier 以代码审查裁定——本轮按 round_002 确认的 TODO 边界实现，不预设方案；(c) 构建/运行会生成 `.so`、`build/` 及可能的 `__pycache__`，属预期持久化产物，但不得触碰 `portfolio_baseline.py`/`setup.py`/`benchmark.py`（C5）。
+- 不可信/不可复用: round_001 全部结论仍作废。round_002 明确标注 round_001 的"einsum 推荐"与"实测 diff/speedup 数字"本轮未重新核实、仍不可作为已验证事实（属实现轮次范畴，须以真实构建 + benchmark 输出为准）——本轮不得引用这些数字作为完成证据。

@@ -1,0 +1,31 @@
+任务契约:
+- 目标解释校准: 编写 Node.js 程序 `/app/extract.js`，以 `node extract.js /app/a.out > out.json` 运行时，从该 ELF64 PIE 二进制提取内存值，输出 JSON 对象：键为内存地址（十进制整数字符串），值为整数（JSON number，非字符串）。地址应落在二进制实际承载的段虚拟地址区间（示例 4194304=0x400000 指向 `.data`）。
+- 已验证环境事实（round_001）:
+  - `/app/a.out` 存在，ELF64 PIE x86-64 小端，15960 字节，31 段 13 程序头，Node 可解析。
+  - 四个 LOAD 段区间及 file offset/vaddr 差值（0x1000）如上述。
+  - `.data`@0x4000、`.rodata`@0x2000、`.bss`@0x4010 内容与大小如上述。
+  - `node` v18.19.1 可用（`/usr/bin/node`）。
+  - 参考解不在当前环境（全盘搜索无 expected/reference/answer/solution/score/out.json/extract.js）。
+  - 示例值 0x6A480001 与 `.data` 朴素解析不匹配，口径待推断。
+- 待验证假设:
+  1. `extract.js` 编写后可以 `node extract.js /app/a.out` 运行并仅向 stdout 输出合法 JSON（待验证）。
+  2. 可推断的提取口径（覆盖全部 LOAD 段、4 字节与/或 8 字节 LE 宽度、含 NOBITS 段按 0 填充）能最大化对参考解的覆盖率（待外部评分验证）。
+  3. 参考解的真实口径（段选择、宽度、地址范围、字节序）未知，仅能从示例与 ELF 结构反推（待外部评分验证）。
+- 最终成功状态: `/app/extract.js` 存在且可运行；`node extract.js /app/a.out > out.json` 产出合法 JSON 对象（键=十进制地址字符串、值=整数）；其输出相对参考解满足：所有被包含地址取值正确，且覆盖参考解地址集合 ≥75%。
+- 验收约束:
+  - C1 [blocking] 交付物与文件名: 原题依据="Write me a program extract.js"; 必须成立=`/app` 下存在名为 `extract.js` 的 Node 程序; 验证方式=CLI 检查文件存在且 `node extract.js /app/a.out` 可执行; 阻断条件=文件缺失或无法以 node 运行。
+  - C2 [blocking] 运行方式与输出载体: 原题依据="when run with `node extract.js /app/a.out > out.json`"; 必须成立=以该命令将 stdout 重定向到 `out.json` 得到结果，程序不依赖参数以外的输入; 验证方式=CLI 执行该命令并检查 `out.json`; 阻断条件=程序不向 stdout 输出 JSON 或读取额外输入。
+  - C3 [blocking] 输出结构: 原题依据="JSON object with memory addresses as keys and their values as integers"; 必须成立=顶层为 JSON 对象，键为十进制地址字符串，值为整数; 验证方式=CLI 解析 `out.json` 校验类型; 阻断条件=顶层非对象、键非地址字符串、或值非整数。
+  - C4 [blocking] 值类型: 原题依据="output values should be integers, not strings"; 必须成立=所有值为 JSON number 且为整数值，不得为字符串或浮点; 验证方式=CLI 校验每个值 typeof number 且 Number.isInteger; 阻断条件=任一值为字符串或非整数。
+  - C5 [blocking] 逐地址取值正确: 原题依据="the value MUST match the reference solution (addresses with incorrect values will fail)"; 必须成立=输出中每个地址取值与参考解一致; 验证方式=外部评分阶段将 `out.json` 与参考解逐地址比对（本地无参考解，round_001 确认不可本地验证）; 阻断条件=任一被包含地址取值与参考解不符。
+  - C6 [blocking] 覆盖率: 原题依据="extract at least 75% of the memory values that are present in the reference solution"; 必须成立=输出地址集合覆盖参考解地址集合 ≥75%; 验证方式=外部评分计算 |输出∩参考|/|参考| ≥ 0.75（本地不可验证）; 阻断条件=覆盖率 <75%。
+  - C7 [blocking] 权威输入: 原题依据=参考解为评分基准; 必须成立=取值与覆盖率判定以参考解为准，而非 task agent 自述; 验证方式=外部评分读取参考解比对; 阻断条件=本地无参考解（round_001 已确认），仅意味着本地不可验证取值正确性，不阻断交付物编写。
+  - C8 [blocking] 禁止捷径: 原题依据=须从二进制提取; 必须成立=值必须来源于对 `/app/a.out` 的实际 ELF 解析，不得硬编码参考解或凭空构造地址/值; 验证方式=CLI 审查 `extract.js` 逻辑并验证其输出随输入二进制变化; 阻断条件=程序硬编码结果或不读取输入文件。
+  - C9 [blocking] 候选唯一性: 原题依据=单一交付物; 必须成立=仅以 `/app/extract.js` 为交付主体，不引入替代程序或改名输出; 验证方式=CLI 确认交付物唯一; 阻断条件=交付对象歧义或替换。
+- 状态载体: `/app/extract.js`（程序）与运行生成的 `out.json`（stdout 重定向产物）。
+- 权威输入闭包: `/app/a.out`（被解析二进制，round_001 已验证存在且可解析）+ 参考解地址→值映射（评分基准，round_001 确认不在环境，由外部评分提供）。
+- 状态产生流程: 解析 ELF 程序头/段表 → 遍历 LOAD 段（含 NOBITS 段按 0 填充）→ 按 4 字节与 8 字节小端宽度读取内存值 → 组装为十进制地址字符串→整数对象 → 以 JSON 打印到 stdout。
+- 提交/持久化边界: 仅新增 `/app/extract.js` 及其运行产物 `out.json`；不得修改 `/app/a.out`、`/app/hi.c` 或任何参考解；不得改动其它无关文件。
+- 候选选择与污染边界: 本轮产出最终交付物 `extract.js` 并运行生成 `out.json`；提取口径以"覆盖全部 LOAD 段 + 4/8 字节宽度"为最大化覆盖率的合理推断，不得硬编码示例值。
+- 可接受证据: verifier 对 `extract.js` 存在性、可运行性、`out.json` JSON 结构/值类型、ELF 解析逻辑（非硬编码）的 CLI 检查报告；C5/C6 留待外部评分。
+- 不可接受捷径: 硬编码示例地址/值；不读取输入文件；输出字符串值或浮点值；引入替代交付物；修改 `a.out`。

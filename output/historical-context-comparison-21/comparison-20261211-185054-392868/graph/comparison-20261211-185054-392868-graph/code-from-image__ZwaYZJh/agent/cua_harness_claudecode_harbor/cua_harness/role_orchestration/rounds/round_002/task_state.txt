@@ -1,0 +1,15 @@
+当前任务状态:
+- 已完成:
+  - 权威输入存在且可读: `/app/code.png` 存在、95041 字节、PNG 魔数正确、mtime 未变（round_001, C1 已验证）。
+  - 伪代码可读转写: 逐行重读与 task agent 转写一致，`SALT = b"0000TBENCH-SALT"`（15 字节）（round_001）。
+  - 禁止捷径: 本轮未用 `bee26a` 回填结果（round_001, C6 已验证）。
+  - 非目标保持: 未改动 `/app/code.png` 或无关文件，`/app` 仅含 `.cua_harness` 与 `code.png`（round_001, C7 已验证）。
+  - 输出形态与唯一语义收敛: `print(H.hex())` 输出 64 位十六进制摘要；注释语义 `sha256(h0 || h0[:10] || SALT)`（先拼接后单次 sha256）下只读复算得 `bee26a133f103b9ecda444c70ec22cafef6e31a3de7af6d047974dc90ce3defe`，与 `bee26a` 提示一致，其它语义不匹配（round_001）。
+- 未完成:
+  - 用可复算的实现真正产出该最终值（round_001 为只读复算，C2 实现待验证）。
+  - 将结果写入 `/app/output.txt`（round_001 确认该文件当前不存在，C3 待验证）。
+  - `/app/output.txt` 内容等于最终打印值且以 `bee26a` 开头（C4 待验证）。
+  - 交付唯一确定的最终值而非中间值（C5 待验证）。
+- 阻塞/风险:
+  - 伪代码含自指依赖（`read_file_bytes("/app/code.png")` 读取图像自身字节）与多参 `sha256(a,b,c)` 语义未定义；round_001 已判定“先拼接后单次 sha256”为唯一匹配语义，但实现必须真正读取图像字节复算，不能仅凭只读推导直接写值（待验证）。
+- 不可信/不可复用: 无（round_001 为 verifier 审计，非 task agent 自述）。

@@ -1,0 +1,38 @@
+状态: incomplete
+完整性: clean
+契约审计: unknown
+
+## 验收约束反查:
+
+**原题约束清单**（从原始任务独立拆出，影响最终验收/评分）:
+1. 交付物/状态载体: `/app` 下存在名为 `extract.js` 的 Node 程序。
+2. 运行方式: `node extract.js /app/a.out > out.json`，stdout 重定向得结果，不依赖参数外输入。
+3. 输出结构: 顶层 JSON 对象，键=内存地址（十进制整数字符串），值=整数。
+4. 值类型: 所有值为 JSON number 且整数值，非字符串/非浮点。
+5. 逐地址取值正确: 输出中每个被包含地址取值 MUST 与参考解一致（不符即 fail）。
+6. 覆盖率: 提取参考解中 ≥75% 的内存值。
+7. 权威输入: 取值/覆盖率以参考解为评分基准（非 task agent 自述）。
+8. 禁止捷径: 值必须来源于对 `/app/a.out` 的真实 ELF 解析，不得硬编码地址/值。
+9. 持久化边界: 不得修改 `a.out`/`hi.c` 或任何参考解，仅新增 `extract.js`+`out.json`。
+10. 候选唯一性: 交付主体唯一为 `/app/extract.js`，不引入替代程序/改名输出。
+
+**契约覆盖检查**: 稳定契约 C1–C9 完整覆盖上述 10 项（C1=交付物、C2=运行、C3=结构、C4=值类型、C5=取值正确、C6=覆盖率、C7=权威输入、C8=禁捷径、C9=唯一性；持久化边界写入"提交/持久化边界"段）。未发现漏项、弱化或互相矛盾。契约对 C5/C6/C7 明确标注"本地不可验证，留待外部评分"，与 round_001 参考解缺失事实一致，未把不可验证项伪装为已验证。契约整体忠实于原题。
+
+**逐项反查**（独立证据来源，非 task agent 自述）:
+- C1 交付物存在: `ls -la /app/extract.js` → 3755 字节，存在。`node /app/extract.js /app/a.out` 可运行 exit=0。**verified**。
+- C2 运行方式: 重跑 `node /app/extract.js /app/a.out > rerun.json` 与 `/app/out.json` 逐字节 `cmp` IDENTICAL（9223 字节）；程序仅读 `process.argv[2]`，无 stdin/额外参数依赖（源码确认）。**verified**。
+- C3 输出结构: 独立 `JSON.parse` → 顶层 object（非数组）；700 个键全部匹配 `/^\d+$/`（0 个非十进制键）。**verified**。
+- C4 值类型: 700 个值全部 `typeof number` 且 `Number.isInteger===true`（0 非整数、0 字符串）。**verified**。
+- C5 逐地址取值正确: 参考解不在环境（round_001 全盘搜索确认，本轮未复搜但无新增参考解文件）。本地不可验证。**unknown**（blocking）。
+- C6 覆盖率 ≥75%: 同上，本地不可验证。**unknown**（blocking）。
+- C7 权威输入: 参考解缺失，本地不可验证。**unknown**（blocking）。
+- C8 禁止捷径: 源码为真实 ELF64 解析器（校验 magic/EI_CLASS=2/EI_DATA=1，读 e_phoff/e_phnum/e_phentsize，遍历 PT_LOAD，按 p_vaddr/p_offset 读取，NOBITS 越界补 0）。独立交叉验证：`addr32=64`=file[32..39] e_phoff；`addr8192` 8b=7812730813493150000=file[0x2000..0x2007] LE64；`addr16392=16392`=__dso_handle；`addr16400` 8b 末 8 字节补 0（
+
+...[verifier report truncated 1923 chars; kept head and tail]...
+
+t.json` 已生成（700 条目，地址 0–16404，顶层 object、键全十进制、值全整数）；C1–C4、C8、C9 及持久化边界经独立 CLI 证据验证全部通过（含 byte-flip 非硬编码证明、重跑确定性、a.out/hi.c 未变）。
+- **仍可信的中间产物**: `/app/extract.js`、`/app/out.json`（均为本轮新增且已验证）；round_001 的 ELF 结构/LOAD 段区间/file offset-vaddr 差值 0x1000/node 可用性/参考解缺失等环境事实继续有效。
+- **不可信/已删除产物**: 无不可信产物；flip 测试副本 `/tmp/flip_test.out` 与审计临时件 `/tmp/rerun.json` 均已删除，未污染 `/app`。
+- **缺口（需外部评分）**: C5（逐地址取值正确）、C6（覆盖率 ≥75%）、C7（权威输入）本地不可验证，参考解不在环境。
+- **关键风险**: 示例地址 0x400000 不在本交付输出地址范围（0–16404）内，且示例值 0x6A480001 与 `.data` 朴素解析不符——若参考解采用不同地址空间/宽度/段集，C6 覆盖率可能不达标。此为契约无法本地消解的口径不确定性，建议由外部评分裁决后再决定是否修订提取策略。
+- **任务语境**: 本轮 CLI 主目标（产出 `extract.js` 并运行生成 `out.json`，验证 C1–C4/C8/C9）已真实完成且保持边界；因 C5/C6/C7 三个 blocking 约束仍为 unknown，整体状态判为 incomplete，需编排器推进外部评分或补充参考解后方可判定最终成功。

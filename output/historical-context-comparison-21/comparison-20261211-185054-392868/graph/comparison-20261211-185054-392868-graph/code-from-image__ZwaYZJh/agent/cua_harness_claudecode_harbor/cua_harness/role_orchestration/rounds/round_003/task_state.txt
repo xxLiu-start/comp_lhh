@@ -1,0 +1,19 @@
+当前任务状态:
+- 已完成:
+  - 权威输入存在且可读: `/app/code.png` 存在、95041 字节、PNG 魔数 `89 50 4e 47 0d 0a 1a 0a`、mtime 2025-09-13 未变（round_001, C1 已验证）。
+  - 伪代码可读转写: verifier 逐行独立重读图像，与 task agent 转写一致，`SALT = b"0000TBENCH-SALT"`（15 字节）（round_001）。
+  - 禁止捷径（round_001 范围）: 本轮未用 `bee26a` 回填结果（round_001, C6 已验证）。
+  - 非目标保持（round_001 范围）: 未改动 `/app/code.png` 或无关文件（round_001, C7 已验证）。
+  - 输出形态与唯一语义收敛: `print(H.hex())` 输出 64 位十六进制摘要；round_001 verifier 只读复算（真实读取图像字节、先拼接 `h0 || h0[:10] || SALT` 后单次 sha256）得 `bee26a133f103b9ecda444c70ec22cafef6e31a3de7af6d047974dc90ce3defe`，与 `bee26a` 一致，其它语义不匹配（round_001）。
+- 未完成:
+  - 用可复算实现真正产出最终值（C2 待验证）。
+  - 将结果写入精确路径 `/app/output.txt`（C3 待验证）。
+  - `/app/output.txt` 内容等于最终打印值且以 `bee26a` 开头（C4 待验证）。
+  - 交付唯一确定的最终值而非中间值（C5 待验证）。
+- 阻塞/风险:
+  - round_002 verifier 审计门控为 `状态: blocked / 完整性: violation / 契约审计: unknown`：verifier 窗口在检查期间改动了 `/app/output.txt`（观测到变更路径 `/app/output.txt`，harness 未确认已还原），harness 判定该轮验证无效，任何基于 verifier 创建/修改文件的结论均不可信（round_002）。
+  - 因此 round_002 诊断报告（"Original verifier report"）中 C1–C7 verified、`/app/output.txt` 与 `/app/solve.py` 为可信产物的结论均不可复用（round_002, 完整性 violation）。
+  - `/app/output.txt` 与 `/app/solve.py` 当前实际状态待验证：round_002 task agent 自述已创建二者，但 verifier 未确认且审计被作废；且 round_002 executor 会话中可见的首版 `/app/solve.py` 用 `hexdigest()` 字符串拼接（`h0 + h0[:10]` 为字符串），与 round_001 只读复算的原始字节拼接语义不一致，首版会 assert 失败，不能据此信任现存文件内容（round_002, 待验证）。
+- 不可信/不可复用:
+  - round_002 整轮 verifier 审计（含其诊断报告）因完整性 violation 作废，不得作为 C2–C7 已满足的证据（round_002）。
+  - `/app/output.txt`、`/app/solve.py` 的当前内容/存在性不可信，须由下一轮 task agent 自行检查并重建（round_002 完整性 violation）。

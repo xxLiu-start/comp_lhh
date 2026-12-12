@@ -1,0 +1,16 @@
+当前任务状态:
+- 已完成(经 verifier 审计):
+  - `/app/polyglot` 目录当前不存在,但 `/app` 由 root 拥有、当前为 root、可写,后续可创建该目录(round_001)。
+  - `rustc` 实际版本 1.75.0(`/usr/bin/rustc`),与用户声明完全一致,可用(round_001)。
+  - `g++` 实际版本 13.3.0(`/usr/bin/g++`),与声明 13.2.0 有偏差但可用,按契约 C8 弹性条款不阻断(round_001)。
+  - `/app/polyglot/main.rs` 不存在,`/app` 下无 main.rs/cmain/main 等 stray 产物(round_001)。
+- 未完成(待验证):
+  - C1 单文件交付:main.rs 尚未产生,待验证。
+  - C2 Rust 可编译可运行:`rustc /app/polyglot/main.rs` 与产物 `/app/polyglot/main` 尚未产生,待验证。
+  - C3 C++ 可编译可运行:`g++ -x c++ ... -o /app/polyglot/cmain` 与产物尚未产生,待验证。
+  - C4 输出正确性:两产物对多个 N 的 stdout 与期望 f(N) 尚未比对,待验证。
+  - C5 命令行参数读取:尚未验证,待验证。
+  - C6 精确路径与文件名:源码与产物路径尚未落定,待验证。
+  - C7 禁止捷径/不改变非目标:尚未验证,待验证。
+- 阻塞/风险: 无已知阻塞。风险仍是 rustc 与 g++ 对同一 .rs 文件的语法兼容性(需靠注释/预处理技巧实现),属实现细节,交由 task agent 处理,不构成本轮阻塞。
+- 不可信/不可复用: 无。round_001 为只读核查,task agent 写探针与 verifier 复核探针均已清理,`/app` 下无残留产物。

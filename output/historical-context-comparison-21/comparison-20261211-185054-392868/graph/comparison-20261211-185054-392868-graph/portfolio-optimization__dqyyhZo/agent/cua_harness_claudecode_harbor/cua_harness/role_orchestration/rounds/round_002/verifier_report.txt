@@ -1,0 +1,32 @@
+状态: complete
+完整性: clean
+契约审计: aligned
+
+## 验收约束反查:
+
+**原题约束清单**（从原始任务独立重建）：
+1. 完成两个骨架文件 `portfolio_optimized.c` / `portfolio_optimized.py` 的 TODO 填充（最终消费者：benchmark 通过 wrapper 调用）
+2. 数值精确匹配 baseline，容差 1e-10（权威输入：`portfolio_baseline.py` 的 `portfolio_risk_python`/`portfolio_return_python`）
+3. 风险函数在 ≥5000 资产上比 baseline 快 ≥1.2×（候选选择：加速比仅风险函数，round_001 确认）
+4. 能处理至 8000 资产（规模上限）
+5. 构建命令 `python3 setup.py build_ext --inplace` 成功且扩展可导入（持久化边界：in-place `.so`）
+6. 不得篡改 baseline/setup/benchmark 判定语义（非目标保持）
+7. 不得硬编码/伪造结果、不得在 C 中回退 Python 循环（禁止捷径）
+8. 改动范围限于两骨架文件（范围边界）
+
+**契约覆盖检查**：稳定任务契约 C1–C8 逐条覆盖上述 8 项约束，无遗漏、无弱化、无矛盾。C2 明确 `risk_diff`/`return_diff` 双指标；C3 明确加速比仅风险函数且覆盖 5000/8000 两档；C6/C8 用 SHA256 复核锁定非骨架文件。契约对 `-ffast-math` 风险有显式缓解方向（保持 baseline 累加语义）。
+
+**逐项反查**：
+- C1 交付物完整性 — 原题依据"Complete the provided skeleton files...TODO markers"；blocking；独立证据：`grep -n "TODO\|NotImplementedError\|PyValueError"` 对两骨架文件退出码 1（零匹配）；C 源码 `portfolio_optimized.c:45-61` 为真实两段式实现（先 `S*x` 行主序 j 升序，再 `x^T·temp` i 升序，`sqrt`），`portfolio_optimized.py:20-22,35-37` 为真实 `np.asarray(..., float64)` + C 扩展调用；结论 **verified**。
+- C2 数值正确性 — 原题依据"within a 1e-10 tolerance"；blocking；独立证据：本轮诊断（非 benchmark 判定）n=100 risk_diff=0.0 / return_diff=2.78e-17，n=5000 risk_diff=1.39e-17 / return_diff=5.55e-17，均 < 1e-10；C 累加顺序与 baseline `portfolio_baseline.py:18-29` 逐行对齐，规避 `-ffast-math` 边界风险；但 n=8000 档与 benchmark 正式口径仍待下一轮；结论 **verified（5000 档强证据；8000 档 unknown）**。
+- C3 性能加速 — 原题依据"at least 1.2 times faster...5000 or more assets"；blocking；独立证据：本轮按边界未运行 benchmark，无实测加速比；C 实现为 O(n²) 紧凑循环 + 零拷贝视图，结构上远快于 Python 嵌套循环，但无数字证据；结论 **unknown（留待下一轮 benchmark 实测）**。
+- C4 规模上限 — 原题依据"handle portfolios containing up to 8000 assets"；blocking；独立证据：n=5000 诊断通过；n=8000 未测（`malloc(8000*8)` 无溢出风险，`npy_intp`
+
+...[verifier report truncated 3546 chars; kept head and tail]...
+
+f`/`return_diff`（须 < 1e-10）与风险函数加速比（须 ≥1.2×），并复核五文件 SHA256。
+- 本轮无阻塞缺口；契约无需修订。
+
+## 给编排器的状态更新:
+
+本轮"实现+构建"子任务**真实完成**，完整性 clean，契约 aligned。新增可信事实：(1) 两骨架文件 TODO 全部填充且无桩/NotImplementedError 残留（grep 零匹配，源码逐行审查为真实计算）；(2) C 风险/收益实现严格对齐 baseline 累加语义（先 S*x 再点积、i/j 升序），`-ffast-math` 边界风险已按缓解方向处理；(3) wrapper 完成 list→ndarray 转换，覆盖 benchmark 直传 list 路径；(4) `python3 setup.py build_ext --inplace` 构建成功，in-place 扩展 `.so` 存在且可导入（verifier 独立复测）；(5) verifier 独立诊断 n=100/5000 双 diff ≤5.55e-17，远小于 1e-10 容差；(6) baseline/setup/benchmark 三文件 SHA256 与 mtime 复核确认未篡改，改动范围严格限于两骨架文件。剩余缺口：C3 加速比与 C4 n=8000 规模未实测（按本轮边界留待下一轮 benchmark 判定），二者为 blocking-unknown 但不属本轮合同验收范围。无不可信产物。建议下一轮路由：运行 `python3 benchmark.py` 获取 n=5000/8000 正式 diff 与风险加速比，并做五文件 SHA256 终核，即可闭环 C1–C8 全部约束。

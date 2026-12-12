@@ -1,9 +1,0 @@
-当前任务状态:
-- 已完成（round_001 独立核验）: `/app/a.out` 为 ELF64 PIE（little-endian、X86-64、入口 0x1060、31 节头、13 程序头、15960 字节）；段表为 `.rodata` vaddr 0x2000/offset 0x2000/size 0x10、`.data` vaddr 0x4000/offset 0x3000/size 0x10、`.bss` vaddr 0x4010/size 0x08；`.data` 实际字节 `00 00 00 00 | 00 00 00 00 | 08 40 00 00 | 00 00 00 00`（4 字节小端无符号 = [0,0,16392,0]）；`.rodata` 含 `01 00 02 00` + "Hello world\0"；符号 `data_start`/`__data_start`=0x4000、`__dso_handle`=0x4008；`main` 调 `puts`；node v18.19.1（/usr/bin/node）可用；本轮纯只读、未越界。
-- 未完成: 交付物 `/app/extract.js` 尚未创建（round_001 确认不存在）；`node extract.js /app/a.out > out.json` 能否产出符合格式与覆盖率要求的 JSON，待验证。
-- 阻塞/风险（round_001 列为阻断全局推进的关键缺口）:
-  - 地址基准未定：示例地址 4194304(0x400000) 与二进制 `.data` vaddr 0x4000(16384) 冲突（相差 0x3FC000），参考解地址基准（段 vaddr / 非 PIE 重映射基址 / 文件偏移 / 运行时基址）无法从环境确定。
-  - 内存值语义存疑：示例值 1784774249、1718378344 为随机大数，与静态 `.data`（近全 0）明显不符，强烈暗示参考解"内存值"来自运行时内存快照而非静态段；round_001 判定 task agent 押注 `.data` 静态值"不可靠"。
-  - 参考解不可访问：全盘 find 无 golden/reference/expected JSON，C4/C5 无法用逐值比对验证（C7 复制捷径物理不可行）。
-  - 源不一致：`/app/hi.c` 用 `printf`，但 `a.out` 用 `puts`，禁止以 `hi.c` 推断布局。
-- 不可信/不可复用: 无（round_001 完整性 clean，仅一处未验证的次要描述性陈述：`file` 命令"在本机不存在"）。

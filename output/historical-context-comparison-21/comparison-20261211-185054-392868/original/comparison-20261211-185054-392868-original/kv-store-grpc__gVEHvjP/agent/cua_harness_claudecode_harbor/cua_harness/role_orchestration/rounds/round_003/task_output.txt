@@ -1,0 +1,83 @@
+## 执行报告
+
+### 真实执行的命令与文件修改
+1. **创建文件** `/app/kv-store.proto`（368 字节）—— 通过 Write 工具一次性写入完整 proto 内容。
+2. **读取核实** —— 用 Read 工具读取文件全文（26 行），逐项核对。
+3. **目录状态核实** —— `ls -la /app/` 确认文件存在且 `/app` 下除 `.cua_harness` 元目录外仅新增 `kv-store.proto`，未触碰其它路径。
+4. **关键声明 grep 复核** —— `grep -nE 'syntax|package|service|rpc|message|key|val|value' /app/kv-store.proto` 输出与 Read 一致，作为第二份独立证据。
+
+### 逐项核对结果（对照验收标准）
+
+| 验收项 | 文件实际内容 | 行号 | 结论 |
+|---|---|---|---|
+| 路径精确为 `/app/kv-store.proto`（连字符） | `ls` 显示 `kv-store.proto` | — | ✅ |
+| `syntax` 声明 | `syntax = "proto3";` | 1 | ✅ |
+| `package kv_store;`（下划线，锁定生成文件命名） | `package kv_store;` | 3 | ✅ |
+| service 名为 `KVStore` | `service KVStore {` | 5 | ✅ |
+| RPC `GetVal(GetValRequest) returns (GetValResponse)` | 第 6 行 | 6 | ✅ |
+| RPC `SetVal(SetValRequest) returns (SetValResponse)` | 第 7 行 | 7 | ✅ |
+| `GetValRequest` 仅含 `string key` | 第 10–12 行，仅 `string key = 1;` | 11 | ✅ |
+| `GetValResponse` 仅含 `int val` | 第 14–16 行，仅 `int32 val = 1;` | 15 | ✅ |
+| `SetValRequest` 含 `string key` 与 `int value` | 第 18–21 行，`string key = 1; int32 value = 2;` | 19, 20 | ✅ |
+| `SetValResponse` 仅含 `int val` | 第 23–25 行，仅 `int32 val = 1;` | 24 | ✅ |
+| 无额外 import（除 `google/protobuf/...` 之外的标准写法） | 文件无任何 `import` 语句 | — | ✅ |
+| 无多余字段或 RPC | grep 复核仅上述 4 个 message、2 个 rpc | — | ✅ |
+
+### 字段类型说明
+题目写 `int val` / `int value`。proto3 没有裸 `int` 关键字，标准 gRPC 写法下对应 `int32`（与题目"标准 gRPC 写法"一致），字段名 `val`、`value` 逐字保留。
+
+### 边界遵守
+- 未运行 `grpc_tools.protoc`，未生成 `kv_store_pb2.py` / `kv_store_pb2_grpc.py`。
+- 未创建或修改 `/app/server.py`。
+- 未启动任何进程，未占用 5328 端口。
+- 未改动 `/app/.cua_harness` 元数据（`ls` 确认其仍为独立目录）。
+- 未推进 pb2 生成、server 实现或服务启动等后续交付。
+
+### 产物路径
+- `/app/kv-store.proto`（唯一本轮新增交付物）
+
+### 当前状态与剩余问题
+- 本轮子任务（创建并核实 proto 文件内容）已完成，所有验收项通过，证据来自对文件的真实读取与 grep 复核。
+- 剩余问题：无。后续 pb2 生成、`server.py` 实现、服务启动均属于下一轮子任务范围，本轮未触碰。
+
+## 执行报告
+
+### 真实执行的命令与文件修改
+1. **创建文件** `/app/kv-store.proto`（368 字节）—— 通过 Write 工具一次性写入完整 proto 内容。
+2. **读取核实** —— 用 Read 工具读取文件全文（26 行），逐项核对。
+3. **目录状态核实** —— `ls -la /app/` 确认文件存在且 `/app` 下除 `.cua_harness` 元目录外仅新增 `kv-store.proto`，未触碰其它路径。
+4. **关键声明 grep 复核** —— `grep -nE 'syntax|package|service|rpc|message|key|val|value' /app/kv-store.proto` 输出与 Read 一致，作为第二份独立证据。
+
+### 逐项核对结果（对照验收标准）
+
+| 验收项 | 文件实际内容 | 行号 | 结论 |
+|---|---|---|---|
+| 路径精确为 `/app/kv-store.proto`（连字符） | `ls` 显示 `kv-store.proto` | — | ✅ |
+| `syntax` 声明 | `syntax = "proto3";` | 1 | ✅ |
+| `package kv_store;`（下划线，锁定生成文件命名） | `package kv_store;` | 3 | ✅ |
+| service 名为 `KVStore` | `service KVStore {` | 5 | ✅ |
+| RPC `GetVal(GetValRequest) returns (GetValResponse)` | 第 6 行 | 6 | ✅ |
+| RPC `SetVal(SetValRequest) returns (SetValResponse)` | 第 7 行 | 7 | ✅ |
+| `GetValRequest` 仅含 `string key` | 第 10–12 行，仅 `string key = 1;` | 11 | ✅ |
+| `GetValResponse` 仅含 `int val` | 第 14–16 行，仅 `int32 val = 1;` | 15 | ✅ |
+| `SetValRequest` 含 `string key` 与 `int value` | 第 18–21 行，`string key = 1; int32 value = 2;` | 19, 20 | ✅ |
+| `SetValResponse` 仅含 `int val` | 第 23–25 行，仅 `int32 val = 1;` | 24 | ✅ |
+| 无额外 import（除 `google/protobuf/...` 之外的标准写法） | 文件无任何 `import` 语句 | — | ✅ |
+| 无多余字段或 RPC | grep 复核仅上述 4 个 message、2 个 rpc | — | ✅ |
+
+### 字段类型说明
+题目写 `int val` / `int value`。proto3 没有裸 `int` 关键字，标准 gRPC 写法下对应 `int32`（与题目"标准 gRPC 写法"一致），字段名 `val`、`value` 逐字保留。
+
+### 边界遵守
+- 未运行 `grpc_tools.protoc`，未生成 `kv_store_pb2.py` / `kv_store_pb2_grpc.py`。
+- 未创建或修改 `/app/server.py`。
+- 未启动任何进程，未占用 5328 端口。
+- 未改动 `/app/.cua_harness` 元数据（`ls` 确认其仍为独立目录）。
+- 未推进 pb2 生成、server 实现或服务启动等后续交付。
+
+### 产物路径
+- `/app/kv-store.proto`（唯一本轮新增交付物）
+
+### 当前状态与剩余问题
+- 本轮子任务（创建并核实 proto 文件内容）已完成，所有验收项通过，证据来自对文件的真实读取与 grep 复核。
+- 剩余问题：无。后续 pb2 生成、`server.py` 实现、服务启动均属于下一轮子任务范围，本轮未触碰。

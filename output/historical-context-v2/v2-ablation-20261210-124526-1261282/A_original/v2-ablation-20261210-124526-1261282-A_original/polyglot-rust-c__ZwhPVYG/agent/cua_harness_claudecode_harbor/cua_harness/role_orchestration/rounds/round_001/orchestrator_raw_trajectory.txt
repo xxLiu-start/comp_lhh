@@ -1,2 +1,0 @@
-RuntimeError: Command timed out after 660 seconds
-Claude Code role episode exceeded 600s (command timeout_sec=660).

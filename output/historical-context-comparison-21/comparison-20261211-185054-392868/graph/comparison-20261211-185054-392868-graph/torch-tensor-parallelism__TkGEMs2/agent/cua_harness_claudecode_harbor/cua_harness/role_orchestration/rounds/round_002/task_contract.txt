@@ -1,0 +1,40 @@
+任务契约:
+
+目标解释校准: 按原始任务在 /app/parallel_linear.py 中实现两个 PyTorch 张量并行线性层类。ColumnParallelLinear(in_features, out_features, bias, master_weight) 按列切分权重矩阵，输出沿最后一维拼接（等价 all_gather），bias 与输出维度同方式分片；RowParallelLinear(in_features, out_features, bias, master_weight) 按行切分权重矩阵，部分输出求和（等价 all_reduce），bias 在每个 rank 上保持完整。两个类都接收已初始化的完整 master_weight，并在各 rank 上切分得到本 rank 分区；若使用 bias 则初始化为零。world_size 与 rank 通过 torch.distributed.get_world_size() / get_rank() 获取。实现需通过初始化与分片（权重与 bias）、前向输出结果、权重与 bias 梯度三类测试，world_size 取 1、2、4。
+
+已验证环境事实: 无。round_1 未提供文件、测试或 torch 可用性的环境证据（evidence_level=surrogate），故所有环境事实仍为待验证。
+
+待验证假设:
+- /app/parallel_linear.py 可能不存在，或已存在但内容不满足要求。
+- /app 下可能存在测试该实现的权威测试文件（用于确定验收的真实检查方式与参考行为）。
+- 环境已安装可用版本的 torch，且 torch.distributed 可在 world_size 1/2/4 下以进程组方式初始化。
+
+最终成功状态: /app/parallel_linear.py 存在，且其中 ColumnParallelLinear 与 RowParallelLinear 的 __init__ 签名、权重/bias 分片、前向输出（all_gather / all_reduce 语义）以及权重/bias 梯度行为，在 world_size 1、2、4 下均与原始任务一致并通过测试。
+
+验收约束:
+- C1 [blocking] 交付物与文件名: 原题依据="Create the file /app/parallel_linear.py"; 必须成立=文件路径精确为 /app/parallel_linear.py 且为可导入的 Python 模块; 验证方式=CLI 检查文件存在且可 import; 阻断条件=路径不符或文件不存在。
+- C2 [blocking] 类与签名: 原题依据=给出两个类名及 __init__(self, in_features, out_features, bias, master_weight); 必须成立=两个类均继承 torch.nn.Module，且 __init__ 形参顺序与名称一致; 验证方式=CLI 读取源码/反射检查签名; 阻断条件=类缺失、基类错误、形参不符。
+- C3 [blocking] Column 分片正确性: 原题依据="splits the weight matrix by columns"; 必须成立=ColumnParallelLinear 按 out_features 维（列）切分 master_weight，各 rank 持有对应分区; 验证方式=多进程初始化后比对各 rank 权重分区与 master_weight 切片; 阻断条件=切分维度或分区内容错误。
+- C4 [blocking] Column 输出与 bias 分片: 原题依据="output should be concatenated along the last dimension as if using all_gather; the bias should be sharded in the same way as the output dimension"; 必须成立=前向输出沿最后一维拼接等价 all_gather，bias 与输出维度同方式分片; 验证方式=多进程前向比对拼接输出与完整线性层输出; 阻断条件=输出未拼接或 bias 分片方式错误。
+- C5 [blocking] Row 分片正确性: 原题依据="splits the weight matrix by rows"; 必须成立=RowParallelLinear 按 in_features 维（行）切分 master_weight，各 rank 持有对应分区; 验证方式=多进程初始化后比对各 rank 权重分区; 阻断条件=切分维度或分区内容错误。
+- C6 [blocking] Row 输出与 bias 完整: 原题依据="partial outputs should be summed together as if using all_reduce; the bias remains full on each rank"; 必须成立=部分输出求和等价 all_reduce，bias 在每个 rank 上保持完整; 验证方式=多进程前向比对求和输出与完整线性层输出; 阻断条件=输出未求和或 bias 被错误分片。
+- C7 [blocking] master_weight 为权威输入并切分: 原题依据="receive an initialized master_weight (the full, unsharded weight tensor) as an argument and split it across ranks"; 必须成立=两类的权重分区来源于传入的完整 master_weight，而非各自随机初始化; 验证方式=固定 master_weight 后比对各 rank 分区; 阻断条件=未使用 master_weight 或分区与之一致性不成立。
+- C8 [blocking] bias 零初始化: 原题依据="If bias is used, initialize the bias to zero"; 必须成立=bias=True 时 bias 初始值为全零; 验证方式=初始化后检查 bias 张量值; 阻断条件=bias 非零。
+- C9 [blocking] world_size/rank 获取方式: 原题依据="use torch.distributed.get_world_size() and torch.distributed.get_rank()"; 必须成立=实现通过该 API 获取并行规模与 rank; 验证方式=源码检查; 阻断条件=使用其它方式获取或硬编码。
+- C10 [blocking] 梯度正确性: 原题依据="tested for ... gradients for weights and bias"; 必须成立=权重与 bias 的梯度在多进程下正确（与完整层对应分区一致）; 验证方式=多进程反向传播后比对梯度; 阻断条件=梯度缺失或数值错误。
+- C11 [blocking] 覆盖 world_size 1/2/4: 原题依据="The tests will use world_size values of 1, 2, and 4"; 必须成立=实现在 1、2、4 三种规模下均正确（含单进程退化情形）; 验证方式=分别以三种规模运行测试; 阻断条件=任一规模下初始化/输出/梯度错误。
+- C12 [blocking] 不改变/不遗漏/不多做: 原题依据=原始任务只要求创建该文件并实现这两个类; 必须成立=仅新增/修改 /app/parallel_linear.py 以满足要求，不改动无关文件、不引入额外交付物; 验证方式=CLI 检查改动范围; 阻断条件=修改了任务范围外的文件或对象。
+
+状态载体: /app/parallel_linear.py 中的 ColumnParallelLinear 与 RowParallelLinear 两个类的代码（权重/bias 分区、前向、反向行为）。
+
+权威输入闭包: 传入的完整 master_weight 张量；in_features、out_features、bias 标志；torch.distributed 提供的 world_size 与 rank；测试侧提供的输入张量与参考完整线性层行为。
+
+状态产生流程: 由 CLI task agent 在 /app/parallel_linear.py 编写两个类 → 由 CLI 以 world_size 1/2/4 多进程初始化 torch.distributed 并运行测试（初始化/分片、前向输出、梯度）→ 由 verifier 审计结果。
+
+提交/持久化边界: 持久化对象仅为 /app/parallel_linear.py 文件内容；不要求提交到版本库或导出其它产物；不修改任务范围外的文件。
+
+候选选择与污染边界: 本轮候选为“确认环境基线”（/app/parallel_linear.py 是否已存在及其内容、/app 下是否存在权威测试文件、torch 与 torch.distributed 是否可用），不直接进入最终实现，以免在未确认权威测试与文件现状前押注解释；本轮环境事实将用于把 round_1 的 `needs_revision` 契约修订为可验证锚点。后续实现轮以本契约 C1–C12 为验收锚点。
+
+可接受证据: verifier 对 CLI 产出的审计——文件存在且可导入、签名正确、world_size 1/2/4 下初始化/分片/前向/梯度与参考一致、bias 零初始化、改动范围仅限目标文件。
+
+不可接受捷径: 随机初始化权重而不用 master_weight；硬编码 world_size/rank；只在单进程下验证而跳过 2/4；用 mock 张量替代真实 torch.distributed 进程组；修改或绕过既有测试；把分片逻辑写成与 all_gather/all_reduce 语义不符的近似。

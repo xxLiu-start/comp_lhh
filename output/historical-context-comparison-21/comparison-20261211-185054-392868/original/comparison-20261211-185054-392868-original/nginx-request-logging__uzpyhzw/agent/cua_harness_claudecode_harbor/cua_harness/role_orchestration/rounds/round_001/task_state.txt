@@ -1,0 +1,23 @@
+当前任务状态:
+
+- 已完成: (无 verifier 证据，暂无任何已完成事实)
+- 未完成:
+  - Nginx 是否已安装 —— 待验证
+  - 端口 8080 监听与 /var/www/html 静态服务配置 —— 待验证
+  - 访问日志格式（$time_local、$request_method、$status、双引号包裹的 $http_user_agent）与落盘路径 /var/log/nginx/benchmark-access.log —— 待验证
+  - 错误日志 /var/log/nginx/benchmark-error.log —— 待验证
+  - 限流（10 rps/IP、burst 10、10MB 内存 zone；limit_req_zone 在 /etc/nginx/nginx.conf，limit_req 在 server block）—— 待验证
+  - 自定义 404 页（serve /404.html）—— 待验证
+  - server 配置位于 /etc/nginx/conf.d/benchmark-site.conf —— 待验证
+  - 移除 /etc/nginx/sites-enabled/default —— 待验证
+  - 文档根 /var/www/html 存在 —— 待验证
+  - index.html 内容为 "Welcome to the benchmark webserver" —— 待验证
+  - 404.html 内容为 "Page not found - Please check your URL" —— 待验证
+  - /etc/nginx/nginx.conf 中自定义 log_format —— 待验证
+  - 配置语法测试（nginx -t）通过 —— 待验证
+  - Nginx 运行且 localhost:8080 可访问 —— 待验证
+  - 访问日志位置 /var/log/nginx/benchmark-access.log 可展示 —— 待验证
+- 阻塞/风险:
+  - 若环境无包管理器权限或无法安装 Nginx，安装类步骤将阻塞 —— 待验证
+  - 若 8080 端口被占用或无 systemd，启动方式需调整 —— 待验证
+- 不可信/不可复用: (无 task agent 自述，暂无)

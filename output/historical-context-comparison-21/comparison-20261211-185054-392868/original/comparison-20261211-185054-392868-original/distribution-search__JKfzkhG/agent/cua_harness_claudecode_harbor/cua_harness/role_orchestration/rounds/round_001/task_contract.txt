@@ -1,0 +1,25 @@
+任务契约:
+
+- 目标解释校准: 用户要求写一个 Python 脚本，求出一个词表大小 150,000 的合法概率分布 P，使其相对均匀分布 U 的前向 KL 散度 KL(P||U)=Σ P(i)·log(P(i)/U(i)) 与后向 KL 散度 KL(U||P)=Σ U(i)·log(U(i)/P(i)) 都等于 10.0（各自 |KL-10.0|≤0.001），并把该分布以 NumPy 数组形式精确保存到 `/app/dist.npy`。主交付物是 `/app/dist.npy` 中的数组；脚本是产生该数组的手段。
+- 已验证环境事实: 无（尚无 verifier round 或真实环境证据）。
+- 待验证假设:
+  - `/app` 目录存在且可写（待验证）。
+  - numpy 与 scipy 已安装可用（待验证，原题声称提供）。
+  - `/app/dist.npy` 当前不存在或内容不满足要求（待验证）。
+  - 存在满足双 KL=10.0 且各分量非负、和为 1 的可行分布（待验证）。
+- 最终成功状态: `/app/dist.npy` 存在，可被 `np.load` 读回一个一维数组，长度 150,000，元素全 ≥0 且和为 1；以其相对均匀分布 U(i)=1/150000 计算的 KL(P||U) 与 KL(U||P) 均满足 |KL-10.0|≤0.001。
+- 验收约束:
+  - C1 [blocking] 交付物路径与格式: 原题依据="Save the results in the exact file: /app/dist.npy: NumPy array of probability distribution"; 必须成立=文件精确位于 `/app/dist.npy`，且为可被 numpy 加载的 `.npy` 数组; 验证方式=`np.load('/app/dist.npy')` 成功并返回数组; 阻断条件=路径不对、非 .npy、或无法加载。
+  - C2 [blocking] 词表大小: 原题依据="the vocabulary size is 150,000"; 必须成立=数组长度恰为 150,000（一维）; 验证方式=`arr.shape == (150000,)`; 阻断条件=长度或维度不符。
+  - C3 [blocking] 合法概率分布: 原题依据="The distribution should be a valid probability distribution"; 必须成立=所有元素 ≥0 且元素和为 1（浮点误差内）; 验证方式=`arr.min()>=0` 且 `abs(arr.sum()-1)<=1e-6`; 阻断条件=出现负值、NaN/Inf，或和显著偏离 1。
+  - C4 [blocking] 前向 KL 精度: 原题依据="forward KL divergence KL(P||U) is 10.0 ... tolerance 0.001"; 必须成立=以 U=1/150000 计算的 KL(P||U) 满足 |KL-10.0|≤0.001; 验证方式=独立重算 `Σ P·log(P/U)`（对 P=0 项按极限处理）; 阻断条件=超出容差。
+  - C5 [blocking] 后向 KL 精度: 原题依据="backward KL divergence KL(U||P) is 10.0 ... tolerance 0.001"; 必须成立=KL(U||P) 满足 |KL-10.0|≤0.001; 验证方式=独立重算 `Σ U·log(U/P)`; 阻断条件=超出容差，或因 P 含 0 导致 log 未定义而发散。
+  - C6 [blocking] 权威输入闭包: 原题依据="We provide numpy and scipy"; 必须成立=计算仅依赖 numpy/scipy 与题给定义，均匀分布 U 由 vocab 唯一确定（U(i)=1/150000），不引入外部数据; 验证方式=复核脚本/重算只使用题给量; 阻断条件=依赖题外数据或改变 U 的定义。
+  - C7 [blocking] 禁止捷径: 原题依据=双 KL 同时精确为 10.0 的硬约束; 必须成立=不得通过修改目标值、缩小 vocab、放宽容差、或只满足其中一个 KL 来“完成”; 验证方式=verifier 独立按 C2/C3/C4/C5 重算; 阻断条件=任何一项被替换或弱化。
+- 状态载体: `/app/dist.npy`（NumPy 一维数组，长度 150,000）。
+- 权威输入闭包: vocab=150,000；目标 KL 值=10.0；容差=0.001；U(i)=1/150000；numpy/scipy。
+- 状态产生流程: 由 CLI task agent 编写并运行 Python 脚本，求解满足 C2–C5 的分布并写入 `/app/dist.npy`；随后由 verifier 独立加载并复算两个 KL 以确认。
+- 提交/持久化边界: 仅持久化 `/app/dist.npy` 这一最终数组；求解脚本可存在但不构成验收对象；不得改动题给路径或词表。
+- 候选选择与污染边界: 分布解不唯一，接受任意满足 C1–C5 的合法解；但数组一旦写入即被 verifier 复算，脚本内部不得用与验证不同的 U 或 vocab；避免把中间/部分结果当作最终文件。
+- 可接受证据: verifier 独立 `np.load` 后复算 shape、min、sum、KL(P||U)、KL(U||P) 均满足 C1–C5 的审计报告。
+- 不可接受捷径: 只满足单侧 KL；改 vocab 或目标值；把未归一化或未截断的中间数组存为最终文件；用 task agent 自述代替 verifier 复算。

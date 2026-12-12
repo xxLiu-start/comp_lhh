@@ -1,0 +1,16 @@
+当前任务状态:
+- 已完成（经 round_002 verifier 确认）:
+  - 两 plan 文件存在于精确路径 `/app/task_file/output_data/plan_b1.jsonl`（95463B/800行）与 `plan_b2.jsonl`（96800B/800行）——C1 verified（round_002）。
+  - 全量唯一覆盖：b1/b2 各 800 条，missing=0、extra=0、无重复——C2 verified（round_002）。
+  - 形状约束逐条 0 违反（heads=32、hidden=4096、seq 为 64 倍数且 ≥ceil(prompt/64)*64）——C3 verified（round_002）。
+  - 批内形状一致：b1 775 batch、b2 586 batch，mixed-shape=0——C4 verified（round_002）。
+  - 唯一形状 ≤8：独立统计 b1={448,1344,2048}、b2={128,384,704}，合并=6——C5 verified（round_002）。
+  - 输出格式字段正确——C8 verified（round_002）。
+  - 输入指纹未变（b1 MD5=3199f0d2…、b2 MD5=99687af6…）——C9 verified（round_002）。
+  - baseline 精确复现题面数值（b1 2.4830e12/1.4363/1.3157e7/4.8973e7，b2 1.6673e12/4.0430/3.4104e6/1.1463e7），评估口径与题面一致——round_002。
+- 未完成/裁决中（round_002 判 violated，需独立复核）:
+  - C6 b1 阈值：cost=2.9007e11 ✓、pad=0.0491 ✓、p95 ✓，但 sequential_timecost 超阈（round_002 报 3.35e8>2.7e8）。
+  - C7 b2 阈值：cost/pad/p95 中 3 项 ✓，但 sequential_timecost 超阈（round_002 报 4.90e7>3.2e7）。
+  - round_002 进一步主张：四项阈值同时达标在当前 cost_model 公式与给定输入下**结构性不可行**（cost 达标所需 batch 数下 seq 必然超阈；压 seq 到阈值内则 cost 飙至 4.3e12–9.7e12）。此为主张，尚未经独立下界证明复核——待验证。
+- 阻塞/风险: 关键裁决点为“四项是否同时可达”。若不可达，原始任务的字面目标（全部阈值达标）无法满足，需编排器在“接受 3/4 best-effort”与“阻塞”间裁决；若可达，则当前 plan 非最优，应迭代。该裁决依赖独立 CLI 下界证明，不能采信 task agent 自述。
+- 不可信/不可复用: task agent 关于“不可行”与“已最优”的自述不可直接采信，须由本轮独立证明复核；其余 C1–C5、C8、C9 已由 round_002 独立 CLI 验证，可复用。

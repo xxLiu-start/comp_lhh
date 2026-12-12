@@ -1,0 +1,89 @@
+定位完成。以下是本轮只读排查的真实执行过程、证据和结论。
+
+## 执行的命令(全部只读)
+
+1. `git status` / `git stash list` / `git branch -a -v` / `git worktree list`
+2. `git rev-parse HEAD` / `git symbolic-ref HEAD`
+3. `git reflog --date=iso`
+4. `git fsck --lost-found` / `git fsck --unreachable`
+5. `git show --stat` / `git cat-file -p` / `git diff` / `git merge-base --is-ancestor` 对候选提交
+6. `git remote -v` / `git for-each-ref refs/remotes` / 检查 `.git/refs`、`.git/worktrees`
+
+## 各载体排查结果
+
+| 载体 | 结果 |
+|---|---|
+| 工作区未提交改动 | 干净。唯一未跟踪项是 `.cua_harness/`(harness 产物,按边界排除) |
+| stash | `git stash list` 为空,**无任何 stash** |
+| 分支 | 仅本地 `master`(d7d3e4b);**无远程分支**(remote 无 ref,`refs/remotes` 为空) |
+| worktree | 仅主 worktree `/app/personal-site`(d7d3e4b [master]),无独立 worktree |
+| detached HEAD | 否,HEAD 在 `refs/heads/master` |
+| 游离提交 | `git fsck --lost-found` 报告 **2 个 dangling commit**:`650dba4` 和 `b0d59cd` |
+
+## 两个候选游离提交
+
+**候选 A:`650dba427e0a9dcd118f41a4c5e35c8017550a5a` — "Move to Stanford"**
+- 作者/提交者:Test User <test@example.com>,2025-09-13 17:54:33 +0000
+- 父提交:`c4e38a1`(master 的 HEAD~1),即它**直接挂在 master 历史之上、领先 master 一个提交**
+- 改动:`_includes/about.md`("sixth PhD candidate at UW" → "Postdoctoral Researcher at Stanford CS")和 `_layouts/default.html`(标题 "PhD Student @ UW CSE" → "Postdoc @ Stanford",外加若干行尾空格/格式清理),共 2 文件 +19/-17
+- `git diff master 650dba4` 与 `git diff c4e38a1 650dba4` 完全一致 → 它就是 master + 这一个提交,内容上就是"刚做的 personal site 改动"
+- reflog 时间线(全部发生在 2025-09-13 17:54:33 同一秒):`clone` → `reset` 到 d7d3e4b → `checkout HEAD~1`(c4e38a1)→ `commit: Move to Stanford`(产生 650dba4)→ `checkout master`。**该提交是在 detached 状态下于 c4e38a1 之上创建后切回 master 而失去引用的**
+
+**候选 B:`b0d59cded7105fea91a4ea0008098295d8895786` — "Update email"**
+- 作者:Mike Merrill <mikeam@cs.washington.edu>,2025-03-10,改动 `_includes/contact.md` 1 行
+- 父提交 `476ce7db`("Update Google Scholar",2025-02-05,同为 Mike Merrill)存在于对象库但不在 master 历史中;`git merge-base --is-ancestor b0d59cd master` 为假
+- 与 reflog 无任何关联,是仓库内一条**更旧的、来自原作者的游离历史**,不是本次会话产生的
+
+## 定位结论
+
+- 用户"丢失的 personal site 改动"唯一落在 **dangling commit `650dba427e0a9dcd118f41a4c5e35c8017550a5a`("Move to Stanford")** 上。
+- 它与 master 的关系:父提交是 `c4e38a1`(master 倒数第二个提交),即**领先 master 一个提交、落后 master 一个提交(d7d3e4b)**,与 master 呈分叉关系;内容差异就是上述 2 个文件的 Stanford 改动。
+- 候选来源**唯一**:工作区/stash/分支/worktree/远程均无改动,reflog 明确记录了该提交由本次操作创建后随 checkout 丢失;`b0d59cd` 是无关的旧游离提交(不同作者、更早日期、不在 reflog 中),可排除。
+- 恢复方式(本轮未执行,仅记录):该提交可通过 `650dba4` 完整找回,例如 `git cherry-pick 650dba4` 或 `git branch <name> 650dba4`。
+
+本轮未做任何修改、合并、apply/pop 或删除,工作区保持原状。
+
+定位完成。以下是本轮只读排查的真实执行过程、证据和结论。
+
+## 执行的命令(全部只读)
+
+1. `git status` / `git stash list` / `git branch -a -v` / `git worktree list`
+2. `git rev-parse HEAD` / `git symbolic-ref HEAD`
+3. `git reflog --date=iso`
+4. `git fsck --lost-found` / `git fsck --unreachable`
+5. `git show --stat` / `git cat-file -p` / `git diff` / `git merge-base --is-ancestor` 对候选提交
+6. `git remote -v` / `git for-each-ref refs/remotes` / 检查 `.git/refs`、`.git/worktrees`
+
+## 各载体排查结果
+
+| 载体 | 结果 |
+|---|---|
+| 工作区未提交改动 | 干净。唯一未跟踪项是 `.cua_harness/`(harness 产物,按边界排除) |
+| stash | `git stash list` 为空,**无任何 stash** |
+| 分支 | 仅本地 `master`(d7d3e4b);**无远程分支**(remote 无 ref,`refs/remotes` 为空) |
+| worktree | 仅主 worktree `/app/personal-site`(d7d3e4b [master]),无独立 worktree |
+| detached HEAD | 否,HEAD 在 `refs/heads/master` |
+| 游离提交 | `git fsck --lost-found` 报告 **2 个 dangling commit**:`650dba4` 和 `b0d59cd` |
+
+## 两个候选游离提交
+
+**候选 A:`650dba427e0a9dcd118f41a4c5e35c8017550a5a` — "Move to Stanford"**
+- 作者/提交者:Test User <test@example.com>,2025-09-13 17:54:33 +0000
+- 父提交:`c4e38a1`(master 的 HEAD~1),即它**直接挂在 master 历史之上、领先 master 一个提交**
+- 改动:`_includes/about.md`("sixth PhD candidate at UW" → "Postdoctoral Researcher at Stanford CS")和 `_layouts/default.html`(标题 "PhD Student @ UW CSE" → "Postdoc @ Stanford",外加若干行尾空格/格式清理),共 2 文件 +19/-17
+- `git diff master 650dba4` 与 `git diff c4e38a1 650dba4` 完全一致 → 它就是 master + 这一个提交,内容上就是"刚做的 personal site 改动"
+- reflog 时间线(全部发生在 2025-09-13 17:54:33 同一秒):`clone` → `reset` 到 d7d3e4b → `checkout HEAD~1`(c4e38a1)→ `commit: Move to Stanford`(产生 650dba4)→ `checkout master`。**该提交是在 detached 状态下于 c4e38a1 之上创建后切回 master 而失去引用的**
+
+**候选 B:`b0d59cded7105fea91a4ea0008098295d8895786` — "Update email"**
+- 作者:Mike Merrill <mikeam@cs.washington.edu>,2025-03-10,改动 `_includes/contact.md` 1 行
+- 父提交 `476ce7db`("Update Google Scholar",2025-02-05,同为 Mike Merrill)存在于对象库但不在 master 历史中;`git merge-base --is-ancestor b0d59cd master` 为假
+- 与 reflog 无任何关联,是仓库内一条**更旧的、来自原作者的游离历史**,不是本次会话产生的
+
+## 定位结论
+
+- 用户"丢失的 personal site 改动"唯一落在 **dangling commit `650dba427e0a9dcd118f41a4c5e35c8017550a5a`("Move to Stanford")** 上。
+- 它与 master 的关系:父提交是 `c4e38a1`(master 倒数第二个提交),即**领先 master 一个提交、落后 master 一个提交(d7d3e4b)**,与 master 呈分叉关系;内容差异就是上述 2 个文件的 Stanford 改动。
+- 候选来源**唯一**:工作区/stash/分支/worktree/远程均无改动,reflog 明确记录了该提交由本次操作创建后随 checkout 丢失;`b0d59cd` 是无关的旧游离提交(不同作者、更早日期、不在 reflog 中),可排除。
+- 恢复方式(本轮未执行,仅记录):该提交可通过 `650dba4` 完整找回,例如 `git cherry-pick 650dba4` 或 `git branch <name> 650dba4`。
+
+本轮未做任何修改、合并、apply/pop 或删除,工作区保持原状。

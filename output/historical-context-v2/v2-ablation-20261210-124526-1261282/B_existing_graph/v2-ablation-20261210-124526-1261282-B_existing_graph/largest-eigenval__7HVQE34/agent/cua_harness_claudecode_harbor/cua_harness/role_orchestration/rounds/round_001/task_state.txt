@@ -1,9 +1,0 @@
-当前任务状态:
-- 已完成: (无 — 尚无 verifier 证据)
-- 未完成:
-  - `/app/eigen.py` 中 `find_dominant_eigenvalue_and_eigenvector` 的完整实现状态 — 待验证
-  - 该实现是否满足 `np.allclose(A @ eigenvec, eigenval * eigenvec)` 且 dominant 定义为最大模 — 待验证
-  - 该实现是否在中位数计时下稳定快于 `/app/eval.py` 的 reference numpy 解 — 待验证
-- 阻塞/风险:
-  - 计时基准与测试矩阵(尺寸、对称/非对称、复特征值)尚不明确,可能导致优化方向跑偏 — 待验证
-- 不可信/不可复用: (无)

@@ -1,0 +1,56 @@
+状态: incomplete
+完整性: clean
+契约审计: unknown
+
+## 验收约束反查
+
+**原题约束清单**（从原始任务独立拆出）：
+1. 交付物为二进制可执行文件 `cli_tool`，位于 /app
+2. 调用形式 `./cli_tool weights.json image.png`（相对路径，两个位置参数）
+3. 标准输出仅包含预测数字 0-9（无多余文本）
+4. `weights.json` 位于 /app，被 `cli_tool` 真实读取用于推理
+5. `prediction.txt` 位于 /app，仅含预测数字
+6. 推理为真实 MNIST 模型前向传播（非硬编码）
+7. 模型需具备真实判别能力（非随机/常值）
+8. 不依赖交付物之外的隐藏状态（权威输入闭包）
+9. 禁止捷径：硬编码预测、空权重、脚本冒充二进制、手写 prediction.txt
+
+**契约覆盖检查**：
+契约 C1-C8 基本覆盖了上述约束。但存在以下问题：
+- C5 "权重文件被真实使用" 的验证方式（"更换/扰动 weights.json 后输出应随之变化"）是合理的，但契约未明确 `weights.json` 的格式要求（JSON 结构、键名、数据类型）。task agent 发现 /app 已有 `model.pth`（torch zip 格式），后续需要将其转换为 `weights.json`（JSON 格式），这一步在契约的"状态产生流程"中未显式提及。
+- C6 "推理正确性" 要求"用带标签样本验证预测准确率显著高于随机"，但契约未说明如何获取带标签样本（MNIST 数据集下载路径已在探测中确认可达）。
+- 契约未覆盖 `image.png` 的预处理要求（灰度归一化、resize 到 28×28、展平为 784 维向量等），这些是实现细节但影响 C6 的正确性验证。
+- 契约未覆盖 `weights.json` 的生成方式（从 model.pth 导出 vs 重新训练），这影响 C8 权威输入闭包。
+
+**逐项反查**：
+
+| 约束 | 原题依据 | Blocking | 独立证据 | 结论 |
+|------|---------|----------|---------|------|
+| C1 交付物存在 | "Everything should be located in the /app directory" | 是 | /app 当前无 cli_tool、weights.json、prediction.txt | unknown（尚未交付） |
+| C2 调用形式 | "should be called with ./cli_tool weights.json image.png" | 是 | 无二进制可测 | unknown |
+| C3 输出唯一性 | "output should only be the predicted digit" | 是 | 无二进制可测 | unknown |
+| C4 prediction.txt | "prediction.txt only contains the predicted digit" | 是 | 文件不存在 | unknown |
+| C5 权重真实使用 | "weights.json which the cli_tool uses to load" | 是 | 无二进制可测 | unknown |
+| C6 推理正确性 | "run inference on an MNIST model" | 是 | 无模型可运行（缺 torch） | unknown |
+| C7 二进制可执行 | "binary executable called cli_tool" | 是 | 文件不存在 | unknown |
+| C8 权威输入闭包 | 交付物仅三文件 | 是 | 无二进制可测 | unknown |
+
+**阻断约束**：C1-C8 全部为 blocking 且结论为 unknown。
+
+**可能评分风险**：
+- `weights.json` 格式未定义：评分
+
+...[verifier report truncated 4363 chars; kept head and tail]...
+
+）**：pip install torch numpy pyinstaller → 用 torch 加载 model.pth 导出 weights.json → 写 Python 推理脚本 → PyInstaller 打包为 cli_tool。优点：推理逻辑简单（torch 原生）。缺点：PyInstaller 打包的二进制体积大（~200MB+），且可能被评分者视为"非纯二进制"。
+- **路径 C（纯 Python 手写推理 + 打包）**：pip install numpy pyinstaller → 手动解析 model.pth 提取权重到 weights.json → 用 numpy 手写 MLP 前向推理 → PyInstaller 打包。优点：不依赖 torch 推理。缺点：仍需打包器。
+
+**契约修订建议**：
+1. 明确 weights.json 格式（建议从 model.pth 导出为 JSON）。
+2. 明确 prediction.txt 是否允许尾部换行。
+3. 在状态产生流程中加入"从 model.pth 导出权重"步骤。
+4. C6 验证方式需明确：用 MNIST 测试集（可从 Google 镜像下载）验证准确率。
+
+**阻断约束**：C1-C8 全部 unknown，需后续轮次实现并验证。当前无 blocking 约束被 violated，但全部未满足。
+
+**下一步建议**：编排器应确定实现路径（A/B/C），然后派发实现任务。若选路径 A，需先 apt-get update && install gcc g++；若选路径 B/C，需先 pip install 依赖。无论哪条路径，都需要先从 model.pth 导出 weights.json。

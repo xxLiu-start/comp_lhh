@@ -1,0 +1,63 @@
+环境前置确认完成，以下是真实命令输出与结论。
+
+## 执行的命令与真实输出
+
+1. `rustc --version`
+   → `rustc 1.75.0 (82e1608df 2023-12-21) (built from a source tarball)`
+
+2. `g++ --version`
+   → `g++ (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0`（完整输出含 FSF 版权行）
+
+3. `ls -ld /app/polyglot` → `ls: cannot access '/app/polyglot': No such file or directory`
+   `ls -ld /app` → `drwxr-xr-x 1 root root 4096 Dec 11 18:05 /app`
+
+4. 可写性实测：`touch /app/.write_test_$$` 成功并立即删除 → `/app IS WRITABLE`
+
+5. `id` → `uid=0(root) gid=0(root)`（当前以 root 运行）
+
+## 环境事实结论
+
+- **rustc 版本：1.75.0** —— 与预期 1.75.0 **一致** ✅
+- **g++ 版本：13.3.0**（Ubuntu 13.3.0-6ubuntu2~24.04）—— 与预期的 **13.2.0 不一致** ⚠️。实际为 13.3.0，比预期高一个小版本，属于同一 13.x 系列。后续若契约严格钉死 13.2.0，需要编排器确认是否接受 13.3.0。
+- **`/app/polyglot` 不存在**（MISSING）。
+- **`/app` 可写**：目录权限为 `drwxr-xr-x`、属主 root，且当前进程以 root（uid=0）运行，`touch` 实测可写。后续 round 可在此创建 `/app/polyglot`。
+
+## 边界遵守情况
+
+本轮仅做查询与检查，未创建 `/app/polyglot`、未编写或修改任何 `main.rs` 或测试文件、未执行任何编译。可写性测试用的临时文件已即时删除，无残留产物。
+
+## 遗留问题（供后续 round 参考）
+
+- g++ 实际为 13.3.0 而非 13.2.0，若后续任务对编译器版本有精确断言，需以 13.3.0 为准或先由编排器确认。
+
+环境前置确认完成，以下是真实命令输出与结论。
+
+## 执行的命令与真实输出
+
+1. `rustc --version`
+   → `rustc 1.75.0 (82e1608df 2023-12-21) (built from a source tarball)`
+
+2. `g++ --version`
+   → `g++ (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0`（完整输出含 FSF 版权行）
+
+3. `ls -ld /app/polyglot` → `ls: cannot access '/app/polyglot': No such file or directory`
+   `ls -ld /app` → `drwxr-xr-x 1 root root 4096 Dec 11 18:05 /app`
+
+4. 可写性实测：`touch /app/.write_test_$$` 成功并立即删除 → `/app IS WRITABLE`
+
+5. `id` → `uid=0(root) gid=0(root)`（当前以 root 运行）
+
+## 环境事实结论
+
+- **rustc 版本：1.75.0** —— 与预期 1.75.0 **一致** ✅
+- **g++ 版本：13.3.0**（Ubuntu 13.3.0-6ubuntu2~24.04）—— 与预期的 **13.2.0 不一致** ⚠️。实际为 13.3.0，比预期高一个小版本，属于同一 13.x 系列。后续若契约严格钉死 13.2.0，需要编排器确认是否接受 13.3.0。
+- **`/app/polyglot` 不存在**（MISSING）。
+- **`/app` 可写**：目录权限为 `drwxr-xr-x`、属主 root，且当前进程以 root（uid=0）运行，`touch` 实测可写。后续 round 可在此创建 `/app/polyglot`。
+
+## 边界遵守情况
+
+本轮仅做查询与检查，未创建 `/app/polyglot`、未编写或修改任何 `main.rs` 或测试文件、未执行任何编译。可写性测试用的临时文件已即时删除，无残留产物。
+
+## 遗留问题（供后续 round 参考）
+
+- g++ 实际为 13.3.0 而非 13.2.0，若后续任务对编译器版本有精确断言，需以 13.3.0 为准或先由编排器确认。

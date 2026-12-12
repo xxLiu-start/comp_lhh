@@ -1,6 +1,0 @@
-当前任务状态:
-- 已完成: 无（尚无 verifier 审计）。
-- 未完成: 交付物 `/app/data.comp` 尚未创建（Glob 确认不存在，待 verifier 复核）；逆向 `decomp.c` 的编码器尚未产出。
-- 阻塞/风险: `decomp.c` 为自适应 range-coder + LZ77 混合码（`radix=255`、`get_integer`/`get_bit`、copy `OFF1/OFF2`、literal `LITSIZE=4`、头部 `get_integer(9,0)` 为块计数），编码端必须精确镜像解码端的自适应计数状态，否则输出会错位——这是本任务最大的正确性风险，待验证。
-- 不可信/不可复用: 无（尚无 task agent 自述）。
-- 待验证: `/app/decomp` 二进制是否由当前 `decomp.c` 编译、是否可运行；`data.txt` 的确切字节数与是否含 NUL/CR（影响“恰好等于”判定的字节级语义）；编码后是否能压进 2500 字节。

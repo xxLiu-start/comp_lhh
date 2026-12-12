@@ -1,0 +1,25 @@
+当前任务状态:
+
+已完成:
+- 无（尚无 verifier 确认的最终产物）。
+
+环境探查事实（已由 round_001 确认）:
+- /app/caffe 不存在（round_001: `ls` exit 2）。
+- 构建工具链 gcc/make/cmake/git 已就绪；g++ 及全部 Caffe 依赖（protobuf/hdf5/glog/gflags/Boost/BLAS/LAPACK）均未安装但 apt 可获取（round_001）。
+- Caffe 1.0 源码（GitHub tag `1.0`, commit `eeebdab`）与 CIFAR-10 数据（Toronto 镜像 ~162MB）网络可达（round_001）。
+
+未完成（待验证）:
+- Caffe 1.0.0 源码是否已获取到 /app/caffe（待验证）。
+- 构建依赖与 g++ 是否已安装（待验证）。
+- 是否已配置并构建为纯 CPU 版本（待验证）。
+- CIFAR-10 数据是否已下载并准备到 examples/cifar10（待验证）。
+- 是否已训练 500 iterations 并产出 /app/caffe/training_output.txt（待验证）。
+- 是否产出 examples/cifar10/cifar10_quick_iter_500.caffemodel 与 iter_100 模型（待验证）。
+- 100-iter 模型测试精度是否满足“比训练精度低不超过 5% 且 > 45%”（待验证）。
+
+阻塞/风险:
+- round_001 风险：Caffe 1.0（2017）在 gcc 13 / Ubuntu 24.04 上可能有兼容性编译错误，需构建时验证。
+- round_001 风险：tag 名为 `1.0` 而非 `1.0.0`，需确认源码内 VERSION 文件内容为 `1.0.0` 以满足 C1。
+
+不可信/不可复用:
+- 无（round_001 报告 task agent 100% 准确，无完整性问题）。

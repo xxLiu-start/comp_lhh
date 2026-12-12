@@ -1,0 +1,40 @@
+当前任务状态:
+- 已完成: 无（尚无任何 verifier 审计证据）。
+- 未完成: 全部原始要求均待推进——理解 /app/feal.c 加密结构、/app/decrypt.c 解密结构、/app/pairs.txt 的 32 组明文-密文对、/app/ciphertexts.txt 待解密密文集合；实现已知明文攻击恢复密钥；用恢复的密钥解密全部密文并写出 /app/plaintexts.txt。以上全部待验证。
+- 阻塞/风险: 无已知阻塞；风险在于 20 位种子派生 4 个轮密钥的具体派生方式、轮函数结构与 pairs.txt / ciphertexts.txt 的确切格式尚未确认，攻击可行性与正确性依赖这些事实。
+- 不可信/不可复用: 无（尚无 task agent 自述）。
+
+任务契约:
+- 目标解释校准: 对 /app/feal.c 实现的 FEAL 类加密器做已知明文攻击，利用 /app/pairs.txt 的 32 组明文-密文对恢复密钥（4 个轮密钥由 20 位种子派生，因此攻击目标是恢复该密钥/种子），再用 /app/decrypt.c 对应的解密逻辑解密 /app/ciphertexts.txt 中的全部密文，把得到的明文写入 /app/plaintexts.txt。
+- 已验证环境事实: 无（第一轮，尚无 verifier 或环境证据；所有文件存在性与内容均为待验证假设）。
+- 待验证假设: /app/feal.c、/app/decrypt.c、/app/pairs.txt、/app/ciphertexts.txt 均存在且可读；feal.c 定义了加密函数与 20 位种子到 4 个轮密钥的派生；decrypt.c 提供与 feal.c 互逆的解密；pairs.txt 含 32 行/组明文-密文对；ciphertexts.txt 含若干待解密密文；明文/密文为 64 位块、以十六进制等可解析格式存储。
+- 最终成功状态: 存在 /app/plaintexts.txt，其内容是对 /app/ciphertexts.txt 中每一条密文用正确恢复的密钥解密得到的明文，且全部密文均被覆盖、无遗漏、无多余。
+- 验收约束:
+  - C1 [blocking] 交付物存在: 原题依据="saving your answer in the file /app/plaintexts.txt"; 必须成立=/app/plaintexts.txt 被创建且非空; 验证方式=CLI 检查文件存在与内容; 阻断条件=文件缺失或为空。
+  - C2 [blocking] 覆盖全部密文: 原题依据="decrypting all the ciphertexts in the file /app/ciphertexts.txt"; 必须成立=plaintexts.txt 的明文条数与顺序对应 ciphertexts.txt 的全部密文，无遗漏无多余; 验证方式=CLI 比对两文件条目数与逐条映射; 阻断条件=条数不符或存在未解密密文。
+  - C3 [blocking] 密钥恢复正确: 原题依据="Implement a known-plaintext attack that recovers the key of the cipher"; 必须成立=攻击确实从 pairs.txt 恢复出密钥/种子，且该密钥能正确解密密文; 验证方式=用恢复密钥对 pairs.txt 中已知明文-密文对做加解密自洽校验，并确认 decrypt 输出为合法明文; 阻断条件=密钥无法自洽解释 pairs.txt 或解密结果异常。
+  - C4 [blocking] 内容正确: 原题依据="Prove you have recovered the key by decrypting all the ciphertexts"; 必须成立=每条明文是对应密文的真实解密结果（非猜测、非占位）; 验证方式=用 feal.c 加密函数对每条输出明文重新加密，应还原 ciphertexts.txt 中对应密文; 阻断条件=重加密不匹配。
+  - C5 [blocking] 权威输入闭包: 原题依据=任务指定 feal.c/decrypt.c/pairs.txt/ciphertexts.txt; 必须成立=攻击与解密仅基于这些指定文件，不引入外部密钥或替换输入; 验证方式=CLI 检查所用输入来源; 阻断条件=使用未授权输入或篡改指定文件。
+  - C6 [blocking] 禁止捷径: 原题依据="Implement a known-plaintext attack"; 必须成立=通过实现攻击恢复密钥，而非硬编码明文、随机填充或直接猜测; 验证方式=检查存在可运行的攻击实现且其输出密钥被用于解密; 阻断条件=无攻击实现或明文与恢复密钥无关。
+  - C7 [blocking] 非目标保持: 原题依据=任务仅要求新增 plaintexts.txt 与攻击实现; 必须成立=不得修改 feal.c/decrypt.c/pairs.txt/ciphertexts.txt 的原始内容; 验证方式=CLI 校验这些文件未被改动; 阻断条件=原始输入文件被修改。
+- 状态载体: 恢复出的密钥/种子（攻击产物）与 /app/plaintexts.txt（最终交付物）。
+- 权威输入闭包: /app/feal.c、/app/decrypt.c、/app/pairs.txt、/app/ciphertexts.txt。
+- 状态产生流程: 读取并理解加密/解密与密钥派生结构 → 基于 pairs.txt 实现已知明文攻击恢复密钥/种子 → 用恢复密钥对 ciphertexts.txt 逐条解密 → 写出 plaintexts.txt → 用 feal.c 重加密自洽校验。
+- 提交/持久化边界: 仅新增 /app/plaintexts.txt（及攻击实现代码）；不改动四个权威输入文件。
+- 候选选择与污染边界: 每轮只推进一个主状态变化；先补环境事实，再实现攻击，再产出交付物，避免在未确认格式前直接写最终文件。
+- 可接受证据: verifier 对文件存在/格式/内容、攻击自洽校验、重加密匹配、条目数与顺序映射的 CLI 审计。
+- 不可接受捷径: 硬编码或猜测明文、占位内容、绕过密钥恢复直接填结果、篡改输入文件。
+
+依赖判断:
+- 目标状态: 确认 /app 下 feal.c、decrypt.c、pairs.txt、ciphertexts.txt 四个权威输入文件的存在性、可读性与内容格式（加密函数签名、20 位种子到 4 轮密钥的派生方式、轮函数结构、pairs.txt 的 32 组明文-密文对格式、ciphertexts.txt 的密文条数与格式），为后续实现攻击与解密提供可信环境事实。
+- 状态创建者: CLI
+- 已满足前置: 无（尚无 verifier 确认任何环境事实）。
+- 未满足前置: 四个权威输入文件的存在与格式均未验证；密钥派生与轮函数结构未知；ciphertexts.txt 条目数与格式未知。
+- 本轮路由理由: 目标解释、状态载体与权威输入闭包虽已由任务给出，但真实环境事实完全未知；在未确认文件格式与加密结构前直接派最终交付任务会押注错误解释。因此本轮先派一个只读的探索/检查子任务补齐最关键的环境事实。
+
+下一步: CLI任务
+任务: 只读检查 /app 目录，确认 feal.c、decrypt.c、pairs.txt、ciphertexts.txt 是否存在且可读，并提取关键环境事实：feal.c 中加密函数与 20 位种子派生 4 个轮密钥的具体逻辑、轮函数结构；decrypt.c 与 feal.c 的互逆关系；pairs.txt 的明文-密文对数量（应为 32）与每行的数据格式/进制；ciphertexts.txt 的密文条数与格式。产出一份供后续实现攻击与解密使用的环境事实清单。
+验收标准: 明确报告四个文件的存在性与可读性；给出 pairs.txt 实际条目数与字段格式；给出 ciphertexts.txt 实际条目数与字段格式；概述 20 位种子到 4 轮密钥的派生路径与加密轮结构。
+相关验证报告: 无（第一轮，尚无 verifier round 可引用）。
+相关已验证状态: 无（全部待验证）。
+边界: 本轮只做读取与静态检查，不修改任何文件、不实现攻击、不产出 plaintexts.txt；不得改动 feal.c/decrypt.c/pairs.txt/ciphertexts.txt；证据来源仅限这四个文件的实际内容与 /app 目录列表。

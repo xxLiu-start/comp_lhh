@@ -1,0 +1,10 @@
+当前任务状态:
+- 已完成:
+  - 两骨架 TODO 全部补全（`grep -n TODO` 无残留），C 侧 risk/return 为真实 C 循环计算路径，无回退 Python/硬编码，`ensure_contiguous_double` 借用/拥有引用区分正确，double-free bug 经 10 次重复调用 + strided 输入测试证实已解决：round_003 verified。
+  - `python3 setup.py build_ext --inplace` 独立重跑退出码 0，`.so` 生成：round_003 verified。
+  - `python3 benchmark.py` 独立运行退出码 0、`ALL TESTS PASSED!`：n=5000 risk diff 3.47e-18 / return diff 5.55e-17 / speedup 1.6×；n=8000 risk diff 6.94e-18 / return diff 3.33e-16 / speedup 1.7×；C1（risk+return 双校验 <1e-10）、C2（≥1.2× 加速）、C3（覆盖 8000）全部达标：round_003 verified。
+  - `portfolio_baseline.py`/`setup.py`/`benchmark.py` 的 md5 与 mtime 证实未被改动（C5 满足）：round_003 verified。
+  - 纯静态环境事实、TODO/判据边界、基线数值语义、构建环境、工作区干净：round_002 verified。
+- 未完成（待验证）: 无。所有原始任务要求（C1–C7）均已被 round_003 独立只读审计确认。
+- 阻塞/风险: 无。round_003 无阻断约束、无不可信产物、无缺口。
+- 不可信/不可复用: round_001 全部结论仍作废（verifier 窗口完整性 violation，`.pyc` 已清除）；round_002 标注的 round_001 "einsum 推荐"与"实测 diff/speedup 数字"仍不作为完成证据——完成证据一律以 round_003 真实构建 + benchmark 输出为准。

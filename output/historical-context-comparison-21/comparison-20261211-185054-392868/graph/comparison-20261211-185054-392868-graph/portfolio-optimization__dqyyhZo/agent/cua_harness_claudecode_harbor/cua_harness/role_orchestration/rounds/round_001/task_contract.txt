@@ -1,0 +1,61 @@
+任务契约:
+
+目标解释校准:
+- 原始任务要求在 `/app` 下完成给定的 C 扩展骨架，使 C 实现与 Python baseline 在数值上精确匹配（1e-10 容差），并在 ≥5000 资产组合上至少比 baseline 快 1.2 倍，且能处理至 8000 资产。
+- 交付物形态：填充 `portfolio_optimized.c`（及必要时 `portfolio_optimized.py` 中 TODO 部分）后，通过 `python3 setup.py build_ext --inplace` 构建 C 扩展，再由 `python3 benchmark.py` 验证正确性与性能。
+- 数学对象固定：风险 = `sqrt(x^T S x)`，收益 = `x^T r`，其中 x 为权重、S 为协方差矩阵、r 为期望收益。
+- 本轮为第一轮，文件/工程/环境当前事实均标为待验证，不预设任何已验证事实。
+
+已验证环境事实:
+- 无（第一轮，尚无 verifier round 或真实环境证据）。
+
+待验证假设:
+- `/app` 下存在 `portfolio_baseline.py`、`portfolio_optimized.c`、`portfolio_optimized.py`、`setup.py`、`benchmark.py`，且内容可读。
+- baseline 以纯 Python 嵌套循环计算 `sqrt(x^T S x)` 与 `x^T r`，其输出（返回值或打印格式）是 C 实现必须精确对齐的权威参照。
+- C 骨架含 TODO 标记，需填充核心计算（矩阵/向量乘、平方根），且 `setup.py` 已正确指向 `portfolio_optimized.c` 以构建 in-place 扩展。
+- `benchmark.py` 会生成 ≥5000 资产（并可能至 8000）的组合，对 baseline 与 C 实现分别计时并判定 1.2× 加速，同时以 1e-10 容差比对结果。
+- 构建环境具备 `python3` 与 C 编译器（gcc/cc），`python3 setup.py build_ext --inplace` 可成功执行。
+
+最终成功状态:
+- `portfolio_optimized.c`（及 `portfolio_optimized.py` 中 TODO 部分）已填充完整、无 TODO 残留。
+- `python3 setup.py build_ext --inplace` 构建成功，生成可导入的 C 扩展。
+- `python3 benchmark.py` 运行通过：C 结果与 baseline 在 1e-10 容差内一致；在 ≥5000 资产组合上 C 比 baseline 快 ≥1.2×；可处理至 8000 资产。
+
+验收约束:
+- C1 [blocking] 交付物完整性: 原题依据="Complete the provided skeleton files (portfolio_optimized.c and portfolio_optimized.py)... TODO markers where you need to fill in the code"; 必须成立=两个骨架文件的 TODO 均被填充，无残留 TODO/占位； 验证方式=CLI 读取文件确认无 TODO 标记，且构建/运行成功； 阻断条件=任一骨架仍有 TODO 或文件缺失。
+- C2 [blocking] 数值正确性: 原题依据="results must exactly match the Python baseline (within a 1e-10 tolerance)"; 必须成立=C 实现的风险 `sqrt(x^T S x)` 与收益 `x^T r` 与 baseline 输出在 1e-10 容差内一致； 验证方式=运行 `python3 benchmark.py`（或其比对逻辑）确认最大偏差 < 1e-10； 阻断条件=任一输出偏差 ≥ 1e-10。
+- C3 [blocking] 性能加速: 原题依据="at least 1.2 times faster than the baseline on portfolios with 5000 or more assets"; 必须成立=在 ≥5000 资产组合上 C 实现耗时 ≤ baseline 耗时 / 1.2； 验证方式=运行 `python3 benchmark.py` 确认加速比 ≥ 1.2； 阻断条件=加速比 < 1.2 或未覆盖 ≥5000 资产。
+- C4 [blocking] 规模上限: 原题依据="should be able to handle portfolios containing up to 8000 assets"; 必须成立=C 实现可正确处理至 8000 资产的组合（不崩溃、结果正确）； 验证方式=benchmark 或等价 CLI 检查在 n=8000 时成功且结果在容差内； 阻断条件=n=8000 时构建/运行失败或结果错误。
+- C5 [blocking] 构建流程: 原题依据="To build your C extension, run the command python3 setup.py build_ext --inplace"; 必须成立=该命令可成功构建出可导入的 in-place 扩展； 验证方式=CLI 执行该命令并确认无错误、扩展可 import； 阻断条件=构建失败或扩展不可导入。
+- C6 [blocking] 权威输入不可篡改: 原题依据=baseline 为精确匹配的参照； 必须成立=`portfolio_baseline.py` 作为权威参照保持语义不变（不得为凑性能/精度而修改其计算或输出）； 验证方式=CLI 比对 baseline 前后内容/哈希； 阻断条件=baseline 被修改导致参照漂移。
+- C7 [blocking] 禁止捷径: 原题依据="create a faster C implementation"; 必须成立=加速必须来自 C 实现本身，不得在 C 中调用 Python 循环、不得硬编码/伪造结果、不得修改 benchmark 判定口径来"通过"； 验证方式=CLI 审查 C 源码与 benchmark 未被篡改； 阻断条件=C 代码含硬编码结果、绕过真实计算，或 benchmark/setup 被改动以放宽判定。
+- C8 [blocking] 范围边界: 原题依据="Complete the provided skeleton files"; 必须成立=只修改骨架文件内 TODO 所需部分，不引入无关文件改动、不改变 setup.py/benchmark.py 的判定语义（除非其本身含需填充的 TODO）； 验证方式=CLI 检查改动范围限于骨架文件； 阻断条件=对非目标文件做了改变判定语义的修改。
+
+状态载体:
+- 最终状态载体为 `/app` 下填充后的 `portfolio_optimized.c`、`portfolio_optimized.py` 与构建产物（in-place 扩展 .so），以及 `python3 benchmark.py` 的运行输出（正确性与加速比证据）。
+- 中间状态载体为各源文件内容、构建日志、benchmark 输出日志。
+
+权威输入闭包:
+- `portfolio_baseline.py`（数学与输出的权威参照，不可篡改）。
+- `portfolio_optimized.c` / `portfolio_optimized.py`（待填充骨架，含 TODO）。
+- `setup.py`（构建配置，指向 C 源文件）。
+- `benchmark.py`（正确性与性能判定入口）。
+- 运行环境：`python3`、C 编译器。
+
+状态产生流程:
+- 读取并理解 baseline 数学/输出 → 读取 C 骨架 TODO 与 setup.py 构建配置 → 读取 benchmark.py 判定口径 → 填充 C 实现 → `python3 setup.py build_ext --inplace` 构建 → `python3 benchmark.py` 验证正确性与性能 → 迭代修正直至满足 C1–C8。
+
+提交/持久化边界:
+- 持久化边界为 `/app` 工作目录内的骨架文件与构建产物；不要求 git 提交（环境非 git 仓库）。
+- 不修改 `portfolio_baseline.py` 的语义；对 `setup.py`/`benchmark.py` 的改动仅限于其本身含 TODO 需填充的情况，且不得放宽判定口径。
+
+候选选择与污染边界:
+- 本轮候选目标为"环境勘察"：确认文件布局与权威输入存在、可读，并提取 baseline 数学/输出、骨架 TODO 位置、setup.py 配置、benchmark.py 判定口径。
+- 污染边界：勘察阶段只读不写，不填充任何 TODO，不构建，不运行 benchmark 产生性能数据，避免在未知判定口径下押注实现。
+
+可接受证据:
+- CLI 读取到的文件清单与各文件关键内容（baseline 计算与输出、骨架 TODO、setup.py 配置、benchmark.py 计时与容差/加速判定）。
+- 后续轮次中构建日志、benchmark 运行输出（偏差值、加速比、n=8000 结果）。
+
+不可接受捷径:
+- 修改 baseline 使其与 C 对齐；硬编码/伪造 C 结果；改动 benchmark 的容差、加速阈值或资产规模来"通过"；在 C 中回退到 Python 循环；跳过构建直接声称完成。

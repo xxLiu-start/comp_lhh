@@ -1,0 +1,57 @@
+状态: incomplete
+完整性: clean
+契约审计: needs_revision
+
+## 验收约束反查:
+
+**原题约束清单:**
+1. 框架 = 原始 BVLC Caffe，version 1.0.0（非 fork、非其他版本）
+2. 源码克隆到 /app/caffe
+3. 仅 CPU 构建（关闭 CUDA/CUDNN）
+4. 训练 CNN 分类 CIFAR-10 图像（真实 10 类数据集）
+5. 恰好 500 次迭代
+6. 训练输出写入 /app/caffe/training_output.txt
+7. test 精度（按 100 次迭代评估）> 45%
+8. test 精度不比 train 低超过 5 个百分点
+9. 模型文件位于 examples/cifar10 目录，精确命名 cifar10_quick_iter_{n}.caffemodel，n = 训练迭代数
+10. 禁止捷径：不得伪造日志/精度、不得复制预训练模型、不得用非 Caffe 框架
+
+**契约覆盖检查:**
+- C1–C9 覆盖了约束 1–9，基本完整。
+- **缺口 A（关键）**：C4 只要求"恰好 500 次迭代"，但未显式要求 **snapshot 恰好在 iter 500 触发**（`snapshot: 500` 或 `snapshot: 500, snapshot_interval: 500`）。Caffe 默认在训练结束（达到 max_iter）时保存 snapshot，但契约未把"模型文件名中的 n 必须等于 500 且文件确实由本次训练产生"与 snapshot 机制绑定。若 task agent 设 max_iter=500 但 snapshot 未触发或触发时机不同，C8 可能落空。建议契约显式加入 C4b：snapshot 配置必须保证 iter 500 时生成 `cifar10_quick_iter_500.caffemodel`。
+- **缺口 B**：C7 的"train accuracy"定义模糊。Caffe 训练日志中 train accuracy 来自 `AccuracyLayer` 在 train 网络中的输出（每 iteration 打印 loss 时附带），而 test accuracy 来自 test 网络。契约未明确 train accuracy 取哪个值（最终 iteration 的 train acc？还是某个 test_interval 的 train acc？）。这影响 C7 的验证可执行性。
+- **缺口 C**：契约未覆盖"test_iter=100"这一原题隐含约束（"for 100 iterations"）。C6/C7 提到"按 100 次迭代评估"但未作为独立验收约束列出。若 solver 中 test_iter ≠ 100，精度数值虽可解析但评估口径不符。
+- 无互相矛盾。
+
+**逐项反查:**
+
+| 约束 | 原题依据 | blocking | 独立证据来源 | 结论 |
+|------|---------|----------|-------------|------|
+| C1 版本 1.0.0 | "original BVLC Caffe ... version 1.0.0" | 是 | 本轮 verifier 从 codeload tarball 读取 CMakeLists.txt：`CAFFE_TARGET_VERSION "1.0.0"`；GitHub API 确认 tag `1.0` → commit `eeebdab16155d34ff8f5f42137da7df4d1c7eab0` | **verified**（源码可得性已确认；但 /app/caffe 尚未就位，构建产物未验证） |
+| C2 克隆到 /app/caffe | "Clone Caffe to /app/caffe" | 是 | `ls /app/` 仅含 `.cua_harness/`，`/app/caffe` 不存在 | **unknown**（未满足） |
+| C3 CPU-only 构建
+
+...[verifier report truncated 5323 chars; kept head and tail]...
+
+cy、train accuracy、模型文件名。
+
+## 给编排器的状态更新:
+
+本轮为环境探测（第 1 轮），task agent 完成了只读环境审计，verifier 独立验证其结论基本准确（一处偏差：CIFAR-10 数据转换用的是 C++ 程序 `convert_cifar_data.cpp` 而非 Python 脚本，numpy 非硬依赖）。
+
+**新增可信事实：**
+- /app/caffe 不存在，/app 下仅 .cua_harness/
+- Caffe 1.0.0 源码通过 GitHub tag `1.0`（commit eeebdab）可得，CMakeLists.txt 确认版本 1.0.0
+- 12 个构建 dev 包全部缺失但 apt 可安装（universe 已启用）
+- 无 CUDA，CPU-only 路径无冲突
+- CIFAR-10 binary 数据（170MB）可从 Toronto 下载
+- 默认 quick solver 配置 max_iter=4000、test_iter=100、snapshot=4000，需修改为 500
+- 系统资源充裕（128 核、1TB 内存、309GB 磁盘）
+
+**契约修订需求（blocking）：**
+- 需补充 snapshot 在 iter 500 触发的显式约束（否则 C8 模型文件可能不生成）
+- 需将 test_iter=100 列为独立验收约束
+- 需明确 C7 中 train accuracy 的取值口径
+- 契约结论为 needs_revision，编排器应在进入构建/训练轮次前先修订契约
+
+**无不可信产物。** 无阻塞性风险（所有缺口均可通过标准 apt 安装和公开 URL 下载解决）。

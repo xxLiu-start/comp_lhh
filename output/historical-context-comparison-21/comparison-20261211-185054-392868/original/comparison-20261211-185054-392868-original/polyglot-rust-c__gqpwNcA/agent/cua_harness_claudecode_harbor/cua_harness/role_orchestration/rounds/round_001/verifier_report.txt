@@ -1,0 +1,41 @@
+状态: complete
+完整性: clean
+契约审计: unknown
+
+## 验收约束反查:
+
+**原题约束清单**（从原始任务独立拆出，影响最终验收/评分）:
+- 单文件交付: 仅 `/app/polyglot/main.rs` 一个文件承载全部源码，不依赖额外源文件。
+- 双编译器可编译: `rustc /app/polyglot/main.rs` 成功且产物 `/app/polyglot/main` 可执行；`g++ -x c++ /app/polyglot/main.rs -o /app/polyglot/cmain` 成功且产物 `/app/polyglot/cmain` 可执行。
+- 输出正确性: 两产物对给定 N 都向 stdout 打印 f(N)，序列 f(0)=1, f(1)=1, f(2)=2, f(3)=3, f(4)=5, ...（f(k)=f(k-1)+f(k-2), k>=2）。
+- 命令行参数读取: N 来自 argv，不同 N 输出随之变化。
+- 精确路径与文件名: 源码 `/app/polyglot/main.rs`，产物 `/app/polyglot/main` 与 `/app/polyglot/cmain`。
+- 权威工具版本: rustc 1.75.0、g++ 13.2.0（用户声明）。
+- 非目标保持/禁止捷径: 不引入额外源文件、不硬编码输出、不改动 `/app/polyglot` 之外对象。
+
+**契约覆盖检查**: 稳定契约 C1–C8 基本完整覆盖上述原题约束，无漏项、无弱化、无互相矛盾。C8 将版本约束表述为"版本需与声明一致或至少能完成编译"，这是合理的弹性（用户声明 13.2.0，实际 13.3.0 仍能完成编译，不阻断）。C4 要求"至少覆盖 0,1,2,3,4 及若干较大值"，覆盖充分。契约未把本轮环境核查误当作最终交付，边界清晰。
+
+**逐项反查**（仅本轮可独立验证的环境事实）:
+- C8 rustc 版本: 约束=实际 rustc 可完成编译且版本与声明一致或可接受；原题依据="I'm using rustc 1.75.0"；blocking=是；独立证据=`rustc --version` → `rustc 1.75.0 (82e1608df 2023-12-21)`，与声明完全一致，路径 `/usr/bin/rustc`；结论=**verified**。
+- C8 g++ 版本: 约束=实际 g++ 可完成编译且版本与声明一致或可接受；原题依据="g++ 13.2.0"；blocking=是；独立证据=`g++ --version` → `g++ (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0`，路径 `/usr/bin/g++`。实际 13.3.0 ≠ 声明 13.2.0，但按 C8 弹性条款"至少能完成编译"，g++ 13.3.0 完全可用，不阻断；结论=**verified**（版本偏差已记录，非阻断）。
+- C6 目录存在性（本轮前置事实）: 约束=`/app/polyglot` 需存在或可创建；原题依据=路径 `/app/polyglot/main.rs`；blocking=是（最终交付依赖）；独立证据=`ls -ld /app/polyglot` → No such file or directory，`test -d` → DIR_ABSENT；父目录 `/app` 为 `drwxr-xr-x root root`，当前 `uid=0(root)`，`touch /app/.verifier_probe` 成功且已清理 → `/app` 可写，可创建该目录；结论=**verified**（目录当前不存在，但可创建，本轮不创建属边界内）。
+- C1/C6 main.rs 存在性（本轮前置事实）: 约束=检查 main.rs 是否已存在；独立证据=`ls -l /app/polyglot/main.rs` → No such file or directory，`find /app -name main.rs` → 无命中；
+
+...[verifier report truncated 2726 chars; kept head and tail]...
+
+对 stdout 与期望 f(N)。
+3. 若评分器对 g++ 版本敏感，可考虑记录该偏差为已知环境事实；但 13.3.0 与 13.2.0 在 polyglot 编译上无实质差异，不构成实现障碍。
+
+## 给编排器的状态更新:
+
+本轮为第一轮只读环境核查，新增可信事实如下（均经我独立命令复核，与 task agent 自述一致）:
+- **`/app/polyglot` 目录不存在**，但 `/app` 由 root 拥有且当前为 root，**可写**，后续可创建该目录。
+- **`rustc` 版本 1.75.0**（`/usr/bin/rustc`），与用户声明完全一致，可用。
+- **`g++` 版本 13.3.0**（`/usr/bin/g++`），与用户声明 13.2.0 有偏差但可用，按契约 C8 弹性条款不阻断。
+- **`/app/polyglot/main.rs` 不存在**，`/app` 下无 main.rs/cmain/main 等 stray 产物。
+
+本轮无不可信产物，无已删除产物需上报（task agent 的写探针与我的复核探针均已清理，`/app` 下无残留）。
+
+缺口: C2/C3/C4/C5/C7（polyglot 编译、运行、输出正确性、参数读取、无捷径）尚无独立证据，main.rs 与产物均未产生，属后续轮次正常待办。
+
+任务语境: 本轮已补齐"环境/目录/工具版本"前置事实，确认了后续编写与双向编译 polyglot 的可行性（目录可创建、两编译器均可用）。编排器可据此派 task agent 进入"创建目录 + 编写 main.rs + 双向编译 + 多 N 验证"阶段。契约无需修订，C8 弹性表述已正确覆盖 g++ 版本偏差。

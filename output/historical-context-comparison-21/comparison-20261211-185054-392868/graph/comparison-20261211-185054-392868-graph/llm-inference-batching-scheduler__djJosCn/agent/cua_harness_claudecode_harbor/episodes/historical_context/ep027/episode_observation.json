@@ -1,0 +1,61 @@
+{
+  "角色": "historical_context",
+  "开始时间": 1797015497.691332,
+  "记录状态": "done",
+  "观测范围": {
+    "工作区": "/app",
+    "排除": [
+      ".cua_harness",
+      "gt",
+      "其他文件系统挂载"
+    ],
+    "文件字段": "类型、大小、mtime、符号链接目标；不含文件内容、进程或内存。元数据不变的修改无法检测。"
+  },
+  "执行前": {
+    "记录状态": "已记录",
+    "时间": 1797015497.8183944,
+    "文件清单": {
+      "/app/task_file": "d\t",
+      "/app/task_file/scripts": "d\t",
+      "/app/task_file/scripts/cost_model.py": "f\t8096\t1761283127.0000000000",
+      "/app/task_file/scripts/__init__.py": "f\t0\t1761283127.0000000000",
+      "/app/task_file/scripts/baseline_packer.py": "f\t4380\t1761283127.0000000000",
+      "/app/task_file/scripts/__pycache__": "d\t",
+      "/app/task_file/scripts/__pycache__/cost_model.cpython-313.pyc": "f\t12666\t1797014089.5759594630",
+      "/app/task_file/scripts/__pycache__/baseline_packer.cpython-313.pyc": "f\t6006\t1797014089.6629592190",
+      "/app/task_file/input_data": "d\t",
+      "/app/task_file/input_data/requests_bucket_2.jsonl": "f\t50219\t1761283127.0000000000",
+      "/app/task_file/input_data/requests_bucket_1.jsonl": "f\t48964\t1761283127.0000000000",
+      "/app/task_file/output_data": "d\t",
+      "/app/task_file/output_data/baseline_report.txt": "f\t6276\t1797014176.2577181980",
+      "/app/task_file/output_data/baseline_report.json": "f\t11721\t1797014176.2567182010"
+    }
+  },
+  "执行后": {
+    "记录状态": "已记录",
+    "时间": 1797015560.189931,
+    "文件清单": {
+      "/app/task_file": "d\t",
+      "/app/task_file/scripts": "d\t",
+      "/app/task_file/scripts/cost_model.py": "f\t8096\t1761283127.0000000000",
+      "/app/task_file/scripts/__init__.py": "f\t0\t1761283127.0000000000",
+      "/app/task_file/scripts/baseline_packer.py": "f\t4380\t1761283127.0000000000",
+      "/app/task_file/scripts/__pycache__": "d\t",
+      "/app/task_file/scripts/__pycache__/cost_model.cpython-313.pyc": "f\t12666\t1797014089.5759594630",
+      "/app/task_file/scripts/__pycache__/baseline_packer.cpython-313.pyc": "f\t6006\t1797014089.6629592190",
+      "/app/task_file/input_data": "d\t",
+      "/app/task_file/input_data/requests_bucket_2.jsonl": "f\t50219\t1761283127.0000000000",
+      "/app/task_file/input_data/requests_bucket_1.jsonl": "f\t48964\t1761283127.0000000000",
+      "/app/task_file/output_data": "d\t",
+      "/app/task_file/output_data/baseline_report.txt": "f\t6276\t1797014176.2577181980",
+      "/app/task_file/output_data/baseline_report.json": "f\t11721\t1797014176.2567182010"
+    }
+  },
+  "环境差异": {
+    "记录状态": "已比较",
+    "新增": {},
+    "删除": {},
+    "变更": {}
+  },
+  "结束时间": 1797015560.189952
+}

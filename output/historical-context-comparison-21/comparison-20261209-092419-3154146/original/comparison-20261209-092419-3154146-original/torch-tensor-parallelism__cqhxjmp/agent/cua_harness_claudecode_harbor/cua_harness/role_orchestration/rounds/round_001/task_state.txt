@@ -1,5 +1,0 @@
-当前任务状态:
-- 已完成: 无。
-- 未完成: 创建 `/app/parallel_linear.py` 并实现 `ColumnParallelLinear` 与 `RowParallelLinear` 两个类（含权重/偏置分片、前向输出、梯度行为）——待验证，尚无 verifier 证据。
-- 阻塞/风险: 测试如何驱动这两个类（是否由测试进程初始化 `torch.distributed` 后端、`master_weight` 是普通张量还是 `nn.Parameter`、偏置是否也需传入）未知——待验证。
-- 不可信/不可复用: 无（第一轮，无 task agent 自述可采信）。

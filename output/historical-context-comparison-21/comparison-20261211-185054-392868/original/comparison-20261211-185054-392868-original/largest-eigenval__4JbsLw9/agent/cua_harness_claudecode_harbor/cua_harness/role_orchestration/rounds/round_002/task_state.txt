@@ -1,0 +1,13 @@
+当前任务状态:
+- 已完成: 无（round_001 完整性为 violation，其审计结论不可作为已验证事实）。
+- 未完成:
+  - 待验证 `/app/eigen.py` 中 `find_dominant_eigenvalue_and_eigenvector` 的当前实现状态与签名（round_001 曾报告 eigen.py:4 存在 `def find_dominant_eigenvalue_and_eigenvector(A: np.ndarray)`，但该轮完整性 violation，结论不可信）。
+  - 待验证 `/app/eval.py` 的参考解法、计时口径（round_001 曾报告 N=100、每次调用重新生成全新随机矩阵、`time.perf_counter()` 取 `np.median`、sizes={2,4,6,8,10}、`test_speedup` 仅 print 无 assert，不可信）。
+  - 待验证 Python 环境 numpy 可用性（round_001 曾报告 Python 3.13.7 / numpy 2.3.0，不可信）。
+  - 待验证当前实现的正确性（C2 allclose、C3 模最大、C4 复特征对）——round_001 曾报告全部通过，不可信。
+  - 待验证 C5 性能（round_001 曾报告当前实现未快于参考、根因是与参考同构，不可信）。
+- 阻塞/风险:
+  - round_001 verifier 在检查期间改动了工作区文件（`/app/__pycache__`、`/app/__pycache__/eigen.cpython-313.pyc`），完整性 violation，harness 未确认恢复；该轮所有基于 verifier 创建/修改文件的结论均无效。
+  - `__pycache__` 为 import 副产物，需确认 `/app/eigen.py`、`/app/eval.py` 本身未被 verifier 改动。
+- 不可信/不可复用:
+  - round_001 全部审计结论（C1–C6 verified/violated 判定、文件内容描述、计时口径、环境版本、正确性判定）。

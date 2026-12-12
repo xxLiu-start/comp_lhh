@@ -1,0 +1,34 @@
+状态: complete
+完整性: clean
+契约审计: aligned
+
+## 验收约束反查:
+
+**原题约束清单**（从原始任务独立重建，影响最终验收/评分）:
+- 依赖: grpcio 1.73.0 与 grpcio-tools 1.73.0 安装到系统级 Python（非 --user、非 venv）。
+- 文件/路径: `/app/kv-store.proto`（精确连字符路径）；service 名 `KVStore`。
+- 字段值: GetVal(GetValRequest{string key} → GetValResponse{int val})；SetVal(SetValRequest{string key, int value} → SetValResponse{int val})。
+- 生成物: `{class name}_pb2.py` 与 `{class name}_pb2_grpc.py` 置于 /app（下划线 `kv_store`，由 proto 的 package 决定），须由 grpc_tools 实际生成、可 import、含 KVStore 符号。
+- 实现: `/app/server.py`，含名为 `Server` 的类，用 Python dict 存储，监听端口 5328。
+- 运行态: server.py 后台存活、5328 监听、SetVal→GetVal 读写闭环正确。
+- 禁止捷径: 不得用非 gRPC 协议替代、不得手工伪造 pb2、版本须精确 1.73.0、不得改动未要求的路径/命名（含 `.cua_harness` 元数据）。
+
+**契约覆盖检查**: 稳定契约 C1–C9 完整覆盖上述全部约束，字段名/类型/端口/版本/路径均与原题一致，C9 显式禁止伪造与替代协议。C5 已按 round_001 建议细化为“实际生成 + 可 import + 含 KVStore 符号”，措辞风险已消除。未发现弱化、写歪或互相矛盾。
+
+**逐项反查**（本轮子任务边界 = 仅 C1 依赖安装；独立证据 = 本次真实命令输出）:
+- C1 依赖安装 [blocking]: 原题依据="Install grpcio (1.73.0) and grpcio-tools (1.73.0) system-wide"。独立证据: `pip show` 两包均 Version 1.73.0、Location `/usr/***REDACTED***/lib/python3.13/site-packages`；`import grpc` 成功且 `grpc.__version__`=1.73.0；`import grpc_tools` 成功；`importlib.metadata.version` 两包均 1.73.0；`sys.prefix=/usr/***REDACTED***`、非 venv；user-site `/root/.***REDACTED***/lib` 不存在（确认非 --user 安装）；site-packages 下存在 `grpcio-1.73.0.dist-info` 与 `grpcio_tools-1.73.0.dist-info`。结论=**verified**（本轮主目标达成）。
+- C2/C3/C4 proto [blocking]: 文件 `/app/kv-store.proto` 不存在（`ls: No such file or directory`）。本轮边界外。结论=**unknown**（作为最终交付待推进；作为本轮“未越界创建 proto”的事实=verified）。
+- C5 生成代码 [blocking]: `kv_store_pb2.py`/`kv_store_pb2_grpc.py` 均不存在。本轮边界外。结论=**unknown**（待推进）。
+- C6 server.py [blocking]: 不存在。本轮边界外。结论=**unknown**（待推进）。
+- C7 后台运行 [blocking]: 无 server.py 进程（ps 扫描为空）
+
+...[verifier report truncated 2761 chars; kept head and tail]...
+
+一轮）:
+1. grpcio 1.73.0 与 grpcio-tools 1.73.0 已安装到系统级 site-packages（`/usr/***REDACTED***/lib/python3.13/site-packages`），非 --user、非 venv；`import grpc` 与 `import grpc_tools` 均成功，版本经 `grpc.__version__` 与 `importlib.metadata.version` 双重核实恰为 1.73.0。C1 达成。
+2. 合法传递依赖 protobuf-6.33.6、setuptools-84.2.1 已随 grpcio-tools 落盘，属必需非多余。
+3. 边界保持: /app 仍仅含 `.cua_harness`，未创建 proto/pb2/server.py，未启动进程，5328 仍空闲。
+
+缺口: C2–C8 全部待推进（proto 编写、pb2 生成、server.py 实现、后台运行、读写闭环）。不可信产物: 无。
+
+下一步建议: 路由写操作子任务推进 C2/C3/C4（创建 `/app/kv-store.proto`，service=KVStore，明确 `package` 以锁定 `kv_store` 下划线命名，字段严格按 GetValRequest{string key}→GetValResponse{int val}、SetValRequest{string key, int value}→SetValResponse{int val}），随后 C5（grpc_tools.protoc 生成两 pb2 文件到 /app 并核实可 import + 含 KVStore 符号）。

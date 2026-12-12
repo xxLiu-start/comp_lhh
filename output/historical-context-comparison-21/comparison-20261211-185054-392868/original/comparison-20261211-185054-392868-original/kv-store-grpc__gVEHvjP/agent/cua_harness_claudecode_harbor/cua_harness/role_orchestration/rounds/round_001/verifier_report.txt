@@ -1,0 +1,42 @@
+状态: complete
+完整性: clean
+契约审计: aligned
+
+## 验收约束反查
+
+**原题约束清单**（从原始任务独立拆出，影响最终验收/评分）:
+- 依赖: grpcio 1.73.0 与 grpcio-tools 1.73.0 安装到系统级 Python（非 venv/非 user）。
+- 文件/路径: `/app/kv-store.proto`（精确路径，注意连字符）；service 名 `KVStore`。
+- 字段值: GetVal(GetValRequest{string key} → GetValResponse{int val})；SetVal(SetValRequest{string key, int value} → SetValResponse{int val})。
+- 生成物: `{class name}_pb2.py` 与 `{class name}_pb2_grpc.py` 置于 /app，即 `kv_store_pb2.py`/`kv_store_pb2_grpc.py`（下划线，由 proto 的 package 决定）。
+- 实现: `/app/server.py`，含名为 `Server` 的类，用 Python dict 存储，监听端口 5328。
+- 运行态: server.py 后台存活、5328 监听、SetVal→GetVal 读写闭环正确。
+- 禁止捷径: 不得用非 gRPC 协议替代、不得手工伪造 pb2、版本须精确 1.73.0、不得改动未要求的路径/命名。
+
+**契约覆盖检查**: 稳定契约 C1–C9 完整覆盖上述全部约束，字段名/类型/端口/版本/路径均与原题一致，且 C9 显式禁止伪造与替代协议。未发现弱化、写歪或互相矛盾。一处措辞风险：C5 写“内容与 proto 一致（如手工伪造而非生成）”，但 `grpc_tools.protoc` 生成的 pb2 含序列化描述符字节串，人工无法凭肉眼精确比对“一致”，应改为“由 grpc_tools 实际生成、含 KVStore 符号且可 import 成功”——这属验证方法细化，不影响覆盖完整性，不构成阻断。
+
+**逐项反查**（本轮为只读基线探查，独立证据=本次真实命令输出）:
+- C1 依赖安装: 未安装（`PackageNotFoundError` for grpcio 与 grpcio-tools；`import grpc`/`import grpc_tools` 均 ModuleNotFoundError；系统 site-packages 仅 pip）。本轮基线结论=**未安装**，与 task agent 一致。对最终交付为 unknown（待后续安装），但作为基线事实已 verified。
+- C2/C3/C4 proto: 文件不存在（`ls: No such file or directory`）。基线=**不存在**，verified。
+- C5 生成代码: 两文件不存在。基线=**不存在**，verified。
+- C6 server.py: 不存在。基线=**不存在**，verified。
+- C7 后台运行: 无 server.py 进程，5328 无监听（见下）。基线=**未运行**，verified。
+- C8 功能闭环: 服务器不存在，无法验证。基线=**不可达**，verified（作为“当前不可用”的事实）。
+- C9 禁止捷径: 本轮无写操作、无伪造，边界保持。verified。
+
+**阻断约束**: 无。本轮子任务合同仅为“只读基线探查并产出可核对事实清单”，其全部验收项（Python/pip 版本、两包状态、/app 存在/可写/现有文件、5328 占用）均已由真实命令独立确认，无 unknown/violated。最终交付约束 C1–C8 尚为待推进状态，但不在本轮边界内，不构成对本轮子任务的阻断。
+
+**可能评分风险**: ① pb2 文件名依赖 proto 的 `package` 声明（下划线 `kv_store`），契约已隐含但建议后续 proto 编写时明确 pac
+
+...[verifier report truncated 2326 chars; kept head and tail]...
+
+完成且未越界，我独立复核全部事实为真，无完整性问题。新增可信事实（可路由给下一轮）:
+1. 系统级 Python 3.13.7 + pip 25.2 可用，`sys.prefix=/usr/***REDACTED***` 且无 venv → 后续 `pip install grpcio==1.73.0 grpcio-tools==1.73.0` 即落入系统级，满足 C1 的“system-wide”；注意避免 `--user`。
+2. grpcio 与 grpcio-tools 当前均未安装（C1 待推进）。
+3. /app 存在、可写、当前无任何交付物文件（C2–C6 待推进）；目录内仅 `.cua_harness` 编排元数据，非交付物、勿改动。
+4. 5328 端口空闲、无 server 进程（C7 待推进）；ss/netstat/lsof 不可用，端口检查须走 `/proc/net/tcp`(hex 14E0)+socket 探测。
+
+缺口: 全部最终交付（安装、proto、pb2 生成、server.py、后台运行、读写闭环）尚未开始，属后续 round 的写操作任务，不在本轮边界内。
+不可信产物: 无。
+契约: 判定 aligned，仅建议将 C5 验证方法细化为“grpc_tools 实际生成 + 可 import + 含 KVStore 符号”，并提示后续 proto 明确 `package` 以锁定 `kv_store_pb2*.py` 下划线命名。
+下一步建议: 可路由一个写操作子任务执行 C1（系统级安装 grpcio/grpcio-tools 1.73.0），随后按状态产生流程推进 proto→pb2→server.py→后台运行→C8 读写闭环验证。

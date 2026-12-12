@@ -1,0 +1,10 @@
+当前任务状态:
+- 已完成: 无（尚无任何 verifier 审计事实）。
+- 未完成（待验证）:
+  - 原始任务所引用的全部输入/交付物文件是否存在且形态符合描述：`portfolio_baseline.py`（Python 基线，嵌套循环计算风险与收益）、`portfolio_optimized.c`（C 骨架，含 TODO 标记）、`portfolio_optimized.py`（Python 侧骨架，含 TODO 标记）、`setup.py`（可执行 `python3 setup.py build_ext --inplace`）、`benchmark.py`（可执行 `python3 benchmark.py`）。
+  - 待验证：`portfolio_optimized.c` 与 `portfolio_optimized.py` 中 TODO 标记的确切位置、需要填充的函数边界（风险 `sqrt(x^T S x)`、收益 `x^T r` 的入口点与签名）。
+  - 待验证：`benchmark.py` 的判据实现——是否校验与基线 1e-10 内一致、是否测量并断言 ≥1.2× 加速、是否覆盖 ≥5000 资产规模、是否覆盖至 8000 资产规模。
+  - 待验证：运行环境（Python 版本、C 编译器、numpy 等依赖）是否齐备，`setup.py` 能否成功构建扩展。
+  - 待验证：基线 `portfolio_baseline.py` 的精确数值语义（矩阵布局、数据类型、求和顺序），作为“精确匹配”的权威参照。
+- 阻塞/风险: 无已知阻塞；风险在于在未见文件前直接派最终实现任务会押注错误的 TODO 边界与 benchmark 判据。
+- 不可信/不可复用: 无（尚无 task agent 自述，亦无 verifier 证据）。

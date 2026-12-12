@@ -1,0 +1,41 @@
+状态: incomplete
+完整性: clean
+契约审计: needs_revision
+
+审计对象: 本轮 CLI 子任务为「确认 /app 环境基线并产出事实清单」(只读探测, 不实现、不写入 /app/parallel_linear.py)。我独立复现了 task agent 的全部关键探测, 结论如下。
+
+## 验收约束反查:
+
+原题约束清单 (从原始任务独立重建):
+- 交付物/状态载体: 文件路径精确为 /app/parallel_linear.py, 可导入 Python 模块。
+- 权威输入: 传入的完整 master_weight 张量; in_features/out_features/bias 标志; torch.distributed 提供的 world_size 与 rank; 测试侧输入张量与参考完整线性层行为。
+- 候选选择: 仅该文件内两个类; 不引入额外交付物。
+- 字段/签名: ColumnParallelLinear / RowParallelLinear, 均继承 torch.nn.Module, __init__(self, in_features, out_features, bias, master_weight)。
+- 行为语义: Column 按列切分、输出 all_gather 等价、bias 随输出维分片; Row 按行切分、输出 all_reduce 等价、bias 每 rank 完整; bias 零初始化; 权重必须源自 master_weight 而非随机。
+- 获取方式: 必须用 torch.distributed.get_world_size()/get_rank(), 禁止硬编码。
+- 测试覆盖: 初始化/分片、前向输出、权重与 bias 梯度, world_size 1/2/4 均需通过。
+- 持久化边界: 仅 /app/parallel_linear.py; 不改任务范围外文件。
+- 禁止捷径: 随机权重、硬编码 rank/world_size、只验单进程、mock 进程组、改/绕测试、近似分片语义。
+
+契约覆盖检查: 稳定契约 C1–C12 对上述最终实现约束覆盖完整, 无互相矛盾, 无弱化。缺口在于: torch 可用性仅出现在「待验证假设」中, 未升格为显式 blocking 前置条件; 而 C10/C11 (梯度、world_size 1/2/4) 的验证方式 (多进程初始化 torch.distributed) 在 torch 缺失时不可执行。round_1 两次审计 (C000017/C000019) 已指出同一缺口, 本轮环境事实进一步坐实该缺口为真实阻塞。
+
+逐项反查 (本轮为基线探测, 独立证据来源 = 我本轮真实命令输出 + 原始任务文本):
+- C1 文件存在且可导入: 原题依据 "Create the file /app/parallel_linear.py"; blocking; 证据: `test -f` → NOT_EXISTS, /app 下无 *.py (仅 .cua_harness 元数据); 结论: unknown (文件不存在, 无法验证)。
+- C2 类与签名: blocking; 证据: 无文件可检查; 结论: unknown。
+- C3 Column 分片: blocking; 证据: 无实现、无 torch 可运行; 结论: unknown。
+- C4 Column 输出/bias 分片: blocking; 证据: 同上; 结论: unknown。
+- C5 Row 分片: blocking; 证据: 同上; 结论: unknown。
+- C6 Row 输出/bias 完整: blocking; 证据: 同上; 结论: unknown。
+- C7 master_weight 权威切分: blocking; 证据: 无实现; 结论: unknown。
+- C8 bias 零初始化: blocking; 证据: 无实现; 结论: unknown。
+- C9 用 torch.distributed API 获取 worl
+
+...[verifier report truncated 2990 chars; kept head and tail]...
+
+(a) /app/parallel_linear.py 确认不存在, /app 下无任何 .py 源码或测试文件; (b) Python 3.12.3, torch 未安装, 无 pip/ensurepip; (c) apt 2.8.3 可用且 `apt-get update` 成功, PyPI 返回 HTTP 200, 系统 root/Ubuntu 24.04.3, 无 GPU, /dev/shm 仅 64M。据此, torch 安装路径 (apt 装 pip → pip 装 CPU torch) 可行但未实测, torch.distributed world_size 1/2/4 初始化 (gloo, 受 64M SHM 约束) 仍为待验证。
+
+缺口: 环境前置 (torch 可导入 + 分布式可多进程初始化) 当前 violated, 是 C10/C11 可执行性的硬阻塞; C1–C11 因无文件无 torch 全部 unknown。
+
+不可信产物: 无。task agent 本轮输出 (重复两次的同一份基线清单) 与我的独立探测完全一致, 完整性 clean, 无伪造。
+
+契约语境: round_1 的 needs_revision 缺口 (torch 可用性未升格为 blocking 前置) 本轮被真实环境证据坐实。建议编排器先修订契约新增 C0 (torch CPU/gloo 安装 + 分布式 1/2/4 初始化实测, 含 /dev/shm 64M 风险处置), 再安排安装与冒烟测试, 最后进入实现轮。本轮基线探测子任务已真实完成且未越界 (未写入 /app/parallel_linear.py), 但原始任务最终状态未达成, 故总状态为 incomplete。

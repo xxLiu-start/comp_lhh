@@ -1,0 +1,13 @@
+当前任务状态:
+- 已完成: 无（尚无 verifier 确认的交付物）。
+- 未完成（全部待验证）:
+  - 交付物 `cli_tool`（二进制）、`weights.json`、`prediction.txt` 在 /app 均不存在（round_001 确认）。
+  - `weights.json` 需从 /app 已有的 `model.pth` 导出（round_001 确认 model.pth 存在，导出未做）。
+  - `cli_tool` 需实现并编译为二进制（round_001 确认环境无现成可执行）。
+  - `prediction.txt` 需由一次真实推理产生（round_001 确认文件不存在）。
+  - 带标签 MNIST 测试样本用于 C6 正确性验证（round_001 确认数据源可达，样本未落地）。
+- 阻塞/风险:
+  - 推理/打包依赖缺失：round_001 确认本机未安装 torch、numpy、pyinstaller；需先安装（网络可达 pip 源，round_001 已确认）。
+  - `model.pth` 为 torch zip 格式，导出 `weights.json` 依赖 torch 可加载该文件（round_001 确认文件存在，可加载性待验证）。
+  - 实现路径（C 语言 / PyInstaller 打包 / 纯 Python 打包）尚未确定，取决于依赖安装结果。
+- 不可信/不可复用: 无（无 task agent 自述被当作事实）。

@@ -1,0 +1,81 @@
+基线探查完成。全程只执行了读取与查询命令，未安装任何包、未创建或修改任何文件、未启动任何进程。以下是可核对的事实清单。
+
+## 事实清单（基线探查，2026-12-11）
+
+### 1. Python 解释器与 pip
+- `python3` 可用：`/usr/local/bin/python3`，版本 **Python 3.13.7**（`python3 --version`）
+- `python` 可用：`/usr/local/bin/python`
+- `pip3` / `pip` 可用：`/usr/local/bin/pip3`、`/usr/local/bin/pip`，版本 **pip 25.2**（`pip3 --version` → `pip 25.2 from /usr/local/lib/python3.13/site-packages/pip (python 3.13)`）
+
+### 2. grpcio / grpcio-tools 安装状态
+- **grpcio：未安装**。证据：`pip3 list | grep -i '^grpcio'` 无输出；`python3 -c "import importlib.metadata as m; m.version('grpcio')"` 抛出 `PackageNotFoundError: No package metadata was found for grpcio`
+- **grpcio-tools：未安装**。证据：`m.version('grpcio-tools')` 抛出 `PackageNotFoundError: No package metadata was found for grpcio-tools`
+
+### 3. /app 目录
+- **存在**：`test -d /app` → `/app exists`；`ls -la /app` 显示 `drwxr-xr-x 1 root root`
+- **可写**：`test -w /app` → `/app writable`（当前用户为 root）
+- **现有文件**：`find /app -mindepth 1` 仅返回一个子树：
+  - `/app/.cua_harness/orchestration/rounds/round_001/`（内含 orchestrator_input.txt、task_contract.txt、task_prompt.txt、task_state.txt、orchestrator_plan.txt —— 均为 harness 编排元数据，非交付物）
+- **重点关注文件均不存在**：`kv-store.proto`、`kv_store_pb2.py`、`kv_store_pb2_grpc.py`、`server.py` 在 /app 下均未找到
+
+### 4. 5328 端口占用状态
+- **未被占用（无监听进程）**。多重证据：
+  - `ss` / `netstat` / `lsof` 三个工具在本环境**均不可用**（`command -v` 无输出）
+  - `grep ':14E0' /proc/net/tcp /proc/net/tcp6`（14E0 = 5328 的十六进制）→ 无匹配，exit=1
+  - Python socket 探测：`socket.connect_ex(('127.0.0.1', 5328))` 返回 **111**（ECONNREFUSED，即无进程在该地址监听）
+  - 遍历 `/proc/*/cmdline` 扫描含 `5328`/`grpc`/`server.py` 的进程 → 无命中（仅匹配到扫描命令自身）
+
+### 复现命令
+```
+python3 --version; pip3 --version
+python3 -c "import importlib.metadata as m; [print(p, m.version(p)) for p in ('grpcio','grpcio-tools')]"
+ls -la /app; test -d /app; test -w /app; find /app -mindepth 1
+grep -E ':14E0' /proc/net/tcp /proc/net/tcp6
+python3 -c "import socket; s=socket.socket(); print(s.connect_ex(('127.0.0.1',5328))); s.close()"
+```
+
+### 当前状态与剩余问题
+- 环境为干净基线：Python 3.13.7 + pip 25.2 就绪，grpcio/grpcio-tools 均未安装，/app 可写且无交付物文件，5328 端口空闲。
+- 无产物路径（本轮为只读探查，未生成文件）。
+- 唯一需注意的缺口：`ss`/`netstat`/`lsof` 不可用，端口占用判断依赖 `/proc/net/tcp` 与 socket 探测交叉验证，两者一致表明 5328 无监听。后续 round 若需安装 grpcio/grpcio-tools 或生成 proto 代码，属新的写操作任务，不在本轮边界内。
+
+基线探查完成。全程只执行了读取与查询命令，未安装任何包、未创建或修改任何文件、未启动任何进程。以下是可核对的事实清单。
+
+## 事实清单（基线探查，2026-12-11）
+
+### 1. Python 解释器与 pip
+- `python3` 可用：`/usr/local/bin/python3`，版本 **Python 3.13.7**（`python3 --version`）
+- `python` 可用：`/usr/local/bin/python`
+- `pip3` / `pip` 可用：`/usr/local/bin/pip3`、`/usr/local/bin/pip`，版本 **pip 25.2**（`pip3 --version` → `pip 25.2 from /usr/local/lib/python3.13/site-packages/pip (python 3.13)`）
+
+### 2. grpcio / grpcio-tools 安装状态
+- **grpcio：未安装**。证据：`pip3 list | grep -i '^grpcio'` 无输出；`python3 -c "import importlib.metadata as m; m.version('grpcio')"` 抛出 `PackageNotFoundError: No package metadata was found for grpcio`
+- **grpcio-tools：未安装**。证据：`m.version('grpcio-tools')` 抛出 `PackageNotFoundError: No package metadata was found for grpcio-tools`
+
+### 3. /app 目录
+- **存在**：`test -d /app` → `/app exists`；`ls -la /app` 显示 `drwxr-xr-x 1 root root`
+- **可写**：`test -w /app` → `/app writable`（当前用户为 root）
+- **现有文件**：`find /app -mindepth 1` 仅返回一个子树：
+  - `/app/.cua_harness/orchestration/rounds/round_001/`（内含 orchestrator_input.txt、task_contract.txt、task_prompt.txt、task_state.txt、orchestrator_plan.txt —— 均为 harness 编排元数据，非交付物）
+- **重点关注文件均不存在**：`kv-store.proto`、`kv_store_pb2.py`、`kv_store_pb2_grpc.py`、`server.py` 在 /app 下均未找到
+
+### 4. 5328 端口占用状态
+- **未被占用（无监听进程）**。多重证据：
+  - `ss` / `netstat` / `lsof` 三个工具在本环境**均不可用**（`command -v` 无输出）
+  - `grep ':14E0' /proc/net/tcp /proc/net/tcp6`（14E0 = 5328 的十六进制）→ 无匹配，exit=1
+  - Python socket 探测：`socket.connect_ex(('127.0.0.1', 5328))` 返回 **111**（ECONNREFUSED，即无进程在该地址监听）
+  - 遍历 `/proc/*/cmdline` 扫描含 `5328`/`grpc`/`server.py` 的进程 → 无命中（仅匹配到扫描命令自身）
+
+### 复现命令
+```
+python3 --version; pip3 --version
+python3 -c "import importlib.metadata as m; [print(p, m.version(p)) for p in ('grpcio','grpcio-tools')]"
+ls -la /app; test -d /app; test -w /app; find /app -mindepth 1
+grep -E ':14E0' /proc/net/tcp /proc/net/tcp6
+python3 -c "import socket; s=socket.socket(); print(s.connect_ex(('127.0.0.1',5328))); s.close()"
+```
+
+### 当前状态与剩余问题
+- 环境为干净基线：Python 3.13.7 + pip 25.2 就绪，grpcio/grpcio-tools 均未安装，/app 可写且无交付物文件，5328 端口空闲。
+- 无产物路径（本轮为只读探查，未生成文件）。
+- 唯一需注意的缺口：`ss`/`netstat`/`lsof` 不可用，端口占用判断依赖 `/proc/net/tcp` 与 socket 探测交叉验证，两者一致表明 5328 无监听。后续 round 若需安装 grpcio/grpcio-tools 或生成 proto 代码，属新的写操作任务，不在本轮边界内。

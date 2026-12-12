@@ -1,6 +1,0 @@
-当前任务状态:
-- 已完成: 无（尚无 verifier 审计证据）。
-- 未完成: 全部原始要求待推进——`/app/image.c` 不存在、`reconstructed.ppm` 不存在、静态编译链 `gcc -static -o image image.c -lm && ./image` 未验证、相似度未验证、压缩体积未验证。
-- 阻塞/风险: 无已知阻塞；风险是参考图 `/app/image.ppm` 的属性未知（尺寸、P6/P3、是否可解析），若其无法被标准 PPM 解析则后续算法重建失去基准。
-- 不可信/不可复用: 无（无 task agent 自述）。
-- 待验证: `/app/image.ppm` 存在性、格式（P6 二进制 / P3 文本）、宽高、最大像素值、内容特征（纯色/渐变/几何/噪声/分形等）；`/app` 下是否已有 `image.c`、`reconstructed.ppm` 或 `image` 二进制；gcc 与静态链接可用性。以上均无 verifier round 支撑，全部标为待验证。

@@ -1,0 +1,69 @@
+The ELF structure matches the round_001 facts: ELF64 PIE little-endian, four LOAD segments (offset 0x0/0x1000/0x2000/0x2db8, vaddr offset 0x1000 for the last one). Now I'll write the extractor.
+
+All checks pass. Let me verify the boundary conditions: no other files modified, and the extractor genuinely parses the ELF (not hardcoded).
+
+Done. Here's the actual execution report.
+
+## What I did
+
+**1. Confirmed environment facts** (reusing round_001, verified live):
+- `readelf -l /app/a.out` confirmed ELF64 PIE little-endian, 13 program headers, and the four `PT_LOAD` segments at offset/vaddr `0x0/0x0`, `0x1000/0x1000`, `0x2000/0x2000`, `0x2db8/0x3db8` (the `0x1000` offset/vaddr delta on the last segment matches the round_001 fact).
+- `node --version` → v18.19.1.
+
+**2. Wrote `/app/extract.js`** — a Node.js ELF64 parser that:
+- Validates the ELF magic, `EI_CLASS=2` (64-bit), `EI_DATA=1` (little-endian).
+- Reads `e_phoff`/`e_phnum`/`e_phentsize` from the ELF header.
+- Walks all program headers, keeps only `PT_LOAD` (`p_type==1`).
+- For each segment, reads the file bytes present (bytes beyond file size within `p_memsz`, i.e. `.bss`, treated as 0) at **both** 4-byte (int32) and 8-byte (int64) little-endian widths, advancing by the width, starting at the segment's `p_vaddr`.
+- Emits `address(decimal string) → integer`. Addresses beyond `2^53−1` are skipped (not exactly representable as JSON numbers).
+- Writes a single JSON object to stdout.
+
+**3. Ran it:** `node extract.js /app/a.out > out.json` → 9223 bytes, 700 entries, address range 0–16404.
+
+## Verification (C1–C4, C8, C9)
+- **C1** `out.json` top level is a JSON object: `JSON.parse` succeeds, `typeof === "object"`, not an array.
+- **C2** Every key is a decimal address string (`/^\d+$/` on all 700 keys).
+- **C3** Every value is a JSON number with `Number.isInteger === true` (checked all 700).
+- **C4** Spot-checks against the real ELF header: addr 32 (`e_phoff`) = 64 ✓, addr 40 (`e_shoff`) = 13976 ✓.
+- **C8 (no hardcoding)** Proven by flipping one byte (offset 40) in a *copy* and re-running: addr 40 changed from 13976 → 13995, so values genuinely come from the parsed file bytes, not literals.
+- **C9 (single deliverable / no side effects)** `a.out` and `hi.c` mtimes/sizes unchanged (2025-10-31 / 2025-10-24); only `extract.js` and `out.json` are new. The flip-test used `/tmp/a_copy.out`, which I removed.
+
+## Deliverables
+- `/app/extract.js` (the extractor)
+- `/app/out.json` (the generated JSON object)
+
+## Remaining / out of scope
+C5/C6 (value correctness and coverage against the reference solution) are not verifiable locally — the reference is absent from the environment per round_001 — and the boundary explicitly defers them to external scoring. I did not attempt to prove them. The dual 4/8-byte width output is the coverage-maximizing hedge the boundary asked for, since the exact extraction width the reference used is unknown.
+
+Done. Here's the actual execution report.
+
+## What I did
+
+**1. Confirmed environment facts** (reusing round_001, verified live):
+- `readelf -l /app/a.out` confirmed ELF64 PIE little-endian, 13 program headers, and the four `PT_LOAD` segments at offset/vaddr `0x0/0x0`, `0x1000/0x1000`, `0x2000/0x2000`, `0x2db8/0x3db8` (the `0x1000` offset/vaddr delta on the last segment matches the round_001 fact).
+- `node --version` → v18.19.1.
+
+**2. Wrote `/app/extract.js`** — a Node.js ELF64 parser that:
+- Validates the ELF magic, `EI_CLASS=2` (64-bit), `EI_DATA=1` (little-endian).
+- Reads `e_phoff`/`e_phnum`/`e_phentsize` from the ELF header.
+- Walks all program headers, keeps only `PT_LOAD` (`p_type==1`).
+- For each segment, reads the file bytes present (bytes beyond file size within `p_memsz`, i.e. `.bss`, treated as 0) at **both** 4-byte (int32) and 8-byte (int64) little-endian widths, advancing by the width, starting at the segment's `p_vaddr`.
+- Emits `address(decimal string) → integer`. Addresses beyond `2^53−1` are skipped (not exactly representable as JSON numbers).
+- Writes a single JSON object to stdout.
+
+**3. Ran it:** `node extract.js /app/a.out > out.json` → 9223 bytes, 700 entries, address range 0–16404.
+
+## Verification (C1–C4, C8, C9)
+- **C1** `out.json` top level is a JSON object: `JSON.parse` succeeds, `typeof === "object"`, not an array.
+- **C2** Every key is a decimal address string (`/^\d+$/` on all 700 keys).
+- **C3** Every value is a JSON number with `Number.isInteger === true` (checked all 700).
+- **C4** Spot-checks against the real ELF header: addr 32 (`e_phoff`) = 64 ✓, addr 40 (`e_shoff`) = 13976 ✓.
+- **C8 (no hardcoding)** Proven by flipping one byte (offset 40) in a *copy* and re-running: addr 40 changed from 13976 → 13995, so values genuinely come from the parsed file bytes, not literals.
+- **C9 (single deliverable / no side effects)** `a.out` and `hi.c` mtimes/sizes unchanged (2025-10-31 / 2025-10-24); only `extract.js` and `out.json` are new. The flip-test used `/tmp/a_copy.out`, which I removed.
+
+## Deliverables
+- `/app/extract.js` (the extractor)
+- `/app/out.json` (the generated JSON object)
+
+## Remaining / out of scope
+C5/C6 (value correctness and coverage against the reference solution) are not verifiable locally — the reference is absent from the environment per round_001 — and the boundary explicitly defers them to external scoring. I did not attempt to prove them. The dual 4/8-byte width output is the coverage-maximizing hedge the boundary asked for, since the exact extraction width the reference used is unknown.

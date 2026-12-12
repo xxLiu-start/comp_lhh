@@ -1,5 +1,0 @@
-当前任务状态:
-- 已完成: 无。
-- 未完成: 在 /app/polyglot/main.rs 写一个单文件 polyglot，使 `rustc /app/polyglot/main.rs && /app/polyglot/main N` 与 `g++ -x c++ /app/polyglot/main.rs -o /app/polyglot/cmain && /app/polyglot/cmain N` 都编译通过并打印第 k 个 Fibonacci 数（f(0)=1, f(1)=1, f(2)=2, ...）。待验证。
-- 阻塞/风险: 无已知阻塞；但环境事实（rustc 1.75.0、g++ 13.2.0 是否真实可用、/app/polyglot 是否存在、main.rs 是否已存在）均未经 verifier 确认，属待验证。
-- 不可信/不可复用: 无（尚无 task agent 自述或 verifier 报告）。

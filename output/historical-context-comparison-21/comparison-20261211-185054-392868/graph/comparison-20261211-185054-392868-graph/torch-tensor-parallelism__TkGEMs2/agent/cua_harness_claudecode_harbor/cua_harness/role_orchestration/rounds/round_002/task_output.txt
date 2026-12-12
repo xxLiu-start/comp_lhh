@@ -1,0 +1,101 @@
+---
+
+## 环境基线事实清单
+
+### (1) /app/parallel_linear.py 是否存在
+
+**结论：不存在。**
+
+- 命令 `test -f /app/parallel_linear.py` 返回 `NOT_EXISTS`。
+- `find /app -name "*.py"` 无任何输出 — /app 下不存在任何 Python 文件。
+- `/app` 目录仅包含 `.cua_harness/` 子目录（编排器元数据），无任何源代码、测试或配置文件。
+- 因此无法讨论 ColumnParallelLinear / RowParallelLinear 的定义、签名、分片实现或 import 能力。
+
+### (2) /app 下是否存在权威测试文件
+
+**结论：不存在。**
+
+- /app 下无任何 `.py` 文件（已确认）。
+- 全盘搜索 `grep -rl "ColumnParallelLinear\|RowParallelLinear\|parallel_linear" /app/` 仅命中 `.cua_harness` 下的编排器文本（task_prompt、verifier_report 等），无实际测试代码。
+- 全盘搜索 `grep -rl "ColumnParallelLinear\|RowParallelLinear" / --include="*.py"`（排除 .cache）无命中。
+- 无 world_size 取值、进程组初始化方式等可参考的测试文件。
+
+### (3) torch 可用性与 torch.distributed 探测
+
+**结论：torch 不可用，无法探测 torch.distributed。**
+
+- `python3 -c "import torch"` → `ModuleNotFoundError: No module named 'torch'`
+- `python3 -c "import importlib.util; print(importlib.util.find_spec('torch'))"` → `None`
+- 系统 Python 为 **3.12.3**（`/usr/bin/python3`），`sys.path` 中无 torch。
+- **无 pip**：`python3 -m pip` 报 `No module named pip`；`pip3` 命令不存在。
+- **无 ensurepip**：`python3 -m ensurepip` 报 `No module named ensurepip`。
+- **无 conda/mamba/uv**：`which conda mamba micromamba uv` 无输出。
+- **无 apt torch 包**：`apt-cache search torch` 无输出。
+- **无 GPU**：`nvidia-smi` 不存在，`/dev/nvidia*` 无设备。
+- 文件系统中存在 torch 安装（`torch 2.7.0+cu126`），但全部位于 `/data0/liuxule/project/LHH/LongHorizon-Harness/.cache/` 下的 verifier-runtime 缓存中，且为 **python3.13** 或 **python3.11** 的 site-packages，与当前 python3.12 不兼容（C 扩展 ABI 不匹配，实测 import 失败）。
+- 因此 **torch.distributed 无法以任何方式初始化进程组**（world_size 1/2/4 均不可探测）。
+
+### 边界确认
+
+- 本轮未对 `/app/parallel_linear.py` 做任何写入（该文件不存在，也未创建）。
+- 未创建或修改 /app 下任何文件。
+- 未安装任何软件包。
+- 所有结论均基于真实命令输出。
+
+### 对 round_1 修订的支撑
+
+round_1 审计为 `needs_revision`（evidence_level=surrogate），本轮事实确认：
+1. 目标文件 `/app/parallel_linear.py` 确实不存在（非 surrogate 推断，而是 `test -f` 直接验证）。
+2. 无现有测试文件可参考。
+3. 环境缺少 torch，且无包管理器可安装 — 这是实现前的**硬性阻塞**，修订后的契约需明确 torch 的安装/提供方式（或由编排器在环境中预装），否则后续实现与验证轮次无法执行。
+
+---
+
+## 环境基线事实清单
+
+### (1) /app/parallel_linear.py 是否存在
+
+**结论：不存在。**
+
+- 命令 `test -f /app/parallel_linear.py` 返回 `NOT_EXISTS`。
+- `find /app -name "*.py"` 无任何输出 — /app 下不存在任何 Python 文件。
+- `/app` 目录仅包含 `.cua_harness/` 子目录（编排器元数据），无任何源代码、测试或配置文件。
+- 因此无法讨论 ColumnParallelLinear / RowParallelLinear 的定义、签名、分片实现或 import 能力。
+
+### (2) /app 下是否存在权威测试文件
+
+**结论：不存在。**
+
+- /app 下无任何 `.py` 文件（已确认）。
+- 全盘搜索 `grep -rl "ColumnParallelLinear\|RowParallelLinear\|parallel_linear" /app/` 仅命中 `.cua_harness` 下的编排器文本（task_prompt、verifier_report 等），无实际测试代码。
+- 全盘搜索 `grep -rl "ColumnParallelLinear\|RowParallelLinear" / --include="*.py"`（排除 .cache）无命中。
+- 无 world_size 取值、进程组初始化方式等可参考的测试文件。
+
+### (3) torch 可用性与 torch.distributed 探测
+
+**结论：torch 不可用，无法探测 torch.distributed。**
+
+- `python3 -c "import torch"` → `ModuleNotFoundError: No module named 'torch'`
+- `python3 -c "import importlib.util; print(importlib.util.find_spec('torch'))"` → `None`
+- 系统 Python 为 **3.12.3**（`/usr/bin/python3`），`sys.path` 中无 torch。
+- **无 pip**：`python3 -m pip` 报 `No module named pip`；`pip3` 命令不存在。
+- **无 ensurepip**：`python3 -m ensurepip` 报 `No module named ensurepip`。
+- **无 conda/mamba/uv**：`which conda mamba micromamba uv` 无输出。
+- **无 apt torch 包**：`apt-cache search torch` 无输出。
+- **无 GPU**：`nvidia-smi` 不存在，`/dev/nvidia*` 无设备。
+- 文件系统中存在 torch 安装（`torch 2.7.0+cu126`），但全部位于 `/data0/liuxule/project/LHH/LongHorizon-Harness/.cache/` 下的 verifier-runtime 缓存中，且为 **python3.13** 或 **python3.11** 的 site-packages，与当前 python3.12 不兼容（C 扩展 ABI 不匹配，实测 import 失败）。
+- 因此 **torch.distributed 无法以任何方式初始化进程组**（world_size 1/2/4 均不可探测）。
+
+### 边界确认
+
+- 本轮未对 `/app/parallel_linear.py` 做任何写入（该文件不存在，也未创建）。
+- 未创建或修改 /app 下任何文件。
+- 未安装任何软件包。
+- 所有结论均基于真实命令输出。
+
+### 对 round_1 修订的支撑
+
+round_1 审计为 `needs_revision`（evidence_level=surrogate），本轮事实确认：
+1. 目标文件 `/app/parallel_linear.py` 确实不存在（非 surrogate 推断，而是 `test -f` 直接验证）。
+2. 无现有测试文件可参考。
+3. 环境缺少 torch，且无包管理器可安装 — 这是实现前的**硬性阻塞**，修订后的契约需明确 torch 的安装/提供方式（或由编排器在环境中预装），否则后续实现与验证轮次无法执行。

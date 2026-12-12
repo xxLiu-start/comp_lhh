@@ -1,0 +1,49 @@
+子任务已完成。
+
+**实际执行过程：**
+
+1. 检查环境：`/app` 干净可写（仅含 `.cua_harness` 目录），系统级 `protoc` 不在 PATH，但 `python3 -m grpc_tools.protoc` 可用（libprotoc 31.0），与 round_001 已验证状态一致。
+2. 写入 `/app/kv-store.proto`，内容：
+   - `syntax = "proto3";`
+   - `package kvstore;`
+   - `service KVStore`，含两个 RPC：
+     - `rpc GetVal (GetValRequest) returns (GetValResponse);`
+     - `rpc SetVal (SetValRequest) returns (SetValResponse);`
+   - 消息定义（字段名与类型逐项对齐 C3）：
+     - `GetValRequest { string key = 1; }`
+     - `GetValResponse { int32 val = 1; }`
+     - `SetValRequest { string key = 1; int32 value = 2; }`
+     - `SetValResponse { int32 val = 1; }`
+   - 说明：任务要求 "int 字段"，proto3 没有裸 `int` 类型，标准对应为 `int32`（32 位有符号整型），这是 grpcio-tools 可解析且语义等价于 "int" 的规范写法。
+3. 验证可解析性：在 `/tmp` 下执行 `python3 -m grpc_tools.protoc --proto_path=/app --python_out=/tmp /app/kv-store.proto`，exit=0，成功生成 `kv_store_pb2.py`（protoc 将文件名中的 `-` 规范化为 `_`，属预期行为）。随后立即删除 `/tmp/kv_store_pb2.py`，未在任何位置保留 pb2 产物，符合"不生成 pb2 文件"的硬边界。
+
+**产物路径：** `/app/kv-store.proto`（367 字节）。
+
+**当前状态：** `/app` 目录下仅有 `kv-store.proto` 与原有的 `.cua_harness`，无 server.py、无 pb2 文件、无进程启动。
+
+**剩余问题：** 无。C2/C3 范围内全部达成；C4（生成 pb2）按边界留给后续轮次。
+
+子任务已完成。
+
+**实际执行过程：**
+
+1. 检查环境：`/app` 干净可写（仅含 `.cua_harness` 目录），系统级 `protoc` 不在 PATH，但 `python3 -m grpc_tools.protoc` 可用（libprotoc 31.0），与 round_001 已验证状态一致。
+2. 写入 `/app/kv-store.proto`，内容：
+   - `syntax = "proto3";`
+   - `package kvstore;`
+   - `service KVStore`，含两个 RPC：
+     - `rpc GetVal (GetValRequest) returns (GetValResponse);`
+     - `rpc SetVal (SetValRequest) returns (SetValResponse);`
+   - 消息定义（字段名与类型逐项对齐 C3）：
+     - `GetValRequest { string key = 1; }`
+     - `GetValResponse { int32 val = 1; }`
+     - `SetValRequest { string key = 1; int32 value = 2; }`
+     - `SetValResponse { int32 val = 1; }`
+   - 说明：任务要求 "int 字段"，proto3 没有裸 `int` 类型，标准对应为 `int32`（32 位有符号整型），这是 grpcio-tools 可解析且语义等价于 "int" 的规范写法。
+3. 验证可解析性：在 `/tmp` 下执行 `python3 -m grpc_tools.protoc --proto_path=/app --python_out=/tmp /app/kv-store.proto`，exit=0，成功生成 `kv_store_pb2.py`（protoc 将文件名中的 `-` 规范化为 `_`，属预期行为）。随后立即删除 `/tmp/kv_store_pb2.py`，未在任何位置保留 pb2 产物，符合"不生成 pb2 文件"的硬边界。
+
+**产物路径：** `/app/kv-store.proto`（367 字节）。
+
+**当前状态：** `/app` 目录下仅有 `kv-store.proto` 与原有的 `.cua_harness`，无 server.py、无 pb2 文件、无进程启动。
+
+**剩余问题：** 无。C2/C3 范围内全部达成；C4（生成 pb2）按边界留给后续轮次。

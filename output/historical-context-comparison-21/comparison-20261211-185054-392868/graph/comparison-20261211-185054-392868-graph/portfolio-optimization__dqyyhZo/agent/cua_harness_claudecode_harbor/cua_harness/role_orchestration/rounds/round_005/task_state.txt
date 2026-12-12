@@ -1,0 +1,22 @@
+当前任务状态:
+
+已完成:
+- 两骨架文件 TODO 全部填充、无残留 TODO/桩返回/NotImplementedError，C 为真实两段式计算、wrapper 为真实 `np.asarray`+扩展调用（round_003 复核，round_002 首证）。
+- `python3 setup.py build_ext --inplace` 构建成功，in-place 扩展 `.so` 存在且可导入（round_002；round_003 独立复测 import 成功）。
+- C2 数值正确性（benchmark 正式口径）：n=5000 risk_diff=1.39e-17 / return_diff=5.55e-17、n=8000 risk_diff=1.73e-17 / return_diff=3.33e-16，两档均 < 1e-10，n=8000 正确性段打印 "Correctness test PASSED"（round_003 verifier 独立复现）。
+- C3 性能加速 n=5000 档：C 风险函数相对 baseline 加速比 1.5×/1.8×/1.9×（三次独立运行均 ≥1.2）（round_003 verifier 复现）。
+- C6/C8 权威输入不可篡改 + 范围边界：baseline/setup/benchmark 三非骨架文件字节数与 mtime 与 round_001 一致、改动严格限于两骨架（round_003 verifier 独立复现）。
+- 五文件字面 SHA256 基线已固化（baseline `ff86bf94…`、setup `4712ead6…`、benchmark `64b6e7a4…`、.c `fc1590f0…`、.py `046e1a2f…`）（round_003 verifier 独立计算）。
+- OOM 根因定位：cgroup `memory.max=4294967296`（4 GB）、`memory.peak=4294971392`，宿主机 `free` 931 GB 可用；触发为 n=8000 `generate_test_data` 的 8000×8000 嵌套 Python list 加 baseline 循环分配，属环境资源约束而非代码缺陷（round_003 verifier 诊断）。
+
+未完成:
+- C3 性能加速 n=8000 档：n=8000 完整 benchmark 在性能计时段被 OOM SIGKILL（exit 137），未产出加速比数值，"两档均 ≥1.2" 无法判定（round_003，blocking-unknown）。
+- C4 规模上限完整闭环：n=8000 正确性计算正确，但完整 benchmark 流程在 n=8000 性能段被 OOM 杀死、未跑完、未打印 BENCHMARK SUMMARY（round_003，部分满足）。
+- C9 环境资源可达成性：4 GB 上限为 OOM 根因已被 round_003 确认，但"提升至 ≥8–16 GB 后 n=8000 完整 benchmark 可跑完并产出加速比"尚未实测（待验证）。
+
+阻塞/风险:
+- 最新权威审计门控 round_4 判定 `contract_audit_status: unknown`、`evidence_level: surrogate`，并给出契约修订指令：将 C3/C4 n=8000 标记为环境内存依赖、固化 SHA256 基线、澄清 `memory.max` 提升路径（round_004）。据此本轮不得输出完成，须先修订契约并派 CLI 子任务补证 n=8000 环境证据。
+- 评分风险：原生评测器在本环境运行 `benchmark.py` 会在 n=8000 失败（round_004 verifier 指出）。
+
+不可信/不可复用:
+- 无（round_003/round_004 均为 verifier 真实只读 CLI 复现，完整性 clean；无 task agent 自述需甄别）。

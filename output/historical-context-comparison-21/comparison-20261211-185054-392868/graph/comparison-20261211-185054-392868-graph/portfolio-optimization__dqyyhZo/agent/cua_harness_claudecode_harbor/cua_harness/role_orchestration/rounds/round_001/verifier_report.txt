@@ -1,0 +1,36 @@
+状态: incomplete
+完整性: clean
+契约审计: unknown
+
+## 验收约束反查:
+
+**原题约束清单**（从原始任务独立拆出）:
+- 最终状态载体/消费者: 填充后的 `portfolio_optimized.c` + `portfolio_optimized.py`、in-place 构建产物（.so）、`python3 benchmark.py` 的运行输出（正确性 diff + 加速比）。
+- 权威输入: `portfolio_baseline.py`（数学与输出的精确参照，不可篡改）；`setup.py`/`benchmark.py` 为判定入口（不得放宽口径）。
+- 候选选择: 本轮为只读环境勘察，不实现、不构建、不跑 benchmark。
+- 字段值/精度: 风险 `sqrt(x^T S x)`、收益 `x^T r`；与 baseline 偏差 < 1e-10。
+- 文件/路径: `/app` 下 5 个文件。
+- 保存/持久化边界: 工作目录内骨架 + 构建产物，非 git 仓库。
+- 规模/性能: ≥5000 资产上 ≥1.2× 加速；可处理至 8000 资产。
+- 禁止捷径: 不得改 baseline、不得硬编码/伪造 C 结果、不得改 benchmark 容差/阈值/规模、不得在 C 中回退 Python 循环。
+- 非目标保持: 只改骨架 TODO 所需部分。
+
+**契约覆盖检查**: 契约 C1–C8 覆盖完整，无漏项、无弱化、无矛盾。C6（baseline 不可篡改）与 C7（禁止捷径/不得改 benchmark 口径）对最终评分关键且表述正确。契约对本轮勘察的边界（只读、不构建、不跑 benchmark）也正确。
+
+**逐项反查**（本轮为勘察轮，C2/C3/C4 的实现证据尚不存在，只能标 unknown；C5 的构建命令未执行，仅工具链已确认；C6/C7/C8 的"未篡改"可经只读检查确认当前状态）:
+
+- C1 交付物完整性: 原题依据="Complete the provided skeleton files... TODO markers"。独立证据: 我实读 `portfolio_optimized.c` 第4/24/26/36/38行有 TODO，`portfolio_optimized.py` 第16/18/30/32行有 TODO（NotImplementedError 桩）。结论: **unknown**（blocking；骨架未填充，属预期，待实现轮）。
+- C2 数值正确性: 原题依据="within a 1e-10 tolerance"。独立证据: benchmark.py 第45-47行 `tolerance=1e-10`、`risk_diff < tolerance`，且风险+收益两者须过（第54行 `return risk_correct and return_correct`）。但 C 实现尚不存在，无 diff 证据。结论: **unknown**（blocking）。
+- C3 性能加速: 原题依据="1.2 times faster ... 5000 or more assets"。独立证据: benchmark.py 第62行 `test_sizes=[5000,8000]`、第88-93行 `speedup=python_time/c_time`、`required_speedup=1.2`、`speedup>=1.2`。计时口径: `time_function` 取 3 次 `perf_counter` 的 **min**（第15-23行）；python_time 只计 `portfolio_risk_python`（第75行），c_time 计 wrapper 的 `portfolio_risk_c`（第87行）。无实测加速比。结论: **unknown**（blocking）。
+- C4 规模上限: 原题依据="handle up to 8000 assets"。独立证据: benchmark 覆盖 n=8000（第62行）。无 n=80
+
+...[verifier report truncated 4974 chars; kept head and tail]...
+
+计时取 3 次 min；**加速比仅对风险函数**（`portfolio_risk_python` vs wrapper 的 `portfolio_risk_c`），阈值 1.2；`test_sizes=[5000,8000]` 同时覆盖 ≥5000 与 8000 上限。
+6. 工具链可用: python3 3.13.7、gcc 12.2.0、numpy 2.3.2、setuptools 78.1.1；clang 缺（不影响，gcc 可用）。
+
+**缺口**（均为最终交付的 blocking 项，尚非勘察缺口）: C1（骨架未填充）、C2（无 diff 证据）、C3（无加速比实测）、C4（无 n=8000 运行结果）、C5（构建命令未执行，当前无 .so）。这些**预期由下一轮实现子任务补齐**。
+
+**不可信/已删除产物**: 无。
+
+**契约状态**: 契约 C1–C8 覆盖完整、无弱化、无矛盾，但 5 项 blocking 约束（C1–C5）当前为 unknown，故契约结论 **unknown**，本轮**不得判 complete**。建议编排器: (a) 接受本轮勘察事实，路由下一轮为"填充 C 骨架 + wrapper 并构建"的实现子任务；(b) 将 `-ffast-math` 浮点边界风险与"wrapper list→ndarray 转换"作为实现要点提示给 task agent（不改变判定口径）；(c) 实现轮后由 verifier 以 `python3 benchmark.py` 实测 diff 与加速比、并比对 5 文件哈希确认 baseline/benchmark/setup 未被篡改，方可将 C1–C5 转 verified、契约转 aligned。

@@ -1,0 +1,5 @@
+当前任务状态:
+- 已完成: 无（尚无 verifier 审计证据）。
+- 未完成: 全部原始任务要求均待推进——RStan 2.32.7 安装、/app/data.csv 读取、hierarchical_model.stan 编写、/app/analysis.R 编写、rstan::sampling 后验采样、alpha/beta 后验均值计算、四个结果文件落盘。
+- 阻塞/风险: 环境是否具备 R/RStan 依赖、/app/data.csv 是否存在且含 y/n 列，均为待验证；若环境无法安装 RStan 2.32.7 或数据缺失，则构成阻塞风险。
+- 不可信/不可复用: 无（无 task agent 自述可采信，也无 verifier 证据）。

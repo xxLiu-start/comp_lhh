@@ -1,5 +1,0 @@
-当前任务状态:
-- 已完成: 无（尚无任何 verifier 审计证据）。
-- 未完成: 全部原始要求均待建立与验证——`/app` 下可运行的 `cli_tool` 二进制、`weights.json`、`prediction.txt`（仅含预测数字 0-9）、`./cli_tool weights.json image.png` 调用方式、输出仅为预测数字。
-- 阻塞/风险: 环境事实未知——`/app` 当前内容、是否已有 `weights.json`/`image.png`/模型代码、可用语言工具链（编译器/解释器/依赖）、MNIST 模型结构与权重来源均未确认；在拿到环境证据前不能确定权威输入与状态载体。
-- 不可信/不可复用: 无（无历史 task agent 自述可采信，均待验证）。

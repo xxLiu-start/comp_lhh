@@ -1,0 +1,5 @@
+当前任务状态:
+- 已完成: 无（尚无任何 verifier 审计证据）。
+- 未完成: 在 /app 下实现并产出 `cli_tool` 可执行二进制、`weights.json`、`prediction.txt`；三者均待验证。
+- 阻塞/风险: 无已知阻塞；但 /app 当前目录内容、可用工具链（Python/PyTorch/NumPy、编译器）、是否已有 MNIST 权重或样例 image.png 均未知，属待验证。
+- 不可信/不可复用: 无（暂无 task agent 自述，也无 verifier 报告）。

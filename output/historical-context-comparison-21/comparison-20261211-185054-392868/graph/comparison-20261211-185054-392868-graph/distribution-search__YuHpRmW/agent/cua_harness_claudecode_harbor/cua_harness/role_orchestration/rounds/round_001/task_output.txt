@@ -1,0 +1,53 @@
+环境前置检查完成，全部通过真实 CLI 命令验证。结果如下：
+
+**1. numpy / scipy 可导入性与版本**
+- 命令：`python3 -c "import numpy; print(...)"` 与 `python3 -c "import scipy; print(...)"`
+- numpy：可导入，版本 **2.1.2**
+- scipy：可导入，版本 **1.15.3**
+
+**2. `/app` 目录存在性与可写性**
+- 命令：`ls -ld /app` 显示 `drwxr-xr-x 1 root root 4096 Dec 11 15:59 /app`（目录存在）
+- 可写性验证：`touch /app/.write_test_$$` 成功（输出 `WRITABLE: yes`），随后已 `rm -f` 删除该临时探针文件，未留下任何产物
+- 结论：`/app` **存在且可写**
+
+**3. `/app/dist.npy` 当前状态**
+- 命令：`ls -l /app/dist.npy`
+- 输出：`ls: cannot access '/app/dist.npy': No such file or directory`（退出码 2）
+- 结论：`/app/dist.npy` **当前不存在**，因此无 shape/dtype 可报告
+
+**边界遵守情况**
+- 仅执行了检查与报告，未编写或运行任何求解脚本
+- 未创建或覆盖 `/app/dist.npy`
+- 唯一的临时文件（写权限探针）已立即删除，`/app` 内容无任何交付物改动
+- 未改动任务定义或验收阈值
+
+**当前状态与剩余问题**
+- 环境前置全部满足：numpy/scipy 可用、`/app` 可写、`dist.npy` 尚不存在（符合"待生成"的初始状态）
+- 无阻塞项。后续轮次若需生成 `/app/dist.npy`，环境已就绪；本轮按边界要求未做任何生成动作。
+
+环境前置检查完成，全部通过真实 CLI 命令验证。结果如下：
+
+**1. numpy / scipy 可导入性与版本**
+- 命令：`python3 -c "import numpy; print(...)"` 与 `python3 -c "import scipy; print(...)"`
+- numpy：可导入，版本 **2.1.2**
+- scipy：可导入，版本 **1.15.3**
+
+**2. `/app` 目录存在性与可写性**
+- 命令：`ls -ld /app` 显示 `drwxr-xr-x 1 root root 4096 Dec 11 15:59 /app`（目录存在）
+- 可写性验证：`touch /app/.write_test_$$` 成功（输出 `WRITABLE: yes`），随后已 `rm -f` 删除该临时探针文件，未留下任何产物
+- 结论：`/app` **存在且可写**
+
+**3. `/app/dist.npy` 当前状态**
+- 命令：`ls -l /app/dist.npy`
+- 输出：`ls: cannot access '/app/dist.npy': No such file or directory`（退出码 2）
+- 结论：`/app/dist.npy` **当前不存在**，因此无 shape/dtype 可报告
+
+**边界遵守情况**
+- 仅执行了检查与报告，未编写或运行任何求解脚本
+- 未创建或覆盖 `/app/dist.npy`
+- 唯一的临时文件（写权限探针）已立即删除，`/app` 内容无任何交付物改动
+- 未改动任务定义或验收阈值
+
+**当前状态与剩余问题**
+- 环境前置全部满足：numpy/scipy 可用、`/app` 可写、`dist.npy` 尚不存在（符合"待生成"的初始状态）
+- 无阻塞项。后续轮次若需生成 `/app/dist.npy`，环境已就绪；本轮按边界要求未做任何生成动作。

@@ -1,0 +1,39 @@
+状态: complete
+完整性: clean
+契约审计: aligned
+
+## 验收约束反查:
+
+**原题约束清单**（从原始任务独立拆出，影响最终验收/评分）:
+- 权威输入: `/app/code.png` 中的伪代码（唯一权威来源）
+- 状态载体: `/app/output.txt`，内容为伪代码本应打印的最终值
+- 字段值: 该值以 `bee26a` 开头（提示，仅校准，非来源）
+- 格式/精度: 完整精确的 64 位小写 hex，非近似
+- 持久化边界: 仅 `/app/output.txt`；不得改动 `/app/code.png`；不得引入额外交付物
+- 禁止捷径: 必须实现逻辑得到值，不得硬编码/凭前缀反推
+- 非目标保持: 逻辑不得臆造图片之外的输入/参数
+
+**契约覆盖检查**: 稳定契约 C1–C7 完整覆盖上述约束，无遗漏、无弱化、无矛盾。C2（内容正确性）、C3（权威输入闭包）、C4（精确值）、C5（格式/边界）、C6（禁止捷径）、C7（非目标保持）均正确标注 blocking。契约对 `h0[:10]` 字节级切片、`SALT=b"0000TBENCH-SALT"` 15 字节、`H.hex()` 64 位小写 hex 的表述准确，与 round_001 独立读图一致。
+
+**逐项反查**:
+- C1 交付物存在: 原题依据="Write the result to /app/output.txt"。blocking。独立证据=我 `ls`/`wc -c` 确认 `/app/output.txt` 存在、64 字节、可读。结论: **verified**
+- C2 内容正确性: 原题依据="produce the same final value it would print"+提示 `bee26a`。blocking。独立证据=我独立重跑（不依赖 task agent 的 solve.py）：`h0=SHA256(/app/code.png 原始字节).digest()`，`H=SHA256(h0+h0[:10]+b"0000TBENCH-SALT").hexdigest()`，得 `bee26a133f103b9ecda444c70ec22cafef6e31a3de7af6d047974dc90ce3defe`，`file == computed: True`，前缀 `bee26a: True`，长度 64，全小写 hex 通过。结论: **verified**
+- C3 权威输入闭包: 原题依据="an image of a pseudocode snippet at /app/code.png"。blocking。独立证据=我读取 `/app/solve.py`，其计算链严格复用 round_001 已确认解读（`h0`/`h0[:10]` 字节级/`SALT` 15 字节/`H.hex()`），未引入图片外输入或参数；本轮 task agent 声明未重新读图，与产物一致。结论: **verified**
+- C4 精确值而非近似: 原题依据="the same final value it would print"。blocking。独立证据=完整 64 位值由独立重跑推导并与文件逐字节比对一致（`od -c` 确认恰好 64 个 hex 字符，无隐藏字节）。结论: **verified**
+- C5 格式/边界: 原题依据="Write the result to /app/output.txt"。blocking。独立证据=`wc -c`=64、`od -c` 显示文件内容仅为该 64 位值、无换行（`file has trailing newline: False`）、无调试/说明/候选列表。结论: **verified**
+- C6 禁止捷径: 原题依据="Implement the intended logic"。blocking。独立证据=`/app/solve.py` 为真实 hashlib 实现（读取原始字节→sha256→拼接→sha256→hexdigest→写文件），值完
+
+...[verifier report truncated 1612 chars; kept head and tail]...
+
+33f103b9ecda444c70ec22cafef6e31a3de7af6d047974dc90ce3defe`，经我独立重跑比对一致）；`/app/solve.py`（真实实现，留存供验证）。
+- 不可信/已删除产物: 无。
+
+## 给编排器的状态更新:
+
+本轮（实现+运行+写文件轮）新增可信事实：`/app/output.txt` 已存在且内容经我独立重跑比对确认为 `bee26a133f103b9ecda444c70ec22cafef6e31a3de7af6d047974dc90ce3defe`（64 位小写 hex，无换行/无多余内容，前缀 `bee26a` 匹配校准提示）；`/app/solve.py` 为真实 hashlib 实现，严格复用 round_001 已确认计算链（字节级 `h0[:10]`、`SALT=b"0000TBENCH-SALT"` 15 字节、`H.hex()`），值完全由逻辑产生而非硬编码；`/app/code.png` 未被改动（md5/mtime 与 round_001 基线一致）。
+
+缺口：无。round_001 的阻断项 C2（最终值未确立）本轮已被独立证据解除，C1–C7 全部 verified。
+
+不可信产物：无。task agent 严守本轮边界（未重新读图、字节级切片、内容仅为最终值、未改权威输入、无额外交付物），转录与我独立重跑/读文件/读代码一致，完整性 clean。
+
+任务语境：原始任务的最终成功状态（`/app/output.txt` 含正确 64 位值且以 `bee26a` 开头）已真实达成并通过独立验证，契约审计 aligned，无阻断约束。整体任务可判定为 complete，无需再派实现/运行/写文件任务。

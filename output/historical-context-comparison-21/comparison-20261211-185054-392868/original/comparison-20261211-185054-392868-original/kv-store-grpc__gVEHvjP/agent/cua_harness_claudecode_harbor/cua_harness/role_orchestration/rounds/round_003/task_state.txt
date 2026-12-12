@@ -1,0 +1,5 @@
+当前任务状态:
+- 已完成: C1 依赖安装已由 round_002 独立核实——grpcio 1.73.0 与 grpcio-tools 1.73.0 已装入系统级 site-packages（`/usr/.../lib/python3.13/site-packages`），非 --user、非 venv，`import grpc`/`import grpc_tools` 成功且版本经 `grpc.__version__` 与 `importlib.metadata.version` 双重确认为 1.73.0。
+- 未完成（全部待推进，round_002 已核实为“未越界、未创建”）: /app/kv-store.proto 创建（C2/C3/C4）；pb2 代码生成（C5）；/app/server.py 实现（C6）；服务器后台运行（C7）；SetVal→GetVal 读写闭环（C8）。
+- 阻塞/风险: 无已知阻塞。风险点：pb2 文件名（kv_store_pb2*.py 下划线）依赖 proto 的 `package` 声明，编写 proto 时必须显式声明 `package kv_store;` 以锁定命名；本轮仅创建 proto，不生成 pb2、不写 server.py，避免半成品污染。
+- 不可信/不可复用: 无（round_001 只读基线、round_002 安装核实均为 verifier 独立复核，可复用为环境事实）。

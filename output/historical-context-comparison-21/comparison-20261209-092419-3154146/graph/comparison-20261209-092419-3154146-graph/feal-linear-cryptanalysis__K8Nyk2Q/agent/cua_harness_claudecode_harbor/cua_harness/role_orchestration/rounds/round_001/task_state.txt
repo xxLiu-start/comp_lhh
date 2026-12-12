@@ -1,6 +1,0 @@
-当前任务状态:
-- 已完成: 无（尚无 verifier 审计证据）。
-- 未完成: 全部原始要求均待推进——理解 /app/feal.c 与 /app/decrypt.c 的算法与密钥派生、读取 /app/pairs.txt 的 32 对明文-密文、实现已知明文线性攻击恢复 4 个轮密钥（及 20 位种子）、用恢复的密钥解密 /app/ciphertexts.txt 全部密文、把结果保存到 /app/plaintexts.txt。
-- 阻塞/风险: 无已知阻塞；风险是 /app/ciphertexts.txt 是否存在及其格式未知，若缺失或格式不明会影响最终交付，需先探明。
-- 不可信/不可复用: 无（无历史产物）。
-- 待验证: /app/feal.c、/app/decrypt.c、/app/pairs.txt、/app/ciphertexts.txt 是否存在；各文件的实际格式（字段数、分隔符、编码/长度）；密钥派生与轮函数细节。

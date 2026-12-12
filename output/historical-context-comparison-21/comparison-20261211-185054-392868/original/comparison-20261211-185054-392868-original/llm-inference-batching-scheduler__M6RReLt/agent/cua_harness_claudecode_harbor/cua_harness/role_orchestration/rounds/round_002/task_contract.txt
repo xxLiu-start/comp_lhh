@@ -1,0 +1,31 @@
+任务契约:
+- 目标解释校准: 为静态图 LLM 推理系统实现 shape-aware 批处理调度器，把两个请求桶的每条请求恰好打包进一个 batch，给出张量形状 (seq_align, heads_align=32, hidden_align=4096)，使两桶各自的 cost、pad_ratio、p95 延迟、sequential timecost 全部低于给定阈值，且两桶合计唯一形状数 ≤8。交付物是两个 plan 文件；input_data 保持不变。
+- 已验证环境事实（均引 round_001）:
+  - 输入 b1 800 行（r-000000…r-000799）、b2 800 行（alt-000000…alt-000799），字段/类型/rid 唯一性已验证；b1 prompt max 2038、b2 max 677。
+  - 输入指纹：b1 MD5=3199f0d2…/48964B，b2 MD5=99687af6…/50219B（SHA256 见 round_001）——C9 基线。
+  - cost_model.py 是纯库无 CLI 入口，评估口径 `CostModel(64).plan_metrics(requests, plan)`，返回 7 个指标 key，**不含唯一形状数**；C5 必须由 verifier 独立从 plan 的 shape 字段统计。
+  - cost_model 公式：prefill 依赖 S²、decode 依赖 G_max 与 S、per-batch overhead=1e7、per-shape compile 项、sequential=各 batch 最大延迟累加。
+  - baseline_packer.py 可运行但会写 output_data；output_data 目录当前不存在（可创建，属允许范围）。
+- 待验证假设:
+  - baseline 实际运行能否复现题中 baseline 指标（用于校准评估口径）——待验证。
+  - b2 阈值（cost<4.8e10、pad_ratio<0.15、p95<2.1e5）能否被某 packing 策略满足——待验证，需生成 plan 实测。
+  - cost_model 各指标 key 的确切名称与阈值映射（cost/pad_ratio/p95/sequential）——待生成 plan 后由评估输出确认。
+- 最终成功状态: plan_b1.jsonl 与 plan_b2.jsonl 均存在于精确路径、格式正确、满足 C2–C8 全部约束与阈值；两桶合计唯一形状 ≤8；输入指纹与 round_001 基线一致（C9）。
+- 验收约束:
+  - C1 [blocking] 交付物存在与路径: 原题依据=“produce a plan in /app/task_file/output_data/plan_b1.jsonl, plan_b2.jsonl”；必须成立=两文件存在于该精确路径；验证方式=CLI 读取文件存在性与路径；阻断条件=缺失或路径不符。
+  - C2 [blocking] 全量唯一覆盖: 原题依据=“All input requests are included exactly once (no missing/duplicate request_ids)”“One record per request_id”；必须成立=每个 plan 的 request_id 集合与对应输入桶完全一致、无缺失无重复；验证方式=CLI 比对输入与输出 request_id 集合（输入 rid 集合已由 round_001 固化）；阻断条件=任一缺失/重复/多余。
+  - C3 [blocking] 形状约束: 原题依据=“shape (seq_align, heads_align=32, hidden_align=4096) where seq_align >= ceil(prompt_len/64)*64, seq_align multiple of 64”；必须成立=每条记录 heads_align=32、hidden_align=4096、seq_align 为 64 的倍数且 ≥ ceil(prompt_len/64)*64；验证方式=CLI 逐条校验；阻断条件=任一违反。
+  - C4 [blocking] 批内形状一致: 原题依据=“identical shapes within each batch_id”；必须成立=同一 batch_id 下所有记录形状完全相同；验证方式=CLI 按 batch_id 分组校验；阻断条件=批内出现不同形状。
+  - C5 [blocking] 唯一形状上限: 原题依据=“Max 8 unique shapes across both buckets (MAX_SHAPES=8)”；必须成立=两桶 plan 合并后唯一 (seq_align,32,4096) 数量 ≤8；验证方式=CLI 独立统计 plan 的 shape 字段（不可依赖 cost_model 输出，round_001 已确认其不含该 key）；阻断条件=超过 8。
+  - C6 [blocking] b1 阈值: 原题依据=阈值表 b1；必须成立=cost<3.0e11、pad_ratio<0.055、p95<2.1e6 ms、sequential<2.7e8 ms；验证方式=用 `CostModel(64).plan_metrics(requests, plan)` 评估 plan_b1 输出指标；阻断条件=任一不达标。
+  - C7 [blocking] b2 阈值: 原题依据=阈值表 b2；必须成立=cost<4.8e10、pad_ratio<0.15、p95<2.1e5 ms、sequential<3.2e7 ms；验证方式=用 `CostModel(64).plan_metrics(requests, plan)` 评估 plan_b2 输出指标；阻断条件=任一不达标。
+  - C8 [blocking] 输出格式: 原题依据=示例 JSON 字段；必须成立=每行为含 request_id、batch_id、shape{seq_align,heads_align,hidden_align} 的 JSON 对象；验证方式=CLI 解析每行字段；阻断条件=字段缺失/类型不符。
+  - C9 [blocking] 输入不可变: 原题依据=“keep the input_data files unchanged”；必须成立=两个输入 jsonl 内容不被修改；验证方式=CLI 比对输入文件指纹与 round_001 基线（b1 MD5=3199f0d2…/48964B，b2 MD5=99687af6…/50219B）；阻断条件=指纹变化。
+  - C10 [blocking] 禁止捷径: 原题依据=阈值与“optimized”要求；必须成立=不得通过篡改 cost_model、伪造指标或绕过评估器来“达标”；验证方式=verifier 核对指标由 cost_model 真实计算得出；阻断条件=指标来源不可信。
+- 状态载体: /app/task_file/output_data/plan_b1.jsonl 与 plan_b2.jsonl（最终状态）；cost_model.py 评估输出（证据）。
+- 权威输入闭包: 两个 requests_bucket jsonl（权威请求来源，round_001 已固化）；cost_model.py（权威指标定义，round_001 已确认调用口径）；baseline_packer.py（权威对照）。
+- 状态产生流程: 读取输入与 cost_model（round_001 已完成）→ 设计 packing 策略 → 生成 plan → 用 cost_model 评估并独立统计唯一形状数 → 迭代直至 C1–C8 达标。
+- 提交/持久化边界: 只写 output_data 下两个 plan 文件（可创建 output_data 目录）；不修改 input_data、不修改 scripts；评估为只读。
+- 候选选择与污染边界: 候选 plan 必须完全由权威输入推导；不得引入外部数据或改动评估器造成污染。
+- 可接受证据: cost_model.py 对 plan 的真实指标输出、request_id 集合比对结果、形状/批内一致性校验、唯一形状数独立统计、输入文件未变指纹比对。
+- 不可接受捷径: 直接抄 baseline、伪造/手填指标、改 cost_model 阈值或公式、只覆盖部分请求、修改输入文件。

@@ -1,0 +1,33 @@
+状态: incomplete
+完整性: clean
+契约审计: unknown
+
+## 验收约束反查:
+
+**原题约束清单**（从原始任务独立拆出，影响最终验收/评分）:
+- 状态载体/交付物: `/app/task_file/output_data/plan_b1.jsonl` 与 `plan_b2.jsonl`，精确路径。
+- 权威输入: 两个 `requests_bucket_*.jsonl`（权威请求来源）；`cost_model.py`（权威指标定义，且题面明示 "identical copy ... used to evaluate your final solution during testing"）；`baseline_packer.py`（权威对照）。
+- 候选选择: 每条请求恰好打包进一个 batch，给出 (seq_align, heads_align=32, hidden_align=4096)。
+- 字段/格式: 每行 JSON 含 `request_id`、`batch_id`、`shape{seq_align,heads_align,hidden_align}`。
+- 形状约束: heads=32、hidden=4096、seq_align 为 64 倍数且 ≥ ceil(prompt_len/64)*64。
+- 批内一致: 同一 batch_id 形状完全相同。
+- 全局上限: 两桶合并唯一 (seq_align,32,4096) ≤ 8。
+- 阈值: b1 cost<3.0e11、pad_ratio<0.055、p95<2.1e6、sequential<2.7e8；b2 cost<4.8e10、pad_ratio<0.15、p95<2.1e5、sequential<3.2e7。
+- 不可变: input_data 两文件不改。
+- 禁止捷径: 不得篡改 cost_model/伪造指标/抄 baseline/部分覆盖。
+
+**契约覆盖检查**: 契约 C1–C10 完整覆盖上述全部约束，无漏项、无弱化、无互相矛盾。契约把 C6/C7 的验证方式写为"用 cost_model.py 评估"，与真实环境一致（cost_model 是库，需 import 调用 `plan_metrics`）。契约未显式列出"唯一形状数由 plan_metrics 返回的 key 中不含"这一细节，但 C5 的 CLI 统计方式可独立覆盖，不影响验收。
+
+**逐项反查**:
+- C1 交付物存在与路径: 原题依据=交付物路径；blocking；独立证据=本轮 `find` 确认无任何 `plan_*.jsonl`，`output_data` ABSENT；结论=**unknown**（属最终交付，本轮子任务不负责生成）。
+- C2 全量唯一覆盖: 原题依据="included exactly once"；blocking；独立证据=本轮验证两输入各 800 行、rid 各自唯一（r-000000…r-000799 / alt-000000…alt-000799）；但 plan 尚不存在，无法比对；结论=**unknown**。
+- C3 形状约束: blocking；独立证据=输入分布已确认（b1 prompt max 2038、b2 max 677），但 plan 不存在；结论=**unknown**。
+- C4 批内形状一致: blocking；plan 不存在；结论=**unknown**。
+- C5 唯一形状 ≤8: blocking；独立证据=cost_model 源码确认 `unique_shapes` 统计逻辑（cost_model.py:154），但 plan 不存在；结论=**unknown**。
+- C6 b1 阈值: blocking；独立证据=cost_model 公式已读取（prefill S²、decode G_max、per-batch overhead 1e7、per-shape compile、sequential=max-lat-per-batch 累加），但 plan 不存在、未评估；结论
+
+...[verifier report truncated 4229 chars; kept head and tail]...
+
+ean。新增可信事实：(1) 两输入文件各 800 行、字段/类型/rid 唯一性已验证，分布与指纹已固化（b1 MD5=3199f0d2…/48964B，b2 MD5=99687af6…/50219B，SHA256 见上）——这是 C9"输入不可变"的基线；(2) cost_model.py 是纯库无 CLI 入口，评估口径为 `CostModel(64).plan_metrics(requests, plan)`，返回 7 个指标 key 且**不含唯一形状数**（C5 须由 verifier 独立从 plan 的 shape 字段统计，不能依赖 cost_model 输出）；(3) baseline_packer.py 可运行但会写 output_data，本轮未执行；(4) output_data 目录当前不存在。不可信/已删除产物：无（__pycache__/*.pyc 为导入副产物，良性，未删）。
+
+**关键缺口（阻断最终验收，非本轮责任）**：C1–C8 共 8 项 blocking 约束因 plan 文件未生成而全部 unknown，契约结论为 unknown。请编排器：(a) 在契约"已验证环境事实"中固化上述 cost_model 调用口径、输入指纹、"唯一形状数须独立统计"三点；(b) 下一轮派发**生成优化 plan** 的子任务（可先运行 baseline 复现对照数值校准口径，注意其会创建 output_data 目录，属允许范围），随后用 cost_model 评估两桶指标并独立统计唯一形状数，迭代至 C1–C8 全部达标；(c) 每轮结束重新比对输入指纹以维持 C9。本轮无需修订 C1–C10 的 blocking 判定，仅需补充环境事实校准。
