@@ -38,6 +38,7 @@ class MockContextLLM:
                         "chunk_index": chunk["chunk_index"],
                         "skip": self.skip_chunks,
                         "skip_reason": "Pure repeated diagnostic noise." if self.skip_chunks else "",
+                        "evidence_quote": chunk["text"].strip(),
                         "title": "Docker startup failure",
                         "summary": "Docker Compose failed because APP_ENV was missing.",
                         "node_type": "observation",
