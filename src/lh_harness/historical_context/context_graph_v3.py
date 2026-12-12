@@ -185,6 +185,7 @@ class ContextGraphV3Store:
                     status TEXT NOT NULL,
                     node_id TEXT,
                     error TEXT,
+                    chunk_hash TEXT,
                     PRIMARY KEY(source_key,chunk_index)
                 );
                 CREATE TABLE IF NOT EXISTS sources (
@@ -226,6 +227,9 @@ class ContextGraphV3Store:
             for name, declaration in additions.items():
                 if name not in source_columns:
                     conn.execute(f"ALTER TABLE sources ADD COLUMN {name} {declaration}")
+            chunk_columns = {row["name"] for row in conn.execute("PRAGMA table_info(source_chunks)")}
+            if "chunk_hash" not in chunk_columns:
+                conn.execute("ALTER TABLE source_chunks ADD COLUMN chunk_hash TEXT")
             posting_columns = {row["name"] for row in conn.execute("PRAGMA table_info(postings)")}
             if "term_freq" not in posting_columns:
                 conn.execute("ALTER TABLE postings ADD COLUMN term_freq INTEGER NOT NULL DEFAULT 1")
