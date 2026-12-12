@@ -34,12 +34,20 @@ Only Executor and Auditor outputs/tool traces are indexed as reusable graph
 context; Manager outputs and role input prompts remain archived for provenance
 but are not converted into graph nodes.
 
-When V3 returns no selected context because there are no candidates, the model
-selects no context, or the selected context cannot fit the prompt, the role
-prompt builder preserves the exact baseline prompt (including its original
-history). Retrieval exceptions use the configured fallback policy; the default
-configuration is `original_history`. Set `mandatory_only` explicitly only
-when intentionally preferring to discard optional historical context on failure.
+V3 uses strict graph-only historical retrieval. The first round, when no
+earlier trajectory exists, proceeds normally without historical graph context.
+Once earlier trajectories exist, the role must retrieve at least one usable
+graph node. If the graph has no candidates, the selector rejects every candidate,
+selected raw evidence is unavailable, or no selected node fits the role prompt
+budget, V3 raises `GraphRetrievalError` and stops the task. It never falls back
+to the original unindexed history. The error is propagated through role context
+assembly so the benchmark trial is marked as failed rather than silently
+continuing with incomplete historical context.
+
+Each selected node is presented to the LLM with its summary first. The LLM can
+choose summary-only use or request the exact archived raw trajectory fragment
+when concrete commands, sequence, or evidence are required. The final role
+context contains only selected summaries and explicitly expanded raw fragments.
 
 Graph ingestion uses larger chunks and batches to reduce per-chunk LLM calls.
 These are efficiency-oriented defaults, not benchmark-validated optima. The
