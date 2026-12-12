@@ -426,9 +426,20 @@ class ContextGraphV3Store:
                     WHERE c.source_key=? AND c.status='done'
                       AND (n.node_id IS NULL OR n.active=0)
                 """, (source["source_key"],)).fetchone()["n"]
+                expected_edges = conn.execute("""
+                    SELECT COUNT(*) AS n FROM source_chunks
+                    WHERE source_key=? AND status='done'
+                """, (source["source_key"],)).fetchone()["n"]
+                actual_edges = conn.execute("""
+                    SELECT COUNT(*) AS n FROM edges e
+                    JOIN source_chunks c ON c.node_id=e.target
+                    WHERE e.source=? AND e.relation='CONTAINS'
+                      AND c.source_key=? AND c.status='done'
+                """, (source["root_node_id"], source["source_key"])).fetchone()["n"]
             if (counts["total"] != source["expected_chunks"]
                     or counts["terminal"] != source["expected_chunks"]
-                    or counts["failed"] or counts["missing_hash"] or unindexed or missing_nodes):
+                    or counts["failed"] or counts["missing_hash"] or unindexed or missing_nodes
+                    or actual_edges != expected_edges):
                 raise GraphConstructionError(
                     f"historical source {source['source_key']} failed manifest/index integrity checks"
                 )
@@ -512,12 +523,23 @@ class ContextGraphV3Store:
                 if not counts:
                     raise GraphConstructionError(f"node {node['node_id']} has no searchable summary terms")
                 indexed_terms[node["node_id"]] = counts
-                existing_count = conn.execute(
-                    "SELECT COUNT(*) AS n FROM postings WHERE node_id=?",
+                existing_rows = conn.execute(
+                    "SELECT term,term_freq FROM postings WHERE node_id=?",
                     (node["node_id"],),
-                ).fetchone()["n"]
-                if existing_count != len(counts):
+                ).fetchall()
+                existing_terms = {row["term"]: row["term_freq"] for row in existing_rows}
+                if existing_terms != counts:
                     needs_rebuild = True
+            root_id = source["root_node_id"]
+            child_ids = [node["node_id"] for node in nodes if node["node_id"] != root_id]
+            existing_edges = {
+                row["target"] for row in conn.execute(
+                    "SELECT target FROM edges WHERE source=? AND relation='CONTAINS'",
+                    (root_id,),
+                )
+            }
+            if existing_edges != set(child_ids):
+                needs_rebuild = True
             if not needs_rebuild:
                 return
             for node in nodes:
@@ -527,6 +549,17 @@ class ContextGraphV3Store:
                     [(term, node["node_id"], frequency)
                      for term, frequency in indexed_terms[node["node_id"]].items()],
                 )
+            conn.execute(
+                "DELETE FROM edges WHERE source=? AND relation='CONTAINS'",
+                (root_id,),
+            )
+            for child_id in child_ids:
+                conn.execute("""
+                    INSERT INTO edges(source,target,relation,reason,confidence,evidence_ref,created_at)
+                    VALUES(?,?,?,?,?,?,?)
+                """, (root_id, child_id, "CONTAINS",
+                      "Episode Root groups evidence nodes from the same archived source.",
+                      1.0, json.dumps(nodes[0]["raw_refs"][0], ensure_ascii=False), _now()))
 
     def source_nodes(self, source_key: str) -> list[dict]:
         with self._connect() as conn:
@@ -575,6 +608,16 @@ class ContextGraphV3Store:
                 WHERE c.source_key=? AND c.status='done'
                   AND (n.node_id IS NULL OR n.active=0)
             """, (source_key,)).fetchone()["n"]
+            expected_edges = conn.execute("""
+                SELECT COUNT(*) AS n FROM source_chunks
+                WHERE source_key=? AND status='done'
+            """, (source_key,)).fetchone()["n"]
+            actual_edges = conn.execute("""
+                SELECT COUNT(*) AS n FROM edges e
+                JOIN source_chunks c ON c.node_id=e.target
+                WHERE e.source=? AND e.relation='CONTAINS'
+                  AND c.source_key=? AND c.status='done'
+            """, (root, source_key)).fetchone()["n"]
             embedding_count_ok = True
             if embedding_model:
                 expected_embeddings = conn.execute("""
@@ -594,7 +637,7 @@ class ContextGraphV3Store:
             if (chunks["total"] != source["expected_chunks"]
                     or chunks["terminal"] != source["expected_chunks"]
                     or chunks["failed"] or chunks["missing_hash"] or unindexed or missing_nodes
-                    or not root_exists or not embedding_count_ok):
+                    or actual_edges != expected_edges or not root_exists or not embedding_count_ok):
                 conn.execute("""
                     UPDATE sources SET status='failed',error=?,updated_at=? WHERE source_key=?
                 """, ("source chunks, Episode Root or embedding index failed integrity validation", _now(), source_key))
@@ -1273,6 +1316,12 @@ class ContextGraphV3Maintainer:
                 await self._ensure_embeddings(source_key)
                 self.store.finalize_source(
                     source_key,
+                    embedding_model=self.config.context_embedding_model
+                    if self.embedding_client is not None else None,
+                )
+                self.store.assert_sources_ready(
+                    before_round=_round_number(round_id) + 1,
+                    roles=(role,),
                     embedding_model=self.config.context_embedding_model
                     if self.embedding_client is not None else None,
                 )
