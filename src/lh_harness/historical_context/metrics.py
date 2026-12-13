@@ -109,8 +109,39 @@ class Metrics:
         construction = [r for r in self.records if r['kind'] in {'construction','construction_rejected'}]
         sessions = [r for r in self.records if r['kind'] in {'active_retrieval','active_retrieval_failure'}]
         quality = [r for r in self.records if r['kind']=='utility']
+        v4_sources = [r for r in self.records if r["kind"] == "context_graph_source_ready"]
+        v4_retrieval = [r for r in self.records if r["kind"] == "context_graph_retrieval"]
+        v4_research = {
+            "sources_ready": len(v4_sources),
+            "source_failures": sum(r["kind"] == "context_graph_construction_error" for r in self.records),
+            "episode_roots_created": sum(r["kind"] == "context_graph_episode_root_created" for r in self.records),
+            "experience_nodes_created": sum(r["kind"] == "context_graph_node_created" for r in self.records),
+            "chunks_skipped": sum(r["kind"] == "context_graph_chunk_skipped" for r in self.records),
+            "chunk_batch_retries": sum(r["kind"] == "context_graph_chunk_batch_retry" for r in self.records),
+            "embedding_nodes_indexed": sum(r.get("count", 0) for r in self.records if r["kind"] == "context_graph_embeddings_indexed"),
+            "embedding_input_tokens": sum(r.get("input_tokens", 0) for r in self.records if r["kind"] in {"context_graph_embeddings_indexed", "context_graph_query_embeddings"}),
+            "retrieval_sessions": len(v4_retrieval),
+            "bm25_candidates": sum(r.get("bm25_candidate_count", 0) for r in v4_retrieval),
+            "semantic_candidates": sum(r.get("semantic_candidate_count", 0) for r in v4_retrieval),
+            "episode_root_candidates": sum(r.get("episode_root_candidate_count", 0) for r in v4_retrieval),
+            "navigation_hops": sum(r.get("navigation_hops", 0) for r in v4_retrieval),
+            "navigation_nodes_visited": sum(r.get("navigation_nodes_visited", 0) for r in v4_retrieval),
+            "selected_nodes": sum(len(r.get("selected_node_ids", [])) for r in v4_retrieval),
+            "expanded_nodes": sum(len(r.get("expanded_node_ids", [])) for r in v4_retrieval),
+            "injected_nodes": sum(len(r.get("injected_node_ids", [])) for r in v4_retrieval),
+            "retrieval_errors": sum(
+                r["kind"] in {"context_graph_retrieval_error", "active_retrieval_failure"}
+                or (r["kind"] == "context_graph_retrieval"
+                    and r.get("stop_reason") in {
+                        "no_graph_candidates", "model_selected_no_context",
+                        "context_budget_exhausted",
+                    })
+                for r in self.records
+            ),
+        }
         research = {'construction':{k:sum(r.get(k,0) for r in construction) for k in ['nodes_created','nodes_validated','nodes_rejected','relations_created','relations_validated']},
             'active_retrieval':{k:sum(r.get(k,0) for r in sessions) for k in ['retrieval_sessions','retrieval_rounds','graph_tool_calls']},
+            'graph_v4': v4_research,
             'retrieval_fallback_count':sum(r['kind']=='retrieval_failure' for r in self.records),
             'utility_observations':len(quality), 'context_quality_observed':bool(quality),
             'useful_context_tokens':sum(r.get('useful_context_tokens',0) for r in quality) if quality else None,
